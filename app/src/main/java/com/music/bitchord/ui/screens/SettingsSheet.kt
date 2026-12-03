@@ -1545,7 +1545,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = "Theme & Design Language") {
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode", "theme") {
                 SettingsRow(
@@ -1745,10 +1745,13 @@ fun SettingsScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = stringResource(iconOption.labelRes),
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontSize = 13.sp,
+                                            lineHeight = 16.sp,
+                                        ),
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
@@ -1842,6 +1845,17 @@ fun SettingsScreen(
                     onClick = { AppSettings.setExpressiveUiEnabled(!expressiveUiEnabled) },
                 )
             }
+            val homeScreenWidgetsTitle = "Home Screen Widgets"
+            row(homeScreenWidgetsTitle, "widget", "widgets", "cassette", "retro", "material", "home screen", "preview") {
+                SettingsRow(
+                    icon = SfIcons.Apps,
+                    title = homeScreenWidgetsTitle,
+                    subtitle = "Cassette Tape, Material 3 Expressive & Classic widgets",
+                    onClick = { showWidgetsSheet = true },
+                )
+            }
+        }
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = "Glass, Blur & Motion") {
             val reduceAnimationTitle = stringResource(R.string.reduce_animation)
             row(reduceAnimationTitle, "motion") {
                 SettingsRow(
@@ -1875,9 +1889,11 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.Gradient,
                     title = disableBlendEffectsTitle,
+                    enabled = !reduceDynamicBlur,
                     trailing = {
                         IosSwitch(
                             checked = disableBlendEffects,
+                            enabled = !reduceDynamicBlur,
                             onCheckedChange = AppSettings::setDisableBlendEffects,
                         )
                     },
@@ -1889,9 +1905,11 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.BlurOn,
                     title = frostedGlassTitle,
+                    enabled = !reduceDynamicBlur,
                     trailing = {
                         IosSwitch(
                             checked = frostedGlass,
+                            enabled = !reduceDynamicBlur,
                             onCheckedChange = AppSettings::setFrostedGlass,
                         )
                     },
@@ -1903,9 +1921,11 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.BlurOn,
                     title = progressiveBlurTitle,
+                    enabled = !reduceDynamicBlur,
                     trailing = {
                         IosSwitch(
                             checked = progressiveBlur,
+                            enabled = !reduceDynamicBlur,
                             onCheckedChange = AppSettings::setProgressiveBlur,
                         )
                     },
@@ -1923,26 +1943,17 @@ fun SettingsScreen(
                     )
                 }
             }
-            if (materialUiMode) {
-                val materialMenuBarTitle = "Material Menu Bar"
-                row(materialMenuBarTitle, "nav", "bar", "menu", "dock", "shape", "dimensions", "frosted") {
-                    SettingsRow(
-                        icon = SfIcons.Tune,
-                        title = materialMenuBarTitle,
-                        subtitle = "Shape, dimensions, transparency & frosted blur",
-                        onClick = { showMaterialMenuBarSheet = true },
-                    )
-                }
-            }
-            val homeScreenWidgetsTitle = "Home Screen Widgets"
-            row(homeScreenWidgetsTitle, "widget", "widgets", "cassette", "retro", "material", "home screen", "preview") {
+            val materialMenuBarTitle = "Menu Bar & Tabs"
+            row(materialMenuBarTitle, "nav", "bar", "menu", "dock", "shape", "dimensions", "frosted", "tabs", "order") {
                 SettingsRow(
-                    icon = SfIcons.Apps,
-                    title = homeScreenWidgetsTitle,
-                    subtitle = "Cassette Tape, Material 3 Expressive & Classic widgets",
-                    onClick = { showWidgetsSheet = true },
+                    icon = SfIcons.Tune,
+                    title = materialMenuBarTitle,
+                    subtitle = "Tabs, order, labels, shape & frosted blur",
+                    onClick = { showMaterialMenuBarSheet = true },
                 )
             }
+        }
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = "Now Playing & Lyrics") {
             // Left out where the player won't honour it: a window too wide for
             // the player to fill and too narrow to stand a page beside it keeps
             // the sleeve either way. A docked pane is a phone's width, so it does

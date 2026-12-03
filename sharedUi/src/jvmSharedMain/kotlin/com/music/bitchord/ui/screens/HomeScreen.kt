@@ -1216,14 +1216,27 @@ fun VideoShelfCard(
                 .aspectRatio(VIDEO_ASPECT)
                 .clip(videoShape)
                 .thumbnailBorder(videoShape)
-                .background(placeholderColor),
+                .background(if (isM3E) MaterialTheme.colorScheme.surfaceContainerHigh else placeholderColor),
+            contentAlignment = Alignment.Center,
         ) {
+            var videoArtFailed by remember(item.thumbnailUrl) { mutableStateOf(false) }
+            if (item.thumbnailUrl.isNullOrBlank() || videoArtFailed) {
+                Icon(
+                    imageVector = Icons.Rounded.LibraryMusic,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.size(30.dp),
+                )
+            }
             AsyncImage(
                 // Video stills are not resizable googleusercontent art; the
                 // largest the row listed is already about card size.
                 model = item.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onState = { state ->
+                    videoArtFailed = state is coil3.compose.AsyncImagePainter.State.Error
+                },
                 modifier = Modifier.fillMaxSize(),
             )
             if (isCurrent && isPlaying) {
@@ -1367,24 +1380,15 @@ internal fun ShelfCard(
 ) {
     val isM3E = LocalMaterialUiMode.current
     val expressiveUiEnabled by com.music.bitchord.ui.player.PlayerSettings.expressiveUiEnabled.collectAsStateWithLifecycle()
-    val albumArtShapeName by com.music.bitchord.ui.player.PlayerSettings.expressiveAlbumArtShape.collectAsStateWithLifecycle()
-    val cardShape = if (isM3E && expressiveUiEnabled) {
-        M3EShapes.fromName(albumArtShapeName)
-    } else if (isM3E) {
-        RoundedCornerShape(24.dp)
+    val cardShape = if (isM3E) {
+        RoundedCornerShape(22.dp)
     } else {
         RoundedCornerShape(12.dp)
     }
 
     Column(
         modifier = modifier
-            .then(
-                if (isM3E) {
-                    Modifier.expressiveClickable(onClick = onClick)
-                } else {
-                    Modifier.longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-                }
-            )
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
         when (item.browseId) {
@@ -1432,53 +1436,43 @@ internal fun ShelfCard(
                 icon = Icons.Rounded.Storage,
             )
             else -> {
-                val isRot = isM3E && expressiveUiEnabled && M3EShapes.isRotationalName(albumArtShapeName)
-                val rotAngle = if (isRot) {
-                    val infiniteTransition = rememberInfiniteTransition(label = "m3eShapeRotation")
-                    infiniteTransition.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 360f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 32000, easing = LinearEasing),
-                            repeatMode = RepeatMode.Restart,
-                        ),
-                        label = "rotationAngle",
-                    ).value
-                } else 0f
-
+                var artFailed by remember(item.thumbnailUrl) { mutableStateOf(false) }
+                val fallbackBg = if (isM3E) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .graphicsLayer {
-                            if (isRot) rotationZ = rotAngle
-                        }
                         .clip(cardShape)
+                        .background(fallbackBg)
                         .thumbnailBorder(cardShape),
+                    contentAlignment = Alignment.Center,
                 ) {
+                    if (item.thumbnailUrl.isNullOrBlank() || artFailed) {
+                        Icon(
+                            imageVector = Icons.Rounded.LibraryMusic,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
                     AsyncImage(
                         model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
                         contentDescription = null,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                if (isRot) {
-                                    rotationZ = -rotAngle
-                                    scaleX = 1.42f
-                                    scaleY = 1.42f
-                                }
-                            },
+                        onState = { state ->
+                            artFailed = state is coil3.compose.AsyncImagePainter.State.Error
+                        },
+                        modifier = Modifier.fillMaxSize(),
                     )
                     if (isCurrent && isPlaying) {
                         if (isM3E) {
                             AnimatedEqualizerIndicator(
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .graphicsLayer {
-                                        if (isRot) rotationZ = -rotAngle
-                                    },
+                                modifier = Modifier.align(Alignment.Center),
                             )
                         } else {
                             SearchPlayingBars(Modifier.align(Alignment.Center))

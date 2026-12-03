@@ -736,7 +736,12 @@ internal class MainPlaybackActions(
                 val credit = subtitle ?: context.getString(
                     if (type == BrowseType.ARTIST) R.string.artist else R.string.album,
                 )
-                viewModel.openDetail(cleanId, name, credit, artwork, type)
+                val displayName = if (type == BrowseType.ARTIST) {
+                    name.primaryArtist().ifBlank { name.trim() }
+                } else {
+                    name
+                }
+                viewModel.openDetail(cleanId, displayName, credit, artwork, type)
                 return
             }
         }

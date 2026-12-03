@@ -142,6 +142,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.VolumeOff
@@ -150,6 +153,7 @@ import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
 import com.music.bitchord.ui.components.HushCenteredCard
 import com.music.bitchord.ui.components.HushCenteredCardHost
+import com.music.bitchord.ui.components.expressive.ExpressiveMotion
 import com.music.bitchord.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -924,8 +928,10 @@ fun RhythmPlayerContent(
                 AnimatedContent(
                     targetState = showInlineLyrics,
                     transitionSpec = {
-                        (fadeIn(spring(stiffness = 380f, dampingRatio = 0.82f)) + scaleIn(initialScale = 0.94f, animationSpec = spring(stiffness = 380f, dampingRatio = 0.82f))) togetherWith
-                        (fadeOut(spring(stiffness = 450f)) + scaleOut(targetScale = 1.04f, animationSpec = spring(stiffness = 450f)))
+                        (fadeIn(ExpressiveMotion.defaultEffects()) +
+                            scaleIn(initialScale = 0.94f, animationSpec = ExpressiveMotion.defaultSpatial())) togetherWith
+                        (fadeOut(ExpressiveMotion.fastEffects()) +
+                            scaleOut(targetScale = 1.03f, animationSpec = ExpressiveMotion.fastSpatial()))
                     },
                     label = "m3e_player_lyrics_morph",
                     modifier = Modifier
@@ -940,8 +946,8 @@ fun RhythmPlayerContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        // Rotating Material 3 Expressive geometric shape artwork (260dp–280dp) with upright cropped poster
-                        val displayArtSize = (this@BoxWithConstraints.maxWidth * 0.78f).coerceIn(250.dp, if (isCompactHeight) 260.dp else 280.dp)
+                        // Balanced hero artwork (270dp–330dp) with subtle elevation & shape framing
+                        val displayArtSize = (this@BoxWithConstraints.maxWidth * 0.86f).coerceIn(270.dp, if (isCompactHeight) 285.dp else 330.dp)
                         Box(
                             modifier = Modifier
                                 .size(displayArtSize)
@@ -950,9 +956,10 @@ fun RhythmPlayerContent(
                                     scaleY = effectiveArtScale
                                     if (isRotationalShape) rotationZ = artRotationDeg
                                 }
+                                .shadow(18.dp, albumShape, ambientColor = primaryAccent.copy(alpha = 0.28f), spotColor = primaryAccent.copy(alpha = 0.35f))
                                 .clip(albumShape)
                                 .background(if (isDark) Color(0xFF242428) else Color(0xFFE2E0E6))
-                                .border(1.5.dp, Color.White.copy(alpha = 0.12f), albumShape)
+                                .border(1.dp, Color.White.copy(alpha = 0.14f), albumShape)
                                 .clickable { showInlineLyrics = true },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1135,136 +1142,157 @@ fun RhythmPlayerContent(
                 }
                 }
 
-                // Exact Transport & Seekbar Layout (video_3.mp4 00:00 & vid4_f08.jpg)
+                // Clean Full-Width Scrubber + Balanced 5-Control Transport Cluster
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 12.dp else 16.dp),
                 ) {
-                    // Row 1: Wide dark/tonal pill Play/Pause button on left + circular Next button on right
-                    Row(
+                    // Row 1: Full-width progress slider with aligned elapsed / duration timestamps
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.Center,
                     ) {
-                        // Wide Play / Pause pill button (height = 64.dp, weight(1f), CircleShape with bold label)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(if (isCompactHeight) 56.dp else 64.dp)
-                                .clip(CircleShape)
-                                .background(if (isDark) Color(0xFF28282E) else Color(0xFF1E1E24))
-                                .clickable(onClick = onPlayPause),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Icon(
-                                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = if (isPlaying) "Pause" else "Play",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(30.dp),
-                                )
-                                Text(
-                                    text = if (isPlaying) "Pause" else "Play",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 18.sp,
-                                    ),
-                                    color = Color.White,
-                                )
-                            }
-                        }
+                        RhythmProgressSeekbar(
+                            progress = currentProgress,
+                            style = progressLineStyle,
+                            onProgressChange = {
+                                isScrubbing = true
+                                scrubProgress = it
+                            },
+                            onProgressChangeFinished = {
+                                onSeekFraction(it)
+                                isScrubbing = false
+                            },
+                            activeColor = if (isDark) Color.White else primaryAccent,
+                            inactiveColor = if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f),
+                        )
 
-                        // Circular Next button (size = 64.dp, CircleShape)
-                        Box(
+                        Spacer(Modifier.height(4.dp))
+
+                        Row(
                             modifier = Modifier
-                                .size(if (isCompactHeight) 56.dp else 64.dp)
-                                .clip(CircleShape)
-                                .background(if (isDark) Color(0xFFE8E7EE) else MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable(onClick = onNext),
-                            contentAlignment = Alignment.Center,
+                                .fillMaxWidth()
+                                .padding(horizontal = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SkipNext,
-                                contentDescription = "Next",
-                                tint = if (isDark) Color(0xFF141418) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(30.dp),
+                            val currentMs = if (isScrubbing) (scrubProgress * durationMs).toLong() else position.positionMs
+                            Text(
+                                text = formatDuration(currentMs),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = timeColor,
+                            )
+                            Text(
+                                text = formatDuration(durationMs),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = timeColor,
                             )
                         }
                     }
 
-                    // Row 2: Circular Previous button on left + clean M3E progress slider with timestamps on right
+                    // Row 2: Balanced 5-Control Transport Cluster (Shuffle | Previous | Shape-Morphing Play/Pause | Next | Repeat)
+                    val playCorner by animateDpAsState(
+                        targetValue = if (isPlaying) 22.dp else 34.dp,
+                        animationSpec = ExpressiveMotion.fastSpatial(),
+                        label = "m3ePlayMorphCorner",
+                    )
+                    val playButtonShapeDynamic = RoundedCornerShape(playCorner)
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Circular Previous button (size = 52.dp, CircleShape)
+                        // Shuffle
                         Box(
                             modifier = Modifier
-                                .size(52.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(if (isDark) Color(0xFFE8E7EE) else MaterialTheme.colorScheme.surfaceVariant)
+                                .background(if (shuffleEnabled) primaryAccent.copy(alpha = 0.20f) else controlGlass)
+                                .clickable(onClick = onToggleShuffle),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Shuffle,
+                                contentDescription = "Shuffle",
+                                tint = if (shuffleEnabled) primaryAccent else iconTint.copy(alpha = 0.78f),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+
+                        // Previous
+                        Box(
+                            modifier = Modifier
+                                .size(if (isCompactHeight) 48.dp else 52.dp)
+                                .clip(CircleShape)
+                                .background(controlGlass)
                                 .clickable(onClick = onPrevious),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.SkipPrevious,
                                 contentDescription = "Previous",
-                                tint = if (isDark) Color(0xFF141418) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = iconTint,
                                 modifier = Modifier.size(26.dp),
                             )
                         }
 
-                        // Progress slider with aligned start/end timestamps
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.Center,
+                        // Shape-Morphing Play / Pause
+                        Box(
+                            modifier = Modifier
+                                .size(if (isCompactHeight) 60.dp else 68.dp)
+                                .clip(playButtonShapeDynamic)
+                                .background(primaryAccent)
+                                .clickable(onClick = onPlayPause),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            RhythmProgressSeekbar(
-                                progress = currentProgress,
-                                style = progressLineStyle,
-                                onProgressChange = {
-                                    isScrubbing = true
-                                    scrubProgress = it
-                                },
-                                onProgressChangeFinished = {
-                                    onSeekFraction(it)
-                                    isScrubbing = false
-                                },
-                                activeColor = if (isDark) Color.White else primaryAccent,
-                                inactiveColor = if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f),
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                tint = activeDockContent,
+                                modifier = Modifier.size(32.dp),
                             )
+                        }
 
-                            Spacer(Modifier.height(4.dp))
+                        // Next
+                        Box(
+                            modifier = Modifier
+                                .size(if (isCompactHeight) 48.dp else 52.dp)
+                                .clip(CircleShape)
+                                .background(controlGlass)
+                                .clickable(onClick = onNext),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SkipNext,
+                                contentDescription = "Next",
+                                tint = iconTint,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
 
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val currentMs = if (isScrubbing) (scrubProgress * durationMs).toLong() else position.positionMs
-                                Text(
-                                    text = formatDuration(currentMs),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    ),
-                                    color = timeColor,
-                                )
-                                Text(
-                                    text = formatDuration(durationMs),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    ),
-                                    color = timeColor,
-                                )
-                            }
+                        // Repeat
+                        val repeatActive = repeatMode != 0
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(if (repeatActive) primaryAccent.copy(alpha = 0.20f) else controlGlass)
+                                .clickable(onClick = onCycleRepeat),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (repeatMode == 1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                                contentDescription = "Repeat",
+                                tint = if (repeatActive) primaryAccent else iconTint.copy(alpha = 0.78f),
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
 

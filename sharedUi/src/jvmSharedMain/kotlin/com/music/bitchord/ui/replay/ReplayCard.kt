@@ -108,21 +108,19 @@ fun ReplayCreditCard(
     val accentColor = MaterialTheme.colorScheme.primary
     val isM3E = LocalMaterialUiMode.current
     val actualCardShape = if (isM3E) SquircleShape(28.dp) else CardShape
+    val cardBg = if (isM3E) MaterialTheme.colorScheme.surfaceContainerHigh else Color(0xFF14151A)
+    val titleTint = if (isM3E) MaterialTheme.colorScheme.onSurface else Color.White
+    val subtitleTint = if (isM3E) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.68f)
+
     Box(
         modifier = modifier
             .aspectRatio(CARD_RATIO)
-            .shadow(16.dp, actualCardShape, clip = false)
+            .shadow(if (isM3E) 4.dp else 12.dp, actualCardShape, clip = false)
             .clip(actualCardShape)
-            .background(Color(0xFF0F1116))
+            .background(cardBg)
             .border(
-                width = if (isM3E) 1.5.dp else 1.dp,
-                brush = Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (isM3E) 0.35f else 0.22f),
-                        accentColor.copy(alpha = 0.45f),
-                        Color.White.copy(alpha = 0.08f),
-                    )
-                ),
+                width = 0.5.dp,
+                color = if (isM3E) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.16f),
                 shape = actualCardShape,
             )
             .then(
@@ -130,56 +128,47 @@ fun ReplayCreditCard(
                 else Modifier.clickable(onClick = onClick)
             ),
     ) {
-        MeshGradientBackground(
-            palette = palette,
-            trackKey = artworkUrl ?: label,
-            blurRadius = 34.dp,
-            animated = false,
-        )
-        // Sleek frosted overlay with subtle accent radial glow
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            accentColor.copy(alpha = 0.25f),
-                            Color.Transparent,
+        if (!isM3E) {
+            MeshGradientBackground(
+                palette = palette,
+                trackKey = artworkUrl ?: label,
+                blurRadius = 34.dp,
+                animated = false,
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.24f),
+                            1.0f to Color.Black.copy(alpha = 0.62f),
                         ),
-                        center = Offset(0f, 0f),
-                        radius = 480f,
-                    )
-                )
-        )
-        // Deepened towards the foot, where the embossed lines are
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.28f),
-                        0.55f to Color.Black.copy(alpha = 0.42f),
-                        1.0f to Color.Black.copy(alpha = 0.68f),
                     ),
-                ),
-        )
+            )
+        }
 
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
-            // The two things a card says about itself, at the two corners a card
-            // says them from: what it is on the left, whose it is on the right.
-            // The wordmark that used to sit here is gone — the logo says it, and
-            // saying it twice on an object this small is the difference between
-            // a card and an advert.
-            Row(verticalAlignment = Alignment.Top) {
-                Text(
-                    text = stringResource(Res.string.your_listening_experience).uppercase(Locale.getDefault()),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.W700,
-                    letterSpacing = 1.4.sp,
-                    lineHeight = 13.sp,
-                    color = Color.White.copy(alpha = 0.72f),
-                    modifier = Modifier.weight(1f),
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (isM3E) MaterialTheme.colorScheme.primaryContainer
+                            else Color.White.copy(alpha = 0.14f)
+                        )
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.your_listening_experience),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isM3E) MaterialTheme.colorScheme.onPrimaryContainer else Color.White.copy(alpha = 0.90f),
+                    )
+                }
                 Spacer(Modifier.width(10.dp))
                 Image(
                     painter = painterResource(if (isM3E) Res.drawable.ic_hush_transparent_logo else Res.drawable.ic_logo),
@@ -196,18 +185,16 @@ fun ReplayCreditCard(
                     fontSize = 27.sp,
                     lineHeight = 30.sp,
                     fontWeight = FontWeight.W800,
-                    brush = PolishedInk,
-                    shadow = EmbossShadow,
                 ),
+                color = titleTint,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = label.uppercase(Locale.ROOT),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.W700,
-                letterSpacing = 1.8.sp,
-                color = Color.White.copy(alpha = 0.65f),
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                color = subtitleTint,
             )
 
             // Weighted either side rather than pinned to the foot, so the figure

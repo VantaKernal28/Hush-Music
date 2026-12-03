@@ -1109,23 +1109,43 @@ private fun MoodArt(
     Canvas(if (still) modifier else modifier.then(RetainedArt)) {
         val w = size.width
         val h = size.height
+        // Rich tonal base instead of flat AI gradient boxes
+        drawRect(color = style.background)
         drawRect(
             brush = Brush.linearGradient(
-                colors = style.gradientColors,
+                colors = listOf(
+                    style.gradientColors.first().copy(alpha = 0.85f),
+                    style.background.copy(alpha = 0.92f),
+                    style.gradientColors.last().copy(alpha = 0.72f),
+                ),
                 start = Offset.Zero,
                 end = Offset(w, h),
             )
         )
+        // Layered tonal organic geometry for editorial depth
+        drawCircle(
+            color = style.stroke.copy(alpha = 0.14f),
+            radius = w * 0.48f,
+            center = Offset(w * 0.82f, h * 0.22f),
+        )
+        drawCircle(
+            color = style.eyebrow.copy(alpha = 0.10f),
+            radius = w * 0.36f,
+            center = Offset(w * 0.16f, h * 0.76f),
+        )
         val f = if (square) {
-            val side = w * 0.70f
+            val side = w * 0.56f
             Frame(left = (w - side) / 2f, top = (h - side) / 2f, side = side)
         } else {
-            // Most of the card's width, but never down into the caption: the
-            // emblem keeps to the card's top two thirds whatever its proportions.
-            val side = minOf(w * 0.84f, h * 0.62f)
-            Frame(left = (w - side) / 2f, top = h * 0.37f - side / 2f, side = side)
+            val side = minOf(w * 0.66f, h * 0.48f)
+            Frame(left = (w - side) / 2f, top = h * 0.36f - side / 2f, side = side)
         }
-        val stroke = cache.stroke((if (square) 2.dp else 2.5.dp).toPx())
+        drawCircle(
+            color = Color.Black.copy(alpha = 0.18f),
+            radius = f.side * 0.56f,
+            center = f.center,
+        )
+        val stroke = cache.stroke((if (square) 2.2.dp else 2.6.dp).toPx())
         drawEmblem(mood, f, loop?.value ?: mood.stillPhase(), style.stroke, stroke, cache)
     }
 }

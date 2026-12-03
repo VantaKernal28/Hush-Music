@@ -67,10 +67,14 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -402,7 +406,9 @@ fun DetailScreen(
     val songsLoading = page.songs is UiState.Loading
     LaunchedEffect(page.browseId, page.title, songsLoading) {
         if (isArtist && !songsLoading) {
-            appleArt = AppleArtistArtRepository.artFor(page.browseId, page.title) { page.appleCatalogue() } ?: appleArt
+            runCatching {
+                AppleArtistArtRepository.artFor(page.browseId, page.title) { page.appleCatalogue() }
+            }.getOrNull()?.let { appleArt = it }
         }
     }
     // Secondary provider: handwritten signature from the user's own
@@ -525,7 +531,7 @@ fun DetailScreen(
     LaunchedEffect(searching) {
         if (searching) {
             focusSearch = true
-            listState.animateScrollToItem(SEARCH_ITEM_INDEX, -searchStop)
+            runCatching { listState.animateScrollToItem(SEARCH_ITEM_INDEX, -searchStop) }
         } else {
             query = ""
         }
@@ -1074,12 +1080,19 @@ private fun ReleaseHeader(
             modifier = Modifier.padding(horizontal = HEADER_GUTTER),
         )
         if (credit.isNotBlank()) {
-            Spacer(Modifier.height(2.dp))
+            val artistName = artist?.artist
+            val splitArtists = remember(artistName) {
+                artistName?.let(::splitArtistCredits).orEmpty()
+            }
+            var showArtistPicker by remember { mutableStateOf(false) }
+
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = credit,
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Normal,
-                    fontSize = 19.sp,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
                 ),
                 color = palette.onBackgroundVariant,
                 textAlign = TextAlign.Center,
@@ -1088,15 +1101,81 @@ private fun ReleaseHeader(
                 modifier = Modifier
                     .padding(horizontal = HEADER_GUTTER)
                     .let { m ->
-                        val artistName = artist?.artist
                         if (artistName.isNullOrBlank() || onArtistClick == null) {
                             m
                         } else {
-                            m.clip(RoundedCornerShape(6.dp))
-                                .clickable { onArtistClick(artist.artistId.orEmpty(), artistName) }
+                            m.clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    if (splitArtists.size > 1) {
+                                        showArtistPicker = true
+                                    } else {
+                                        onArtistClick(artist.artistId.orEmpty(), splitArtists.firstOrNull() ?: artistName)
+                                    }
+                                }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
                         }
                     },
             )
+            if (showArtistPicker && onArtistClick != null) {
+                @OptIn(ExperimentalMaterial3Api::class)
+                ModalBottomSheet(
+                    onDismissRequest = { showArtistPicker = false },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .padding(bottom = 24.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.artist),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                        splitArtists.forEachIndexed { idx, singleArtist ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        showArtistPicker = false
+                                        val idForArtist = if (idx == 0) artist?.artistId.orEmpty() else ""
+                                        onArtistClick(idForArtist, singleArtist)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Person,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = singleArtist,
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
         if (meta.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
@@ -1437,12 +1516,13 @@ private fun ArtistHeader(
                     // Sized from the incoming width in layout rather than through a
                     // BoxWithConstraints, which would subcompose the image.
                     .layout { measurable, constraints ->
-                        val widest = constraints.maxWidth * ARTIST_LOGO_WIDTH * sizeFactor
+                        val maxW = if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else 1080f
+                        val widest = maxW * ARTIST_LOGO_WIDTH * sizeFactor
                         val safeAspect = if (aspect <= 0.01f || aspect.isNaN() || aspect.isInfinite()) 1f else aspect
                         val maxH = if (maxLogoHeight.toPx().isNaN() || maxLogoHeight.toPx() <= 0f) 100f else maxLogoHeight.toPx()
-                        val rawHeight = minOf(widest / safeAspect, maxH).roundToInt()
+                        val rawHeight = minOf(widest / safeAspect, maxH).roundToInt().coerceAtLeast(1)
                         val height = rawHeight.coerceIn(constraints.minHeight, constraints.maxHeight.coerceAtLeast(constraints.minHeight))
-                        val rawWidth = (height * safeAspect).roundToInt()
+                        val rawWidth = (height * safeAspect).roundToInt().coerceAtLeast(1)
                         val width = rawWidth.coerceIn(constraints.minWidth, constraints.maxWidth.coerceAtLeast(constraints.minWidth))
                         val placeable = measurable.measure(Constraints.fixed(width, height))
                         layout(width, height) { placeable.place(0, 0) }
@@ -2540,6 +2620,12 @@ private fun String.capitalizeWords(): String =
     split(' ').joinToString(" ") { word ->
         word.replaceFirstChar { it.titlecase(Locale.getDefault()) }
     }
+
+private fun splitArtistCredits(credit: String): List<String> =
+    credit.split(Regex("""\s*,\s*|\s+&\s+|\s+＆\s+|\s+(?i:feat\.?|ft\.?)\s+"""))
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+        .distinct()
 
 /** Subtitle words that name what a page *is* rather than who made it. */
 private val KIND_WORDS = setOf(

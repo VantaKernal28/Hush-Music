@@ -82,9 +82,7 @@ fun YourMixCard(
     onDismiss: () -> Unit,
 ) {
     val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val heroArtShapeName by AppSettings.expressiveAlbumArtShape.collectAsStateWithLifecycle()
-    val heroArtShape = M3EShapes.fromName(heroArtShapeName)
-    val leaf8Shape = remember { ScallopedFlowerShape(lobes = 8, innerRadiusRatio = 0.80f) }
+    val coverShape = RoundedCornerShape(22.dp)
     val scope = rememberCoroutineScope()
 
     var mixSongs by remember(previewSongs) { mutableStateOf(previewSongs) }
@@ -92,14 +90,11 @@ fun YourMixCard(
     var savingPlaylist by remember { mutableStateOf(false) }
     var savedPlaylist by remember { mutableStateOf(false) }
 
-    val liquidScale = remember { Animatable(0.76f) }
+    val liquidScale = remember { Animatable(0.92f) }
     LaunchedEffect(Unit) {
         liquidScale.animateTo(
             targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = 320f,
-            ),
+            animationSpec = com.music.bitchord.ui.components.expressive.ExpressiveMotion.defaultSpatial(),
         )
     }
 
@@ -112,22 +107,11 @@ fun YourMixCard(
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "mixCardSpin")
-    val spin by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 24000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "mixCardRotation",
-    )
-
     val displayName = listenerName?.takeIf { it.isNotBlank() && it != "Listener" }
     val subtitleText = if (displayName != null) {
-        "Personalized mix crafted for $displayName"
+        "Tailored for $displayName"
     } else {
-        "Personalized mix curated from your taste"
+        "Tailored from your listening"
     }
     val artistSummary = remember(mixSongs) {
         mixSongs.mapNotNull { it.artist.takeIf { a -> a.isNotBlank() && a != "Unknown artist" } }
@@ -148,7 +132,7 @@ fun YourMixCard(
         hazeState = hazeState,
         reduceBlur = reduceBlur,
         title = "Your Mix",
-        subtitle = "Hush Personal Blend",
+        subtitle = subtitleText,
         maxWidth = 390.dp,
     ) {
         Column(
@@ -158,53 +142,32 @@ fun YourMixCard(
                     scaleX = liquidScale.value
                     scaleY = liquidScale.value
                 }
-                .padding(top = 12.dp, bottom = 6.dp),
+                .padding(top = 8.dp, bottom = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier
-                    .size(124.dp)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                accent.copy(alpha = 0.32f),
-                                Color.Transparent,
-                            ),
-                        ),
-                    ),
+                    .size(136.dp)
+                    .clip(coverShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(1.dp, accent.copy(alpha = 0.28f), coverShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(106.dp)
-                        .graphicsLayer { rotationZ = spin }
-                        .clip(heroArtShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                        .border(1.5.dp, accent.copy(alpha = 0.4f), heroArtShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val cover = heroArtworkUri ?: mixSongs.firstOrNull()?.thumbnailUrl
-                    if (!cover.isNullOrBlank()) {
-                        AsyncImage(
-                            model = cover,
-                            contentDescription = "Your Mix Cover",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    rotationZ = -spin
-                                    scaleX = 1.42f
-                                    scaleY = 1.42f
-                                },
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.LibraryMusic,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(44.dp),
-                        )
-                    }
+                val cover = heroArtworkUri ?: mixSongs.firstOrNull()?.thumbnailUrl
+                if (!cover.isNullOrBlank()) {
+                    AsyncImage(
+                        model = cover,
+                        contentDescription = "Your Mix Cover",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.LibraryMusic,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(44.dp),
+                    )
                 }
             }
 

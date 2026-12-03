@@ -2814,27 +2814,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val state = when {
                 local != null -> local
                 resolved == BrowseType.ARTIST -> {
-                    YtMusicRepository.artistPage(browseId).fold(
-                        onSuccess = { page ->
-                            sections = page.sections
-                            artwork = page.thumbnailUrl
-                            name = page.name
-                            description = page.description
-                            subscriberCountText = page.subscriberCountText
-                            monthlyListenerCount = page.monthlyListenerCount
-                            subscription = page.subscription
-                            if (page.songs.isEmpty()) {
-                                if (page.sections.isNotEmpty()) {
-                                    UiState.Success(emptyList())
-                                } else {
-                                    UiState.Error(text(R.string.no_tracks_here))
-                                }
-                            } else {
-                                UiState.Success(page.songs.withArtwork(thumbnailUrl ?: artwork))
-                            }
-                        },
-                        onFailure = { UiState.Error(it.friendly()) },
-                    )
+                    // Fast path: load the single-request landing page first so the
+                    // artist header, bio, top songs, and shelves appear immediately
+                    // instead of blocking 6+ seconds on full shelf pagination.
+                    val landing = kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                        YtMusicRepository.artistLanding(browseId)
+                    }
+                    if (landing != null && landing.isSuccess) {
+                        val page = landing.getOrThrow()
+                        sections = page.sections
+                        artwork = page.thumbnailUrl
+                        name = page.name.ifBlank { title.substringBefore(",").trim() }
+                        description = page.description
+                        subscriberCountText = page.subscriberCountText
+                        monthlyListenerCount = page.monthlyListenerCount
+                        subscription = page.subscription
+                        if (page.songs.isEmpty() && page.sections.isEmpty()) {
+                            UiState.Error(text(R.string.no_tracks_here))
+                        } else {
+                            UiState.Success(page.songs.withArtwork(thumbnailUrl ?: artwork))
+                        }
+                    } else {
+                        val fallbackErr = landing?.exceptionOrNull()
+                        if (fallbackErr != null) {
+                            UiState.Error(fallbackErr.friendly())
+                        } else {
+                            UiState.Error(text(R.string.no_tracks_here))
+                        }
+                    }
                 }
                 else -> {
                     YtMusicRepository.browseSongs(browseId).fold(
@@ -2902,6 +2909,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Only once the first page is on screen: [fillIn] appends to it,
             // and has nothing to append to before this.
             more?.let { fillIn(browseId, it, thumbnailUrl ?: artwork) }
+            // For artist pages, upgrade the fast landing result with full paginated
+            // discography/songs in the background without blocking initial display.
+            if (resolved == BrowseType.ARTIST && local == null && state is UiState.Success) {
+                launch {
+                    val full = kotlinx.coroutines.withTimeoutOrNull(12_000L) {
+                        YtMusicRepository.artistPage(browseId)
+                    }?.getOrNull() ?: return@launch
+                    _detailStack.value = _detailStack.value.map { page ->
+                        if (page.browseId == browseId) {
+                            page.copy(
+                                songs = if (full.songs.isNotEmpty()) {
+                                    UiState.Success(full.songs.withArtwork(thumbnailUrl ?: full.thumbnailUrl ?: page.thumbnailUrl))
+                                } else {
+                                    page.songs
+                                },
+                                sections = if (full.sections.isNotEmpty()) full.sections else page.sections,
+                            )
+                        } else {
+                            page
+                        }
+                    }
+                }
+            }
         }
     }
 
