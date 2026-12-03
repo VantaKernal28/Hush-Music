@@ -1201,7 +1201,7 @@ fun RhythmPlayerContent(
                     // Row 2: Balanced 5-Control Transport Cluster (Shuffle | Previous | Shape-Morphing Play/Pause | Next | Repeat)
                     val playCorner by animateDpAsState(
                         targetValue = if (isPlaying) 22.dp else 34.dp,
-                        animationSpec = ExpressiveMotion.fastSpatial<Dp>(),
+                        animationSpec = ExpressiveMotion.FastSpatialDp,
                         label = "m3ePlayMorphCorner",
                     )
                     val playButtonShapeDynamic = RoundedCornerShape(playCorner)
