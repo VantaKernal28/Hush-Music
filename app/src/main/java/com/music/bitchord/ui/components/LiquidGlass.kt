@@ -286,19 +286,21 @@ fun Modifier.liquidGlass(
 
     // Surface Opacity (0% -> 100%): fill alpha 0.08f (ultra-clear) -> 0.92f (frosted solid)
     val fillAlpha = (0.08f + 0.84f * glassTransparency).coerceIn(0.08f, 0.92f)
-    val fill = Brush.verticalGradient(
-        colors = if (dark) {
-            listOf(
-                Color(0xFF242426).copy(alpha = fillAlpha),
-                Color(0xFF1C1C1E).copy(alpha = (fillAlpha * 1.08f).coerceAtMost(0.96f)),
-            )
-        } else {
-            listOf(
-                Color.White.copy(alpha = fillAlpha),
-                Color.White.copy(alpha = (fillAlpha * 0.82f).coerceAtMost(0.96f)),
-            )
-        },
-    )
+    val fill = remember(dark, fillAlpha) {
+        Brush.verticalGradient(
+            colors = if (dark) {
+                listOf(
+                    Color(0xFF242426).copy(alpha = fillAlpha),
+                    Color(0xFF1C1C1E).copy(alpha = (fillAlpha * 1.08f).coerceAtMost(0.96f)),
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = fillAlpha),
+                    Color.White.copy(alpha = (fillAlpha * 0.82f).coerceAtMost(0.96f)),
+                )
+            },
+        )
+    }
 
     // Depth Effect: sheen reflection angle & physical depth
     val sheenAlpha = if (dark) {
@@ -306,22 +308,26 @@ fun Modifier.liquidGlass(
     } else {
         (0.20f + 0.65f * glassDepthEffect).coerceIn(0.15f, 0.88f)
     }
-    val sheen = Brush.linearGradient(
-        0f to Color.White.copy(alpha = sheenAlpha),
-        0.42f to Color.Transparent,
-        1f to Color.Transparent,
-    )
+    val sheen = remember(sheenAlpha) {
+        Brush.linearGradient(
+            0f to Color.White.copy(alpha = sheenAlpha),
+            0.42f to Color.Transparent,
+            1f to Color.Transparent,
+        )
+    }
 
     // Highlight Opacity (0% -> 100%): specular glass rim stroke alpha 0.0f -> 0.85f
     val rimTopAlpha = (glassHighlightOpacity * 0.85f).coerceIn(0f, 0.85f)
     val rimBottomAlpha = (glassHighlightOpacity * 0.22f).coerceIn(0f, 0.25f)
-    val rim = Brush.verticalGradient(
-        colors = if (dark) {
-            listOf(Color.White.copy(alpha = rimTopAlpha), Color.White.copy(alpha = rimBottomAlpha))
-        } else {
-            listOf(Color.White.copy(alpha = rimTopAlpha), Color.Black.copy(alpha = rimBottomAlpha))
-        },
-    )
+    val rim = remember(dark, rimTopAlpha, rimBottomAlpha) {
+        Brush.verticalGradient(
+            colors = if (dark) {
+                listOf(Color.White.copy(alpha = rimTopAlpha), Color.White.copy(alpha = rimBottomAlpha))
+            } else {
+                listOf(Color.White.copy(alpha = rimTopAlpha), Color.Black.copy(alpha = rimBottomAlpha))
+            },
+        )
+    }
 
     // Fallback if hardware RenderEffect is not supported or reduceDynamicBlur is requested:
     // Render the complete multi-layered glass surface so it looks like genuine glass without shader pass
@@ -381,8 +387,9 @@ fun Modifier.liquidGlass(
                     drawRect(surfaceTint)
                 }
                 if (glassVibrancy > 0.05f) {
-                    val bleedAlpha = ((glassVibrancy - 0.05f) * 0.08f).coerceIn(0f, 0.08f)
-                    drawRect(Color(0xFF6366F1).copy(alpha = bleedAlpha))
+                    val bleedAlpha = ((glassVibrancy - 0.05f) * 0.06f).coerceIn(0f, 0.06f)
+                    val liftColor = surfaceTint ?: Color.White
+                    drawRect(liftColor.copy(alpha = bleedAlpha))
                 }
                 drawRect(sheen)
             },

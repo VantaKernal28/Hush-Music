@@ -36,6 +36,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 /**
  * Stock Android / Pixel Settings Badge Palette with uniform luminous colors across light & dark themes.
  */
+@Immutable
 data class SettingsBadgePalette(
     val container: Color,
     val tint: Color,
@@ -192,8 +194,8 @@ fun Material3SettingsGroup(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .animateContentSize(animationSpec = ExpressiveMotion.defaultSpatial()),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             items.forEachIndexed { index, item ->
                 val isLast = index == items.size - 1
@@ -258,10 +260,7 @@ private fun Material3SettingsItemRow(
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = ExpressiveMotion.FastSpatialFloat,
         label = "setting_item_scale",
     )
 
@@ -271,10 +270,7 @@ private fun Material3SettingsItemRow(
             isPressed -> (item.iconBackgroundTint ?: defaultIconBg).copy(alpha = 0.86f)
             else -> (item.iconBackgroundTint ?: defaultIconBg)
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = ExpressiveMotion.FastEffectsColor,
         label = "icon_bg_color",
     )
 
@@ -284,10 +280,7 @@ private fun Material3SettingsItemRow(
         } else {
             (item.iconTint ?: defaultIconTint)
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = ExpressiveMotion.FastEffectsColor,
         label = "icon_color",
     )
 

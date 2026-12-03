@@ -728,35 +728,47 @@ fun DetailScreen(
                     // An artist's full song list would bury the album shelves, so
                     // it pages sideways four at a time and stops at twenty.
                     if (state.data.isNotEmpty()) {
-                        item {
-                            val top = state.data.take(MAX_ARTIST_SONGS)
-                            val isCurrentRow = playingRowMatcher(top, currentSong)
-                            SectionHeading(
-                                title = stringResource(R.string.top_songs),
-                                palette = palette,
-                                horizontalPadding = ARTIST_CONTENT_GUTTER,
-                            )
-                            BoxWithConstraints {
-                                val columnWidth = trackColumnWidth(maxWidth)
-                                val topSongsState = rememberLazyListState()
-                                LazyRow(
-                                    state = topSongsState,
-                                    contentPadding = PaddingValues(horizontal = ARTIST_CONTENT_GUTTER),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    flingBehavior = rememberSnapFlingBehavior(lazyListState = topSongsState),
-                                ) {
-                                    items(top.chunked(SONGS_PER_COLUMN)) { column ->
-                                        Column(Modifier.width(columnWidth)) {
-                                            column.forEach { song ->
-                                                CompactSongRow(
-                                                    song = song,
-                                                    palette = palette,
-                                                    onClick = { onSongClick(top, top.indexOf(song)) },
-                                                    onLongPress = { onSongLongPress(song) },
-                                                    downloadedTint = downloadedTint,
-                                                    isCurrent = isCurrentRow(song),
-                                                    isPlaying = isCurrentRow(song) && isPlaying,
-                                                )
+                        item(key = "top-songs") {
+                            val top = remember(state.data, query) {
+                                val base = if (query.isBlank()) state.data else state.data.matching(query).map { it.value }
+                                base.take(MAX_ARTIST_SONGS)
+                            }
+                            if (top.isNotEmpty()) {
+                                val isCurrentRow = playingRowMatcher(top, currentSong)
+                                SectionHeading(
+                                    title = stringResource(R.string.top_songs),
+                                    palette = palette,
+                                    horizontalPadding = ARTIST_CONTENT_GUTTER,
+                                )
+                                BoxWithConstraints {
+                                    val columnWidth = trackColumnWidth(maxWidth)
+                                    val topSongsState = rememberLazyListState()
+                                    val columns = remember(top) { top.chunked(SONGS_PER_COLUMN) }
+                                    LazyRow(
+                                        state = topSongsState,
+                                        contentPadding = PaddingValues(horizontal = ARTIST_CONTENT_GUTTER),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        flingBehavior = rememberSnapFlingBehavior(lazyListState = topSongsState),
+                                    ) {
+                                        itemsIndexed(
+                                            items = columns,
+                                            key = { colIdx, col -> "col_${colIdx}_${col.firstOrNull()?.videoId.orEmpty()}" },
+                                        ) { _, column ->
+                                            Column(Modifier.width(columnWidth)) {
+                                                column.forEach { song ->
+                                                    CompactSongRow(
+                                                        song = song,
+                                                        palette = palette,
+                                                        onClick = {
+                                                            val idx = top.indexOf(song).coerceAtLeast(0)
+                                                            onSongClick(top, idx)
+                                                        },
+                                                        onLongPress = { onSongLongPress(song) },
+                                                        downloadedTint = downloadedTint,
+                                                        isCurrent = isCurrentRow(song),
+                                                        isPlaying = isCurrentRow(song) && isPlaying,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -848,7 +860,10 @@ fun DetailScreen(
             }
 
             // Albums / Singles & EPs carousels (artist pages).
-            items(page.sections) { shelf ->
+            itemsIndexed(
+                items = page.sections,
+                key = { sIdx, shelf -> "shelf_${sIdx}_${shelf.moreBrowseId ?: shelf.title}" },
+            ) { _, shelf ->
                 val canShowAll = shelf.items.size > ARTIST_ROW_MAX_ITEMS
                 val displayItems = remember(shelf.items) {
                     if (canShowAll) shelf.items.take(ARTIST_ROW_MAX_ITEMS) else shelf.items
@@ -867,7 +882,10 @@ fun DetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         flingBehavior = rememberSnapFlingBehavior(lazyListState = carouselState),
                     ) {
-                        items(displayItems) { item ->
+                        itemsIndexed(
+                            items = displayItems,
+                            key = { iIdx, item -> "card_${iIdx}_${item.browseId ?: item.videoId ?: item.title}" },
+                        ) { _, item ->
                             SectionCard(
                                 item = item,
                                 palette = palette,
@@ -1332,7 +1350,7 @@ private fun ArtistHeader(
     signature: ArtistSignature?,
 ) {
     Box(Modifier.fillMaxWidth()) {
-        Spacer(Modifier.fillMaxWidth().height(artHeight + HEADER_DROP - ARTIST_HEADER_LIFT))
+        Spacer(Modifier.fillMaxWidth().height((artHeight + HEADER_DROP - ARTIST_HEADER_LIFT).coerceAtLeast(0.dp)))
         val logoUrl = appleArt?.logoUrl
         // Secondary provider: drawn only when Apple has no title logo.
         val signatureUrl = signature?.imageUrl.takeIf { logoUrl == null }
@@ -2451,7 +2469,14 @@ private fun ArtistShelfGridPage(
                 .fillMaxSize()
                 .padding(horizontal = PAGE_GUTTER),
         ) {
-            items(shelf.items, key = { it.browseId ?: it.videoId ?: it.title }) { item ->
+            items(
+                count = shelf.items.size,
+                key = { idx ->
+                    val item = shelf.items[idx]
+                    "grid_${idx}_${item.browseId ?: item.videoId ?: item.title}"
+                },
+            ) { idx ->
+                val item = shelf.items[idx]
                 SectionCard(
                     item = item,
                     palette = palette,

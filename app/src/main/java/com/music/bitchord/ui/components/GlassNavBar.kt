@@ -262,15 +262,17 @@ fun GlassNavBar(
         },
     ) {
         tabs.forEachIndexed { index, tab ->
-            val isSelected = index == selectedIndex
+            val tabIdx = tab.resolvedIndex(index)
+            val isSelected = tabIdx == selectedIndex
             val tint = if (isSelected) selectedColor else unselectedColor
             val onClick = {
                 if (!isSelected) haptics.play(Haptic.Select)
-                currentOnTabSelected(index)
+                currentOnTabSelected(tabIdx)
             }
-            if (index == standaloneIndex) {
+            val isStandalone = tab.id == "search" || (tab.id.isEmpty() && index == standaloneIndex)
+            if (isStandalone && tabs.size > 1) {
                 standaloneTab(
-                    key = index,
+                    key = tabIdx,
                     icon = {
                         Icon(
                             imageVector = tab.icon,
@@ -283,7 +285,7 @@ fun GlassNavBar(
                 )
             } else {
                 tab(
-                    key = index,
+                    key = tabIdx,
                     icon = {
                         Icon(
                             imageVector = tab.icon,

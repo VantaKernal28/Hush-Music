@@ -728,6 +728,7 @@ internal class MainPlaybackActions(
         type: BrowseType,
         artwork: String? = null,
     ) {
+        if (browseId.isNullOrBlank() && name.isBlank()) return
         if (!browseId.isNullOrBlank()) {
             val cleanId = if (browseId.startsWith("MPLAUC")) browseId.removePrefix("MPLA") else browseId
             val validForType = type != BrowseType.ARTIST || cleanId.startsWith("UC") || cleanId.startsWith(LocalGroups.PREFIX)

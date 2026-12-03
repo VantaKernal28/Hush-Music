@@ -635,6 +635,9 @@ object AppSettings {
     val m3eNavBarCornerRadius = MutableStateFlow(28)
     val m3eNavBarTransparency = MutableStateFlow(0.85f)
     val m3eNavBarFrostedBlur = MutableStateFlow(0.70f)
+    val m3eNavBarTabOrder = MutableStateFlow("home,explore,library,search")
+    val m3eNavBarHiddenTabs = MutableStateFlow("")
+    val m3eNavBarShowLabels = MutableStateFlow(true)
 
     /** Musical player progress bar animation and line style. */
     val progressLineStyle = MutableStateFlow(ProgressLineStyle.STRAIGHT)
@@ -1223,6 +1226,10 @@ object AppSettings {
         m3eNavBarCornerRadius.value = prefs.getInt(KEY_M3E_NAV_BAR_CORNER_RADIUS, 28).coerceIn(0, 40)
         m3eNavBarTransparency.value = prefs.getFloat(KEY_M3E_NAV_BAR_TRANSPARENCY, 0.85f).coerceIn(0f, 1f)
         m3eNavBarFrostedBlur.value = prefs.getFloat(KEY_M3E_NAV_BAR_FROSTED_BLUR, 0.70f).coerceIn(0f, 1f)
+        m3eNavBarTabOrder.value = prefs.getString(KEY_M3E_NAV_BAR_TAB_ORDER, "home,explore,library,search")
+            ?.takeIf { it.isNotBlank() } ?: "home,explore,library,search"
+        m3eNavBarHiddenTabs.value = prefs.getString(KEY_M3E_NAV_BAR_HIDDEN_TABS, "").orEmpty()
+        m3eNavBarShowLabels.value = prefs.getBoolean(KEY_M3E_NAV_BAR_SHOW_LABELS, true)
         progressLineStyle.value = runCatching {
             ProgressLineStyle.valueOf(prefs.getString(KEY_PROGRESS_LINE_STYLE, null) ?: "STRAIGHT")
         }.getOrDefault(ProgressLineStyle.STRAIGHT)
@@ -2005,6 +2012,28 @@ object AppSettings {
         val coerced = value.coerceIn(0f, 1f)
         m3eNavBarFrostedBlur.value = coerced
         prefs.edit().putFloat(KEY_M3E_NAV_BAR_FROSTED_BLUR, coerced).apply()
+    }
+
+    fun setM3eNavBarTabOrder(order: List<String>) {
+        val valid = listOf("home", "explore", "library", "search")
+        val cleaned = order.filter { it in valid }.distinct()
+            .let { list -> list + valid.filterNot { it in list } }
+        val encoded = cleaned.joinToString(",")
+        m3eNavBarTabOrder.value = encoded
+        prefs.edit().putString(KEY_M3E_NAV_BAR_TAB_ORDER, encoded).apply()
+    }
+
+    fun setM3eNavBarHiddenTabs(hidden: Set<String>) {
+        // Home is always kept visible so the user never strands navigation.
+        val cleaned = hidden.filter { it in setOf("explore", "library", "search") }.sorted()
+        val encoded = cleaned.joinToString(",")
+        m3eNavBarHiddenTabs.value = encoded
+        prefs.edit().putString(KEY_M3E_NAV_BAR_HIDDEN_TABS, encoded).apply()
+    }
+
+    fun setM3eNavBarShowLabels(value: Boolean) {
+        m3eNavBarShowLabels.value = value
+        prefs.edit().putBoolean(KEY_M3E_NAV_BAR_SHOW_LABELS, value).apply()
     }
 
     fun setProgressLineStyle(value: ProgressLineStyle) {
@@ -2838,6 +2867,9 @@ object AppSettings {
     private const val KEY_M3E_NAV_BAR_CORNER_RADIUS = "hush_m3e_nav_bar_corner_radius"
     private const val KEY_M3E_NAV_BAR_TRANSPARENCY = "hush_m3e_nav_bar_transparency"
     private const val KEY_M3E_NAV_BAR_FROSTED_BLUR = "hush_m3e_nav_bar_frosted_blur"
+    private const val KEY_M3E_NAV_BAR_TAB_ORDER = "hush_m3e_nav_bar_tab_order"
+    private const val KEY_M3E_NAV_BAR_HIDDEN_TABS = "hush_m3e_nav_bar_hidden_tabs"
+    private const val KEY_M3E_NAV_BAR_SHOW_LABELS = "hush_m3e_nav_bar_show_labels"
     private const val KEY_PROGRESS_LINE_STYLE = "progress_line_style"
     private const val KEY_BEAT_IMPULSE = "beat_impulse"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"

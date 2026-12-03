@@ -2,31 +2,17 @@ package com.music.bitchord.ui.onboarding
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,31 +21,29 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,14 +55,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -86,30 +70,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
-import com.music.bitchord.sharedui.resources.Res
-import com.music.bitchord.sharedui.resources.ic_google_g
-import com.music.bitchord.ui.icons.BitChordIcons
-import org.jetbrains.compose.resources.painterResource
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
-
-import androidx.compose.foundation.border
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.ThemeMode
+import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.ic_google_g
+import com.music.bitchord.ui.components.expressive.ExpressiveMotion
+import com.music.bitchord.ui.icons.BitChordIcons
+import org.jetbrains.compose.resources.painterResource
 
 /**
- * 4-step setup / onboarding experience modeled after video_1.mp4:
- * 1. IntroPage: Native Compose symmetrical circle dot-matrix particle animation + Go button.
- * 2. NamePage: "What should we call you?" name entry with centered spacing.
- * 3. ThemePage: Theme Selector (Classic Liquid Glass vs Material UI Mode M3E, System/Light/Dark).
- * 4. ConnectPage: YouTube Music / Google sign-in with Maker easter egg.
- *
- * All steps share the same continuous, slowly breathing monochrome gradient background
- * (#0D0D0F -> #242428 -> #121215).
+ * Compact 2-step first-boot setup flow:
+ * 1. SetupStep: Name + Interface Mode (Material 3 Expressive / Liquid Glass) + Appearance (System / Light / Dark).
+ * 2. ConnectStep: YouTube Music / Google account sign-in or skip.
  */
 @Composable
 fun OnboardingScreen(
@@ -120,54 +94,45 @@ fun OnboardingScreen(
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var page by rememberSaveable { mutableIntStateOf(PAGE_INTRO) }
+    var step by rememberSaveable { mutableIntStateOf(STEP_SETUP) }
     var name by rememberSaveable { mutableStateOf(initialName) }
     val focusManager = LocalFocusManager.current
 
-    BackHandler(enabled = page != PAGE_INTRO) {
-        page = when (page) {
-            PAGE_CONNECT -> PAGE_THEME
-            PAGE_THEME -> PAGE_NAME
-            PAGE_NAME -> PAGE_INTRO
-            else -> PAGE_INTRO
-        }
+    BackHandler(enabled = step != STEP_SETUP) {
+        step = STEP_SETUP
     }
 
-    LaunchedEffect(signedIn, page) {
-        if (signedIn && page == PAGE_CONNECT) onFinish()
+    LaunchedEffect(signedIn, step) {
+        if (signedIn && step == STEP_CONNECT) onFinish()
     }
 
     Box(
         modifier
             .fillMaxSize()
-            .background(Color(0xFF0D0D0F))
+            .background(Color(0xFF0B0B0E))
             .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
     ) {
-        // Live Breathing Monochrome Gradient Background persistent across all steps
-        BreathingMonochromeGradient(Modifier.fillMaxSize())
-
         AnimatedContent(
-            targetState = page,
+            targetState = step,
             transitionSpec = {
                 val forward = targetState > initialState
-                val slide = tween<IntOffset>(420)
-                (slideInHorizontally(slide) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(320, 100)))
+                val spatial = ExpressiveMotion.defaultSpatial<IntOffset>()
+                val enterFade = fadeIn(ExpressiveMotion.defaultEffects())
+                val exitFade = fadeOut(ExpressiveMotion.fastEffects())
+                (slideInHorizontally(spatial) { if (forward) it / 4 else -it / 4 } + enterFade)
                     .togetherWith(
-                        slideOutHorizontally(slide) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(200)),
+                        slideOutHorizontally(spatial) { if (forward) -it / 4 else it / 4 } + exitFade,
                     )
             },
-            label = "onboardingPage",
+            label = "onboardingStep",
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
                 .imePadding(),
-        ) { shown ->
+        ) { currentStep ->
             OnboardingPage {
-                when (shown) {
-                    PAGE_INTRO -> IntroPage(
-                        onGo = { page = PAGE_NAME },
-                    )
-                    PAGE_NAME -> NamePage(
+                when (currentStep) {
+                    STEP_SETUP -> SetupStep(
                         name = name,
                         onNameChange = { name = it.take(NAME_LIMIT) },
                         onNext = next@{
@@ -175,71 +140,17 @@ fun OnboardingScreen(
                             if (chosen.isEmpty()) return@next
                             focusManager.clearFocus()
                             onNameChosen(chosen)
-                            page = PAGE_THEME
+                            if (signedIn) onFinish() else step = STEP_CONNECT
                         },
                     )
-                    PAGE_THEME -> ThemePage(
-                        onBack = { page = PAGE_NAME },
-                        onNext = {
-                            if (signedIn) onFinish() else page = PAGE_CONNECT
-                        },
-                    )
-                    PAGE_CONNECT -> ConnectPage(
-                        name = name,
-                        onBack = { page = PAGE_THEME },
+                    STEP_CONNECT -> ConnectStep(
+                        onBack = { step = STEP_SETUP },
                         onSignIn = onSignIn,
                         onSkip = onFinish,
                     )
                 }
             }
         }
-    }
-}
-
-/**
- * GPU-rendered breathing monochrome gradient shifting smoothly between
- * #0D0D0F, #242428, and #121215 with slow organic orbital translation.
- */
-@Composable
-private fun BreathingMonochromeGradient(modifier: Modifier = Modifier) {
-    val infiniteTransition = rememberInfiniteTransition(label = "monochromeBreathing")
-    val translationX by infiniteTransition.animateFloat(
-        initialValue = -0.15f,
-        targetValue = 0.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 8000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "breathX",
-    )
-    val translationY by infiniteTransition.animateFloat(
-        initialValue = -0.1f,
-        targetValue = 0.18f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 11000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "breathY",
-    )
-
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val centerX = w * (0.5f + translationX)
-        val centerY = h * (0.42f + translationY)
-        val radius = maxOf(w, h) * 0.85f
-
-        val radialBrush = Brush.radialGradient(
-            colors = listOf(
-                Color(0xFF28282D),
-                Color(0xFF1B1B1E),
-                Color(0xFF0F0F12),
-                Color(0xFF0A0A0C),
-            ),
-            center = Offset(centerX, centerY),
-            radius = radius,
-        )
-        drawRect(brush = radialBrush)
     }
 }
 
@@ -250,221 +161,150 @@ private fun OnboardingPage(content: @Composable ColumnScope.() -> Unit) {
             Modifier
                 .fillMaxSize()
                 .widthIn(max = 520.dp)
-                .padding(horizontal = 28.dp),
+                .padding(horizontal = 24.dp),
             content = content,
         )
     }
 }
 
-/**
- * Step 1: Native Dot-Matrix Particle Formation Animation (video_1.mp4) + Opaque Pure-White "Go" Pill Button.
- */
 @Composable
-private fun ColumnScope.IntroPage(
-    onGo: () -> Unit,
+private fun StepHeader(
+    stepIndex: Int,
+    totalSteps: Int,
+    onBack: (() -> Unit)? = null,
 ) {
-    val animProgress = remember { Animatable(0f) }
-    var settled by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        animProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(
-                durationMillis = 1550,
-                easing = CubicBezierEasing(0.20f, 1.0f, 0.30f, 1.0f),
-            ),
-        )
-        settled = true
-    }
-
-    Spacer(Modifier.weight(0.85f))
-
-    // Dot-Matrix Logo Particle Canvas (video_1.mp4)
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(260.dp),
-        contentAlignment = Alignment.Center,
+            .padding(top = 12.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        DotMatrixLogoAnimation(
-            progress = animProgress.value,
-            settled = settled,
-            modifier = Modifier.size(240.dp),
-        )
-    }
-
-    Spacer(Modifier.height(18.dp))
-
-    // Subtitle text (fades in smoothly as dots settle)
-    AnimatedVisibility(
-        visible = animProgress.value > 0.55f,
-        enter = fadeIn(tween(420)) + slideInVertically(tween(420, easing = FastOutSlowInEasing)) { it / 4 },
-        exit = fadeOut(),
-        modifier = Modifier.align(Alignment.CenterHorizontally),
-    ) {
-        Text(
-            text = "Hush",
-            fontFamily = FontFamily(Font(R.font.cherry_bomb_one_regular)),
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontSize = 38.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.5).sp,
-            ),
-            color = Color.White,
-            textAlign = TextAlign.Center,
-        )
-    }
-
-    Spacer(Modifier.weight(1.15f))
-
-    // Solid Opaque Pure-White Pill Button: "Go" (#FFFFFF fill, #0D0D0F bold text)
-    AnimatedVisibility(
-        visible = animProgress.value > 0.78f || settled,
-        enter = fadeIn(tween(380)) + slideInVertically(
-            spring(dampingRatio = 0.82f, stiffness = 360f),
-        ) { it / 3 },
-        exit = fadeOut(tween(150)),
-    ) {
-        PillButton(
-            label = "Go",
-            onClick = onGo,
-            primary = true,
-        )
-    }
-
-    Spacer(Modifier.height(28.dp))
-}
-
-/**
- * Exact Canvas 10-particle physics engine matching video_1.mp4:
- * 10 dots orbit, spiral, converge, and snap into a razor-sharp, evenly spaced geometric circle.
- */
-@Composable
-private fun DotMatrixLogoAnimation(
-    progress: Float,
-    settled: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "dotBreathing")
-    val breathScale by infiniteTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = 1.035f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "dotBreath",
-    )
-    val breathBlend by animateFloatAsState(
-        targetValue = if (settled) 1f else 0f,
-        animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
-        label = "breathBlend",
-    )
-
-    val orbitEasing = remember { CubicBezierEasing(0.18f, 0.90f, 0.25f, 1.0f) }
-
-    // Symmetrical circle of 10 evenly spaced particles at radius 38f
-    val particleTargets = remember {
-        List(10) { i ->
-            val targetAngle = (i.toFloat() * (2.0 * PI / 10.0) - (PI / 2.0)).toFloat()
-            val startAngle = targetAngle - (2.0 * PI).toFloat()
-            val startRadius = 68f + ((i % 2) * 8f)
-            Triple(startAngle, targetAngle, startRadius)
+        if (onBack != null) {
+            BackButton(onBack)
+        } else {
+            Text(
+                text = "Hush",
+                fontFamily = FontFamily(Font(R.font.cherry_bomb_one_regular)),
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color.White,
+            )
         }
-    }
 
-    Canvas(modifier = modifier) {
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val p = progress.coerceIn(0f, 1f)
-        val eased = orbitEasing.transform(p)
-        val introZoom = 1.65f - 0.65f * eased
-        val targetBreath = 1f + (breathScale - 1f) * breathBlend
-        val zoomScale = introZoom * targetBreath
-        val s = (size.minDimension / 140f) * zoomScale
-        val dotRadius = 4.8.dp.toPx()
-
-        for (i in 0 until 10) {
-            val (startAngle, targetAngle, startRadius) = particleTargets[i]
-
-            // Motion-blur particle velocity trails during dynamic convergence
-            if (!settled && p > 0.01f && p < 0.98f) {
-                val motionVelocityFactor = (1f - p) * 0.8f
-                for (trailStep in 1..3) {
-                    val trailP = (p - trailStep * 0.024f).coerceAtLeast(0f)
-                    val trailEased = orbitEasing.transform(trailP)
-                    val trailAngle = startAngle + (targetAngle - startAngle) * trailEased
-                    val trailRadius = (startRadius + (38f - startRadius) * trailEased) * s
-                    val trailOffset = Offset(
-                        cx + trailRadius * cos(trailAngle),
-                        cy + trailRadius * sin(trailAngle),
-                    )
-                    val trailAlpha = (0.22f / trailStep) * motionVelocityFactor
-                    drawCircle(
-                        color = Color.White.copy(alpha = trailAlpha),
-                        radius = dotRadius * (1f + trailStep * 0.35f),
-                        center = trailOffset,
-                    )
-                }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            repeat(totalSteps) { idx ->
+                val active = idx <= stepIndex
+                val width by animateDpAsState(
+                    targetValue = if (idx == stepIndex) 20.dp else 8.dp,
+                    animationSpec = ExpressiveMotion.fastSpatial(),
+                    label = "stepDot_$idx",
+                )
+                Box(
+                    modifier = Modifier
+                        .height(6.dp)
+                        .width(width)
+                        .clip(CircleShape)
+                        .background(if (active) Color.White else Color.White.copy(alpha = 0.22f)),
+                )
             }
-
-            val currentAngle = startAngle + (targetAngle - startAngle) * eased
-            val currentRadius = (startRadius + (38f - startRadius) * eased) * s
-            val currentOffset = Offset(
-                cx + currentRadius * cos(currentAngle),
-                cy + currentRadius * sin(currentAngle),
-            )
-
-            // Draw outer ambient halo
-            drawCircle(
-                color = Color.White.copy(alpha = 0.18f),
-                radius = dotRadius * 1.55f,
-                center = currentOffset,
-            )
-            // Draw crisp solid particle
-            drawCircle(
-                color = Color.White.copy(alpha = 0.95f),
-                radius = dotRadius,
-                center = currentOffset,
-            )
         }
     }
 }
 
-/**
- * Step 2: Name Entry ("What should we call you?") on Live Monochrome Gradient.
- * Input field is centered cleanly below the prompt rather than pushed to the bottom.
- */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.NamePage(
+private fun ColumnScope.SetupStep(
     name: String,
     onNameChange: (String) -> Unit,
     onNext: () -> Unit,
 ) {
-    val keyboardUp = WindowInsets.isImeVisible
-    AnimatedVisibility(
-        visible = !keyboardUp,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically(),
+    val materialUi by AppSettings.materialUiMode.collectAsStateWithLifecycle()
+    val themeMode by AppSettings.themeMode.collectAsStateWithLifecycle()
+
+    StepHeader(stepIndex = 0, totalSteps = 2)
+
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .verticalScroll(rememberScrollState()),
     ) {
-        Column {
-            Spacer(Modifier.height(44.dp))
-            Image(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_hush_transparent_logo),
-                contentDescription = "Hush",
-                modifier = Modifier.size(48.dp),
+        Title(stringResource(R.string.onboarding_name_prompt))
+        Spacer(Modifier.height(14.dp))
+        NameField(value = name, onValueChange = onNameChange, onDone = onNext)
+
+        Spacer(Modifier.height(24.dp))
+
+        SectionLabel("INTERFACE")
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            InterfaceOptionCard(
+                title = "Material 3",
+                subtitle = "Expressive surfaces",
+                selected = materialUi,
+                onClick = { AppSettings.setMaterialUiMode(true) },
+                modifier = Modifier.weight(1f),
+            )
+            InterfaceOptionCard(
+                title = "Liquid Glass",
+                subtitle = "Frosted translucency",
+                selected = !materialUi,
+                onClick = { AppSettings.setMaterialUiMode(false) },
+                modifier = Modifier.weight(1f),
             )
         }
+
+        Spacer(Modifier.height(20.dp))
+
+        SectionLabel("APPEARANCE")
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.06f))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            listOf(
+                ThemeMode.SYSTEM to "System",
+                ThemeMode.LIGHT to "Light",
+                ThemeMode.DARK to "Dark",
+            ).forEach { (mode, label) ->
+                val selected = themeMode == mode
+                val bg by animateColorAsState(
+                    targetValue = if (selected) Color.White else Color.Transparent,
+                    animationSpec = ExpressiveMotion.FastEffectsColor,
+                    label = "themeBg_$label",
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(bg)
+                        .clickable { AppSettings.setThemeMode(mode) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        ),
+                        color = if (selected) Color(0xFF0B0B0E) else Color.White.copy(alpha = 0.78f),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
     }
-    Spacer(Modifier.height(20.dp))
-    Title(stringResource(R.string.onboarding_name_prompt))
-
-    Spacer(Modifier.height(36.dp))
-
-    NameField(value = name, onValueChange = onNameChange, onDone = onNext)
-
-    Spacer(Modifier.weight(1f))
 
     PillButton(
         label = stringResource(R.string.onboarding_next),
@@ -472,202 +312,56 @@ private fun ColumnScope.NamePage(
         enabled = name.isNotBlank(),
         primary = true,
     )
-    Spacer(Modifier.height(16.dp))
-}
-
-/**
- * Step 3: Theme Selector (Classic Liquid Glass vs Material UI Mode M3E, System / Light / Dark).
- */
-@Composable
-private fun ColumnScope.ThemePage(
-    onBack: () -> Unit,
-    onNext: () -> Unit,
-) {
-    val materialUi by AppSettings.materialUiMode.collectAsStateWithLifecycle()
-    val themeMode by AppSettings.themeMode.collectAsStateWithLifecycle()
-
-    Spacer(Modifier.height(16.dp))
-    BackButton(onBack)
-    Spacer(Modifier.height(20.dp))
-    Title("Choose your vibe")
-    Spacer(Modifier.height(8.dp))
-    Text(
-        text = "Select your player interface and theme appearance.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.65f),
-    )
-
-    Spacer(Modifier.height(28.dp))
-
-    // Mode Option 1 (Default): Material UI Mode (M3E Expressive / MT3)
-    val isM3 = materialUi
-    val m3Bg by animateColorAsState(
-        targetValue = if (isM3) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f),
-        animationSpec = tween(260),
-        label = "m3Bg",
-    )
-    val m3BorderColor by animateColorAsState(
-        targetValue = if (isM3) Color.White else Color.White.copy(alpha = 0.15f),
-        animationSpec = tween(260),
-        label = "m3BorderColor",
-    )
-    val m3BorderWidth by animateDpAsState(
-        targetValue = if (isM3) 2.dp else 1.dp,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 400f),
-        label = "m3BorderWidth",
-    )
-    val m3Scale by animateFloatAsState(
-        targetValue = if (isM3) 1.015f else 0.985f,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = 400f),
-        label = "m3Scale",
-    )
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = m3Scale
-                scaleY = m3Scale
-            }
-            .clip(RoundedCornerShape(22.dp))
-            .background(m3Bg)
-            .border(
-                width = m3BorderWidth,
-                color = m3BorderColor,
-                shape = RoundedCornerShape(22.dp),
-            )
-            .clickable { AppSettings.setMaterialUiMode(true) }
-            .padding(18.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Material UI",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(Color(0xFF6750A4).copy(alpha = 0.65f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = "MT3 · Default",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = Color.White,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Pixel-grade squircle physics, bento cards & dynamic seekbar",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.65f),
-                )
-            }
-            AnimatedVisibility(visible = isM3) {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(Color.White),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = Color(0xFF0D0D0F),
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-        }
-    }
-
     Spacer(Modifier.height(14.dp))
+}
 
-    // Mode Option 2: Classic (Liquid Glass)
-    val isClassic = !materialUi
-    val classicBg by animateColorAsState(
-        targetValue = if (isClassic) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f),
-        animationSpec = tween(260),
-        label = "classicBg",
+@Composable
+private fun InterfaceOptionCard(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) Color.White.copy(alpha = 0.13f) else Color.White.copy(alpha = 0.05f),
+        animationSpec = ExpressiveMotion.FastEffectsColor,
+        label = "ifaceBg_$title",
     )
-    val classicBorderColor by animateColorAsState(
-        targetValue = if (isClassic) Color.White else Color.White.copy(alpha = 0.15f),
-        animationSpec = tween(260),
-        label = "classicBorderColor",
+    val border by animateColorAsState(
+        targetValue = if (selected) Color.White else Color.White.copy(alpha = 0.12f),
+        animationSpec = ExpressiveMotion.FastEffectsColor,
+        label = "ifaceBorder_$title",
     )
-    val classicBorderWidth by animateDpAsState(
-        targetValue = if (isClassic) 2.dp else 1.dp,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 400f),
-        label = "classicBorderWidth",
+    val corner by animateDpAsState(
+        targetValue = if (selected) 20.dp else 14.dp,
+        animationSpec = ExpressiveMotion.fastSpatial(),
+        label = "ifaceCorner_$title",
     )
-    val classicScale by animateFloatAsState(
-        targetValue = if (isClassic) 1.015f else 0.985f,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = 400f),
-        label = "classicScale",
-    )
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = classicScale
-                scaleY = classicScale
-            }
-            .clip(RoundedCornerShape(22.dp))
-            .background(classicBg)
-            .border(
-                width = classicBorderWidth,
-                color = classicBorderColor,
-                shape = RoundedCornerShape(22.dp),
-            )
-            .clickable { AppSettings.setMaterialUiMode(false) }
-            .padding(18.dp),
+    val shape = RoundedCornerShape(corner)
+
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(bg)
+            .border(if (selected) 1.5.dp else 1.dp, border, shape)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Classic",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.20f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = "Liquid Glass",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = Color.White,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Refractive glass blur with iOS-inspired fluidity & depth",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.65f),
-                )
-            }
-            AnimatedVisibility(visible = isClassic) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = Color.White,
+            )
+            if (selected) {
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
+                        .size(18.dp)
                         .clip(CircleShape)
                         .background(Color.White),
                     contentAlignment = Alignment.Center,
@@ -675,103 +369,37 @@ private fun ColumnScope.ThemePage(
                     Icon(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = null,
-                        tint = Color(0xFF0D0D0F),
-                        modifier = Modifier.size(16.dp),
+                        tint = Color(0xFF0B0B0E),
+                        modifier = Modifier.size(12.dp),
                     )
                 }
             }
         }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.65f),
+            maxLines = 1,
+        )
     }
-
-    Spacer(Modifier.height(24.dp))
-
-    // Theme Mode Selection Chips (System / Light / Dark)
-    Text(
-        text = "Color Appearance",
-        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-        color = Color.White.copy(alpha = 0.85f),
-    )
-    Spacer(Modifier.height(10.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        listOf(
-            ThemeMode.SYSTEM to "System",
-            ThemeMode.LIGHT to "Light",
-            ThemeMode.DARK to "Dark",
-        ).forEach { (mode, label) ->
-            val selected = themeMode == mode
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) Color.White else Color.White.copy(alpha = 0.08f))
-                    .border(
-                        1.dp,
-                        if (selected) Color.White else Color.White.copy(alpha = 0.12f),
-                        RoundedCornerShape(12.dp),
-                    )
-                    .clickable { AppSettings.setThemeMode(mode) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (selected) Color(0xFF0D0D0F) else Color.White,
-                )
-            }
-        }
-    }
-
-    Spacer(Modifier.weight(1f))
-
-    PillButton(
-        label = "Continue",
-        onClick = onNext,
-        primary = true,
-    )
-    Spacer(Modifier.height(16.dp))
 }
 
-/**
- * Step 3: Google Sign-In on Live Monochrome Gradient with "Welcome, Maker" Easter Egg.
- */
 @Composable
-private fun ColumnScope.ConnectPage(
-    name: String,
+private fun ColumnScope.ConnectStep(
     onBack: () -> Unit,
     onSignIn: () -> Unit,
     onSkip: () -> Unit,
 ) {
-    val isMaker = name.trim().equals("phoenixeditz1357@gmail.com", ignoreCase = true) ||
-        name.trim().contains("phoenix", ignoreCase = true)
+    StepHeader(stepIndex = 1, totalSteps = 2, onBack = onBack)
 
-    Spacer(Modifier.height(16.dp))
-    BackButton(onBack)
-    Spacer(Modifier.height(20.dp))
     Title(stringResource(R.string.onboarding_connect_title))
-
-    if (isMaker) {
-        Spacer(Modifier.height(10.dp))
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(Color(0xFFEAB308).copy(alpha = 0.22f))
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-        ) {
-            Text(
-                text = "Welcome, Maker 👑",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFDE047),
-                ),
-            )
-        }
-    }
-
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = "Sync your library, playlists, and listening history — or browse offline first.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = Color.White.copy(alpha = 0.65f),
+    )
 
     Spacer(Modifier.weight(1f))
 
@@ -787,23 +415,36 @@ private fun ColumnScope.ConnectPage(
             )
         },
     )
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(10.dp))
     PillButton(
         label = stringResource(R.string.onboarding_skip_sign_in),
         onClick = onSkip,
         primary = false,
     )
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(14.dp))
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+        ),
+        color = Color.White.copy(alpha = 0.55f),
+    )
 }
 
 @Composable
 private fun Title(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.displayLarge.copy(
-            fontSize = 38.sp,
-            lineHeight = 42.sp,
-            letterSpacing = (-1.1).sp,
+        style = MaterialTheme.typography.headlineLarge.copy(
+            fontSize = 32.sp,
+            lineHeight = 36.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.8).sp,
         ),
         color = Color.White,
     )
@@ -811,26 +452,27 @@ private fun Title(text: String) {
 
 @Composable
 private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit) {
-    val style = MaterialTheme.typography.displayLarge.copy(
-        fontSize = 26.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.6).sp,
+    val style = MaterialTheme.typography.titleLarge.copy(
+        fontSize = 22.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.4).sp,
         color = Color.White,
     )
     Box(
         Modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.14f))
-            .padding(horizontal = 24.dp),
+            .height(56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.10f))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 18.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (value.isEmpty()) {
             Text(
                 text = stringResource(R.string.onboarding_name_hint),
                 style = style,
-                color = Color.White.copy(alpha = 0.38f),
+                color = Color.White.copy(alpha = 0.36f),
                 maxLines = 1,
             )
         }
@@ -851,9 +493,6 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
     }
 }
 
-/**
- * Solid Pure-White Pill Button (#FFFFFF fill, #0D0D0F bold text) for primary actions.
- */
 @Composable
 private fun PillButton(
     label: String,
@@ -864,20 +503,28 @@ private fun PillButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(stiffness = 900f), label = "pillScale")
-    val alpha by animateFloatAsState(if (enabled) 1f else 0.4f, tween(180), label = "pillAlpha")
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = ExpressiveMotion.FastSpatialFloat,
+        label = "pillScale",
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.4f,
+        animationSpec = ExpressiveMotion.FastEffectsFloat,
+        label = "pillAlpha",
+    )
 
     Row(
         Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(52.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
                 this.alpha = alpha
             }
             .clip(CircleShape)
-            .background(if (primary) Color.White else Color.White.copy(alpha = 0.16f))
+            .background(if (primary) Color.White else Color.White.copy(alpha = 0.12f))
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -894,9 +541,9 @@ private fun PillButton(
         Text(
             text = label,
             style = MaterialTheme.typography.titleMedium,
-            fontSize = 17.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.W700,
-            color = if (primary) Color(0xFF0D0D0F) else Color.White,
+            color = if (primary) Color(0xFF0B0B0E) else Color.White,
             textAlign = TextAlign.Center,
             maxLines = 1,
         )
@@ -907,9 +554,9 @@ private fun PillButton(
 private fun BackButton(onClick: () -> Unit) {
     Box(
         Modifier
-            .size(40.dp)
+            .size(38.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.16f))
+            .background(Color.White.copy(alpha = 0.12f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -924,8 +571,6 @@ private fun BackButton(onClick: () -> Unit) {
     }
 }
 
-private const val PAGE_INTRO = 0
-private const val PAGE_NAME = 1
-private const val PAGE_THEME = 2
-private const val PAGE_CONNECT = 3
+private const val STEP_SETUP = 0
+private const val STEP_CONNECT = 1
 private const val NAME_LIMIT = 40

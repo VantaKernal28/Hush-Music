@@ -339,7 +339,7 @@ fun SongMixerSheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            items(presets) { preset ->
+                            items(presets, key = { it.id }) { preset ->
                                 val isSelected = activePresetId == preset.id ||
                                     (preset.id == "orig" && activePresetId == "orig" && currentSpeed == 1.0f && currentPitch == 1.0f)
                                 Box(

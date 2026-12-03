@@ -286,13 +286,22 @@ fun RhythmPlayerContent(
 
     LaunchedEffect(beatTimestamp) {
         if (beatTimestamp > 0L && isPlaying && beatImpulseEnabled) {
-            val targetScale = 1.0f + 0.045f * beatEnergy.coerceIn(0.5f, 1.0f)
-            beatAnim.snapTo(targetScale)
+            // Compensate for ExoPlayer -> AudioTrack hardware buffer latency (~105ms)
+            // so the visual pulse locks onto the audible kick rather than firing early.
+            kotlinx.coroutines.delay(105L)
+            val targetScale = 1.0f + 0.042f * beatEnergy.coerceIn(0.45f, 1.0f)
+            beatAnim.animateTo(
+                targetValue = targetScale,
+                animationSpec = spring(
+                    dampingRatio = 1.0f,
+                    stiffness = 2400f,
+                ),
+            )
             beatAnim.animateTo(
                 targetValue = 1.0f,
                 animationSpec = spring(
-                    dampingRatio = 0.75f,
-                    stiffness = 220f,
+                    dampingRatio = 0.72f,
+                    stiffness = 260f,
                 ),
             )
         }

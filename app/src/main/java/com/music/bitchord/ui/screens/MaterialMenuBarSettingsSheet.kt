@@ -27,24 +27,27 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -54,8 +57,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.IosSwitch
+import com.music.bitchord.ui.components.expressive.ExpressiveMotion
 import com.music.bitchord.ui.components.expressive.M3EShapes
 import com.music.bitchord.ui.icons.SfIcons
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.math.roundToInt
 
 private val MENU_BAR_SHAPES = listOf(
@@ -73,6 +83,7 @@ private val MENU_BAR_SHAPES = listOf(
  * - Dimension sliders: Width (70%–100%), Height (52dp–80dp), Padding (4dp–18dp)
  * - Surface & Optics sliders: Transparency (0%–100%), Frosted Blur (0%–100%)
  */
+@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun MaterialMenuBarSettingsSheet(
     onBack: () -> Unit,
@@ -86,6 +97,29 @@ fun MaterialMenuBarSettingsSheet(
     val navBarPadding by AppSettings.m3eNavBarPadding.collectAsStateWithLifecycle()
     val navBarTransparency by AppSettings.m3eNavBarTransparency.collectAsStateWithLifecycle()
     val navBarFrostedBlur by AppSettings.m3eNavBarFrostedBlur.collectAsStateWithLifecycle()
+    val tabOrderRaw by AppSettings.m3eNavBarTabOrder.collectAsStateWithLifecycle()
+    val hiddenTabsRaw by AppSettings.m3eNavBarHiddenTabs.collectAsStateWithLifecycle()
+    val showLabels by AppSettings.m3eNavBarShowLabels.collectAsStateWithLifecycle()
+
+    val tabMeta = remember {
+        mapOf(
+            "home" to ("Home" to Icons.Rounded.Home),
+            "explore" to ("Explore" to Icons.Rounded.Explore),
+            "library" to ("Library" to Icons.Rounded.LibraryMusic),
+            "search" to ("Search" to Icons.Rounded.Search),
+        )
+    }
+    val orderedIds = remember(tabOrderRaw) {
+        val valid = listOf("home", "explore", "library", "search")
+        val parsed = tabOrderRaw.split(',').map { it.trim() }.filter { it in valid }
+        (parsed + valid.filterNot { it in parsed }).distinct()
+    }
+    val hiddenIds = remember(hiddenTabsRaw) {
+        hiddenTabsRaw.split(',').map { it.trim() }.filter { it.isNotEmpty() && it != "home" }.toSet()
+    }
+    val visibleTabIds = remember(orderedIds, hiddenIds) {
+        orderedIds.filterNot { it in hiddenIds }
+    }
 
     val isDark = MaterialTheme.colorScheme.surface.let {
         (0.299f * it.red + 0.587f * it.green + 0.114f * it.blue) < 0.5f
@@ -149,7 +183,8 @@ fun MaterialMenuBarSettingsSheet(
             Spacer(Modifier.height(8.dp))
 
             // Top Live Interactive M3E Menu Bar Preview Banner
-            var previewSelectedTab by remember { mutableIntStateOf(0) }
+            var previewSelectedId by remember { mutableStateOf("home") }
+            val previewHaze = remember { HazeState() }
             Card(
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
@@ -165,10 +200,11 @@ fun MaterialMenuBarSettingsSheet(
                         .padding(bottom = navBarPadding.dp.coerceAtLeast(6.dp)),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    // Simulated home cards background to show frosted blur effect
+                    // Simulated home cards background to show frosted blur effect via Haze
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .hazeSource(state = previewHaze)
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -177,7 +213,7 @@ fun MaterialMenuBarSettingsSheet(
                                 .fillMaxWidth(0.55f)
                                 .height(16.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -188,14 +224,14 @@ fun MaterialMenuBarSettingsSheet(
                                     .weight(1f)
                                     .height(72.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)),
                             )
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(72.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)),
+                                    .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)),
                             )
                         }
                     }
@@ -208,6 +244,10 @@ fun MaterialMenuBarSettingsSheet(
                         Color(0xFFF0EFF4).copy(alpha = surfaceAlpha)
                     }
                     val effectiveBlur = (navBarFrostedBlur * 28f).coerceIn(0f, 32f).dp
+                    val hasSearch = "search" in visibleTabIds
+                    val corePreviewIds = remember(visibleTabIds, hasSearch) {
+                        if (hasSearch && visibleTabIds.size > 1) visibleTabIds.filterNot { it == "search" } else visibleTabIds
+                    }
 
                     Row(
                         modifier = Modifier
@@ -223,8 +263,15 @@ fun MaterialMenuBarSettingsSheet(
                                 .height(navBarHeight.dp)
                                 .shadow(8.dp, previewShape, ambientColor = Color.Black.copy(alpha = 0.25f))
                                 .clip(previewShape)
+                                .then(
+                                    if (effectiveBlur > 1.dp) {
+                                        Modifier.hazeEffect(
+                                            state = previewHaze,
+                                            style = HazeMaterials.regular(barSurface).copy(blurRadius = effectiveBlur),
+                                        )
+                                    } else Modifier
+                                )
                                 .background(barSurface)
-                                .blur(effectiveBlur)
                                 .border(
                                     1.dp,
                                     if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f),
@@ -238,19 +285,13 @@ fun MaterialMenuBarSettingsSheet(
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                listOf(
-                                    Triple(0, Icons.Rounded.Home, "Home"),
-                                    Triple(1, Icons.Rounded.Explore, "Explore"),
-                                    Triple(2, Icons.Rounded.LibraryMusic, "Library"),
-                                ).forEach { (index, icon, label) ->
-                                    val isSelected = previewSelectedTab == index
+                                corePreviewIds.forEach { tabId ->
+                                    val (label, icon) = tabMeta[tabId] ?: return@forEach
+                                    val isSelected = previewSelectedId == tabId
                                     val tabScale by animateFloatAsState(
                                         targetValue = if (isSelected) 1.05f else 1.0f,
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                                            stiffness = Spring.StiffnessMediumLow,
-                                        ),
-                                        label = "previewTabScale_$index",
+                                        animationSpec = ExpressiveMotion.FastSpatialFloat,
+                                        label = "previewTabScale_$tabId",
                                     )
 
                                     Box(
@@ -267,7 +308,7 @@ fun MaterialMenuBarSettingsSheet(
                                                         .padding(horizontal = 14.dp, vertical = 7.dp)
                                                 } else {
                                                     Modifier
-                                                        .clickable { previewSelectedTab = index }
+                                                        .clickable { previewSelectedId = tabId }
                                                         .padding(horizontal = 10.dp, vertical = 7.dp)
                                                 }
                                             ),
@@ -285,7 +326,7 @@ fun MaterialMenuBarSettingsSheet(
                                                 else Color.Black.copy(alpha = 0.7f),
                                                 modifier = Modifier.size(19.dp),
                                             )
-                                            if (isSelected) {
+                                            if (isSelected && showLabels) {
                                                 Text(
                                                     text = label,
                                                     style = MaterialTheme.typography.labelSmall.copy(
@@ -301,46 +342,205 @@ fun MaterialMenuBarSettingsSheet(
                             }
                         }
 
-                        // Detached Search Circle Button (Material 3 Expressive Mode)
-                        val isSearchSelected = previewSelectedTab == 3
-                        val searchScale by animateFloatAsState(
-                            targetValue = if (isSearchSelected) 1.08f else 1.0f,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                            label = "previewSearchScale",
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(navBarHeight.dp)
-                                .graphicsLayer {
-                                    scaleX = searchScale
-                                    scaleY = searchScale
-                                }
-                                .shadow(8.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f))
-                                .clip(CircleShape)
-                                .background(if (isSearchSelected) MaterialTheme.colorScheme.primaryContainer else barSurface)
-                                .blur(effectiveBlur)
-                                .border(
-                                    1.dp,
-                                    if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f),
-                                    CircleShape,
+                        // Detached Search Circle Button
+                        if (hasSearch && visibleTabIds.size > 1) {
+                            val isSearchSelected = previewSelectedId == "search"
+                            val searchScale by animateFloatAsState(
+                                targetValue = if (isSearchSelected) 1.08f else 1.0f,
+                                animationSpec = ExpressiveMotion.FastSpatialFloat,
+                                label = "previewSearchScale",
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(navBarHeight.dp)
+                                    .graphicsLayer {
+                                        scaleX = searchScale
+                                        scaleY = searchScale
+                                    }
+                                    .shadow(8.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f))
+                                    .clip(CircleShape)
+                                    .then(
+                                        if (!isSearchSelected && effectiveBlur > 1.dp) {
+                                            Modifier.hazeEffect(
+                                                state = previewHaze,
+                                                style = HazeMaterials.regular(barSurface).copy(blurRadius = effectiveBlur),
+                                            )
+                                        } else Modifier
+                                    )
+                                    .background(if (isSearchSelected) MaterialTheme.colorScheme.primaryContainer else barSurface)
+                                    .border(
+                                        1.dp,
+                                        if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f),
+                                        CircleShape,
+                                    )
+                                    .clickable { previewSelectedId = "search" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = "Search",
+                                    tint = if (isSearchSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else if (isDark) Color.White.copy(alpha = 0.85f)
+                                    else Color.Black.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(20.dp),
                                 )
-                                .clickable { previewSelectedTab = 3 },
-                            contentAlignment = Alignment.Center,
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            // Section 0: TABS, ORDER & LABELS
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "TABS, ORDER & LABELS",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        letterSpacing = 1.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TextButton(
+                    onClick = {
+                        AppSettings.setM3eNavBarTabOrder(listOf("home", "explore", "library", "search"))
+                        AppSettings.setM3eNavBarHiddenTabs(emptySet())
+                        AppSettings.setM3eNavBarShowLabels(true)
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = "Reset",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isDark) Color(0xFF18181E) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { AppSettings.setM3eNavBarShowLabels(!showLabels) }
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Show Tab Labels",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Display active tab text beside or under icons",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IosSwitch(
+                            checked = showLabels,
+                            onCheckedChange = AppSettings::setM3eNavBarShowLabels,
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 6.dp),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    )
+
+                    orderedIds.forEachIndexed { idx, tabId ->
+                        val (label, icon) = tabMeta[tabId] ?: return@forEachIndexed
+                        val isVisible = tabId !in hiddenIds
+                        val isLocked = tabId == "home"
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = "Search",
-                                tint = if (isSearchSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                                else if (isDark) Color.White.copy(alpha = 0.85f)
-                                else Color.Black.copy(alpha = 0.85f),
+                                imageVector = icon,
+                                contentDescription = label,
+                                tint = if (isVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                 modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = if (isVisible) FontWeight.SemiBold else FontWeight.Normal,
+                                ),
+                                color = if (isVisible) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = {
+                                    if (idx > 0) {
+                                        val mutable = orderedIds.toMutableList()
+                                        mutable[idx] = mutable[idx - 1].also { mutable[idx - 1] = mutable[idx] }
+                                        AppSettings.setM3eNavBarTabOrder(mutable)
+                                    }
+                                },
+                                enabled = idx > 0,
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ArrowUpward,
+                                    contentDescription = "Move $label up",
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    if (idx < orderedIds.lastIndex) {
+                                        val mutable = orderedIds.toMutableList()
+                                        mutable[idx] = mutable[idx + 1].also { mutable[idx + 1] = mutable[idx] }
+                                        AppSettings.setM3eNavBarTabOrder(mutable)
+                                    }
+                                },
+                                enabled = idx < orderedIds.lastIndex,
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ArrowDownward,
+                                    contentDescription = "Move $label down",
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            IosSwitch(
+                                checked = isVisible,
+                                enabled = !isLocked,
+                                onCheckedChange = { checked ->
+                                    if (!isLocked) {
+                                        val next = if (checked) hiddenIds - tabId else hiddenIds + tabId
+                                        AppSettings.setM3eNavBarHiddenTabs(next)
+                                    }
+                                },
                             )
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(18.dp))
 
             // Section 1: SHAPE & GEOMETRY
             Text(
@@ -410,7 +610,7 @@ fun MaterialMenuBarSettingsSheet(
                         sliderValue = navBarCornerRadius.toFloat(),
                         onSliderValue = { AppSettings.setM3eNavBarCornerRadius(it.roundToInt()) },
                         valueRange = 0f..40f,
-                        steps = 40,
+                        steps = 39,
                     )
                 }
             }
@@ -445,7 +645,7 @@ fun MaterialMenuBarSettingsSheet(
                         sliderValue = navBarWidth,
                         onSliderValue = AppSettings::setM3eNavBarWidth,
                         valueRange = 0.70f..1.0f,
-                        steps = 30,
+                        steps = 29,
                     )
                     SliderRow(
                         icon = SfIcons.Sliders,
@@ -454,7 +654,7 @@ fun MaterialMenuBarSettingsSheet(
                         sliderValue = navBarHeight.toFloat(),
                         onSliderValue = { AppSettings.setM3eNavBarHeight(it.roundToInt()) },
                         valueRange = 56f..84f,
-                        steps = 28,
+                        steps = 27,
                     )
                     SliderRow(
                         icon = SfIcons.Apps,
@@ -463,7 +663,7 @@ fun MaterialMenuBarSettingsSheet(
                         sliderValue = navBarPadding.toFloat(),
                         onSliderValue = { AppSettings.setM3eNavBarPadding(it.roundToInt()) },
                         valueRange = 0f..24f,
-                        steps = 24,
+                        steps = 23,
                     )
                 }
             }
@@ -498,7 +698,7 @@ fun MaterialMenuBarSettingsSheet(
                         sliderValue = navBarTransparency,
                         onSliderValue = AppSettings::setM3eNavBarTransparency,
                         valueRange = 0f..1f,
-                        steps = 20,
+                        steps = 19,
                     )
                     SliderRow(
                         icon = SfIcons.BlurOn,
@@ -510,7 +710,7 @@ fun MaterialMenuBarSettingsSheet(
                             AppSettings.setM3eFrostedGlassIntensity(it)
                         },
                         valueRange = 0f..1f,
-                        steps = 20,
+                        steps = 19,
                     )
                 }
             }

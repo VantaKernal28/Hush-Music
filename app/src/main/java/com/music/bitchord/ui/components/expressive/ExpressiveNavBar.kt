@@ -94,12 +94,15 @@ fun ExpressiveNavBar(
     val navBarPadding by AppSettings.m3eNavBarPadding.collectAsStateWithLifecycle()
     val navBarTransparency by AppSettings.m3eNavBarTransparency.collectAsStateWithLifecycle()
     val navBarFrostedBlur by AppSettings.m3eNavBarFrostedBlur.collectAsStateWithLifecycle()
+    val showLabels by AppSettings.m3eNavBarShowLabels.collectAsStateWithLifecycle()
 
-    val currentShape = when (navBarShapeName) {
-        "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
-        "Squircle Dock" -> RoundedCornerShape(navBarCornerRadius.dp)
-        "Expressive Clover-Edge" -> M3EShapes.WavyOctagon8
-        else -> RoundedCornerShape(navBarCornerRadius.dp)
+    val currentShape = remember(navBarShapeName, navBarCornerRadius) {
+        when (navBarShapeName) {
+            "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
+            "Squircle Dock" -> RoundedCornerShape(navBarCornerRadius.dp)
+            "Expressive Clover-Edge" -> M3EShapes.WavyOctagon8
+            else -> RoundedCornerShape(navBarCornerRadius.dp)
+        }
     }
     val pillShape = remember { RoundedCornerShape(percent = 50) }
 
@@ -107,9 +110,11 @@ fun ExpressiveNavBar(
     val containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = surfaceAlpha)
     val isFrosted = (navBarFrostedBlur > 0.02f || frostedGlass) && hazeState != null
 
-    if (materialUi && tabs.size >= 4) {
-        val coreTabs = remember(tabs) { tabs.take(3) }
-        val searchTab = tabs.getOrNull(3)
+    if (materialUi && tabs.isNotEmpty()) {
+        val searchTab = remember(tabs) { tabs.firstOrNull { it.id == "search" } }
+        val coreTabs = remember(tabs, searchTab) {
+            if (searchTab != null && tabs.size > 1) tabs.filterNot { it === searchTab } else tabs
+        }
         val circleShape = remember { CircleShape }
 
         Box(
@@ -161,16 +166,14 @@ fun ExpressiveNavBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     coreTabs.forEachIndexed { index, tab ->
-                        val isSelected = index == selectedIndex
+                        val tabIdx = tab.resolvedIndex(index)
+                        val isSelected = tabIdx == selectedIndex
                         val interactionSource = remember { MutableInteractionSource() }
                         val isPressed by interactionSource.collectIsPressedAsState()
                         val tabScale by animateFloatAsState(
                             targetValue = if (isPressed) 0.90f else 1.0f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMediumLow,
-                            ),
-                            label = "coreTabScale_$index",
+                            animationSpec = ExpressiveMotion.FastSpatialFloat,
+                            label = "coreTabScale_$tabIdx",
                         )
 
                         Box(
@@ -192,7 +195,7 @@ fun ExpressiveNavBar(
                                                 indication = null,
                                                 onClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    onTabSelected(index)
+                                                    onTabSelected(tabIdx)
                                                 },
                                             )
                                             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -215,11 +218,11 @@ fun ExpressiveNavBar(
                                     modifier = Modifier.size(24.dp),
                                 )
                                 AnimatedVisibility(
-                                    visible = isSelected,
-                                    enter = fadeIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) +
-                                            expandHorizontally(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)),
-                                    exit = fadeOut(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) +
-                                            shrinkHorizontally(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)),
+                                    visible = isSelected && showLabels,
+                                    enter = fadeIn(ExpressiveMotion.fastEffects()) +
+                                        expandHorizontally(ExpressiveMotion.defaultSpatial()),
+                                    exit = fadeOut(ExpressiveMotion.fastEffects()) +
+                                        shrinkHorizontally(ExpressiveMotion.defaultSpatial()),
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Spacer(Modifier.width(6.dp))
@@ -239,17 +242,15 @@ fun ExpressiveNavBar(
                 }
             }
 
-            // Detached Circular Search Button (56dp)
+            // Detached Circular Search Button
             if (searchTab != null) {
-                val isSearchSelected = selectedIndex == 3
+                val searchIdx = searchTab.resolvedIndex(3)
+                val isSearchSelected = selectedIndex == searchIdx
                 val searchInteraction = remember { MutableInteractionSource() }
                 val isSearchPressed by searchInteraction.collectIsPressedAsState()
                 val searchScale by animateFloatAsState(
                     targetValue = if (isSearchPressed) 0.90f else 1.0f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
+                    animationSpec = ExpressiveMotion.FastSpatialFloat,
                     label = "searchTabScale",
                 )
 
@@ -288,7 +289,7 @@ fun ExpressiveNavBar(
                             indication = null,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onTabSelected(3)
+                                onTabSelected(searchIdx)
                             },
                         ),
                     contentAlignment = Alignment.Center,
@@ -322,9 +323,13 @@ fun ExpressiveNavBar(
         (rowSize.width + gapPx) / tabCount
     } else 0f
 
+    val activePosition = remember(tabs, selectedIndex) {
+        tabs.indexOfFirst { tab -> tab.resolvedIndex(tabs.indexOf(tab)) == selectedIndex }.coerceAtLeast(0)
+    }
+
     val indicatorOffsetPx by animateFloatAsState(
-        targetValue = selectedIndex * tabStepPx,
-        animationSpec = ExpressiveMotion.SpatialSpring,
+        targetValue = activePosition * tabStepPx,
+        animationSpec = ExpressiveMotion.DefaultSpatialFloat,
         label = "m3eIndicatorOffset",
     )
 
@@ -385,14 +390,15 @@ fun ExpressiveNavBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { index, tab ->
-                val isSelected = index == selectedIndex
+                val tabIdx = tab.resolvedIndex(index)
+                val isSelected = tabIdx == selectedIndex
                 val interactionSource = remember { MutableInteractionSource() }
                 val isPressed by interactionSource.collectIsPressedAsState()
 
                 val tabScale by animateFloatAsState(
                     targetValue = if (isPressed) 0.88f else 1.0f,
-                    animationSpec = ExpressiveMotion.TactilePressSpring,
-                    label = "tabScale_$index",
+                    animationSpec = ExpressiveMotion.FastSpatialFloat,
+                    label = "tabScale_$tabIdx",
                 )
 
                 val contentColor by animateColorAsState(
@@ -401,8 +407,8 @@ fun ExpressiveNavBar(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                     },
-                    animationSpec = spring(stiffness = 500f),
-                    label = "tabColor_$index",
+                    animationSpec = ExpressiveMotion.FastEffectsColor,
+                    label = "tabColor_$tabIdx",
                 )
 
                 Box(
@@ -415,12 +421,12 @@ fun ExpressiveNavBar(
                             onClick = {
                                 if (!isSelected) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onTabSelected(index)
+                                    onTabSelected(tabIdx)
                                 }
                             },
                             onLongClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onTabLongClick?.invoke(index)
+                                onTabLongClick?.invoke(tabIdx)
                             },
                         )
                         .graphicsLayer {
@@ -440,17 +446,19 @@ fun ExpressiveNavBar(
                             tint = contentColor,
                             modifier = Modifier.size(24.dp),
                         )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp,
-                            ),
-                            color = contentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (showLabels) {
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp,
+                                ),
+                                color = contentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }

@@ -3290,47 +3290,61 @@ internal fun SettingsGroup(
     header: String? = null,
     footer: String? = null,
     /** Room above the card, where there is no [header] to provide it. */
-    topSpacing: Dp = 26.dp,
+    topSpacing: Dp = 16.dp,
     content: @Composable () -> Unit,
 ) {
     val materialUiMode by AppSettings.materialUiMode.collectAsStateWithLifecycle()
-    val shape = if (materialUiMode) RoundedCornerShape(28.dp) else GroupShape
+    val shape = if (materialUiMode) RoundedCornerShape(24.dp) else GroupShape
 
     if (header != null) {
         Text(
             text = if (materialUiMode) header else header.uppercase(Locale.ROOT),
-            style = if (materialUiMode) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelSmall,
+            style = if (materialUiMode) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = if (materialUiMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
                 end = GROUP_INSET,
-                top = if (materialUiMode) 18.dp else 26.dp,
-                bottom = 8.dp,
+                top = if (materialUiMode) 14.dp else 18.dp,
+                bottom = 6.dp,
             ),
         )
     } else {
-        Spacer(Modifier.height(if (materialUiMode) (topSpacing / 1.6f).coerceAtLeast(10.dp) else topSpacing))
+        Spacer(Modifier.height(if (materialUiMode) (topSpacing / 1.5f).coerceAtLeast(8.dp) else topSpacing))
     }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .clip(shape)
-            .background(if (materialUiMode) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.dp, if (materialUiMode) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.08f), shape),
+            .background(
+                if (materialUiMode) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
+                }
+            )
+            .border(
+                width = 0.5.dp,
+                color = if (materialUiMode) {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                } else {
+                    Color.White.copy(alpha = 0.14f)
+                },
+                shape = shape,
+            ),
     ) {
         content()
     }
     if (footer != null) {
         Text(
             text = footer,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
                 end = GROUP_INSET + 4.dp,
-                top = 8.dp,
+                top = 6.dp,
             ),
         )
     }
@@ -3341,7 +3355,7 @@ internal fun RowDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = TEXT_INSET),
         thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outline,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
     )
 }
 
@@ -3389,8 +3403,8 @@ internal fun SettingsRow(
                 } else Modifier
             )
             .alpha(if (enabled) 1f else 0.45f)
-            .heightIn(min = if (effectiveBadgeColor != null) 60.dp else 52.dp)
-            .padding(horizontal = ROW_INSET, vertical = if (effectiveBadgeColor != null) 10.dp else 12.dp),
+            .heightIn(min = if (effectiveBadgeColor != null) 54.dp else 48.dp)
+            .padding(horizontal = ROW_INSET, vertical = if (effectiveBadgeColor != null) 8.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (iconContent != null) {
@@ -3398,7 +3412,7 @@ internal fun SettingsRow(
         } else if (effectiveBadgeColor != null) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
                     .background(effectiveBadgeColor),
                 contentAlignment = Alignment.Center,
@@ -3703,8 +3717,8 @@ private fun SettingsCategoryList(
     onRestartTutorial: () -> Unit = {},
 ) {
     // Unified clean categorized hierarchy matching 20366.jpg & 20386.jpg (Zero Subtitles)
-    // 1. LOOK & FEEL
-    SettingsGroup(header = "LOOK & FEEL", topSpacing = 12.dp) {
+    // 1. Look & Feel
+    SettingsGroup(header = "Look & Feel", topSpacing = 10.dp) {
         SettingsRow(
             icon = HushIcons.Paintbrush,
             iconBadgeColor = Color(0xFFC084FC),

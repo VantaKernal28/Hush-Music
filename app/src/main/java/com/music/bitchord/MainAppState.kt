@@ -639,13 +639,19 @@ internal fun rememberMainScrollState(
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, libraryLabel, searchLabel) {
-        listOf(
-            BottomTab(homeLabel, BitChordIcons.Home),
-            BottomTab(exploreLabel, BitChordIcons.TabExplore),
-            BottomTab(libraryLabel, BitChordIcons.TabLibrary),
-            BottomTab(searchLabel, BitChordIcons.TabSearch),
+    val navTabOrder by AppSettings.m3eNavBarTabOrder.collectAsStateWithLifecycle()
+    val navHiddenTabs by AppSettings.m3eNavBarHiddenTabs.collectAsStateWithLifecycle()
+    val tabs = remember(homeLabel, exploreLabel, libraryLabel, searchLabel, navTabOrder, navHiddenTabs) {
+        val byId = mapOf(
+            "home" to BottomTab(homeLabel, BitChordIcons.Home, tabIndex = 0, id = "home"),
+            "explore" to BottomTab(exploreLabel, BitChordIcons.TabExplore, tabIndex = 1, id = "explore"),
+            "library" to BottomTab(libraryLabel, BitChordIcons.TabLibrary, tabIndex = 2, id = "library"),
+            "search" to BottomTab(searchLabel, BitChordIcons.TabSearch, tabIndex = 3, id = "search"),
         )
+        val hidden = navHiddenTabs.split(',').map { it.trim() }.filter { it.isNotEmpty() && it != "home" }.toSet()
+        val orderedIds = navTabOrder.split(',').map { it.trim() }.filter { it in byId }
+        val fullOrder = (orderedIds + byId.keys.filterNot { it in orderedIds })
+        fullOrder.filterNot { it in hidden }.mapNotNull { byId[it] }
     }
 
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

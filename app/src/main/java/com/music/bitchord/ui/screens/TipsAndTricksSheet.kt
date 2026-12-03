@@ -142,7 +142,7 @@ fun TipsAndTricksSheet(
                 .weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(tips) { tip ->
+            items(tips, key = { it.title }) { tip ->
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

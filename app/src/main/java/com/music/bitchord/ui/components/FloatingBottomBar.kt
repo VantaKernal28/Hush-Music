@@ -71,10 +71,15 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+@androidx.compose.runtime.Immutable
 data class BottomTab(
     val label: String,
     val icon: ImageVector,
-)
+    val tabIndex: Int = -1,
+    val id: String = "",
+) {
+    fun resolvedIndex(fallbackPosition: Int): Int = if (tabIndex >= 0) tabIndex else fallbackPosition
+}
 
 /**
  * The gap between the pill's glass edge and the tabs inside it.

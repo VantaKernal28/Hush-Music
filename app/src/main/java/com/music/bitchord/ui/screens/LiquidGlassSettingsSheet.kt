@@ -52,6 +52,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.IosSwitch
 import com.music.bitchord.ui.icons.SfIcons
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.math.roundToInt
 
 /**
@@ -62,6 +67,7 @@ import kotlin.math.roundToInt
  * - Appearance: Surface Tint, Surface Opacity, Highlight Opacity, Adaptive Contrast
  * - Per Component: Glass Mini Player, Glass Navigation Bar
  */
+@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun LiquidGlassSettingsSheet(
     onBack: () -> Unit,
@@ -150,11 +156,13 @@ fun LiquidGlassSettingsSheet(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
+                    val previewHaze = remember { HazeState() }
                     // Vibrant background gradient with layered geometric shapes simulating wallpaper/artwork beneath glass
                     val vibrancyFactor = (0.6f + 1.4f * glassVibrancy).coerceIn(0.6f, 2.0f)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .hazeSource(state = previewHaze)
                             .background(
                                 Brush.linearGradient(
                                     listOf(
@@ -184,7 +192,7 @@ fun LiquidGlassSettingsSheet(
                         )
                     }
 
-                    // Floating Liquid Glass Lens Pill (live optical refraction preview)
+                    // Floating Liquid Glass Lens Pill (live optical refraction & frosted blur preview)
                     val effectiveBlur = (glassBlurPercentage * 36f).coerceIn(0f, 36f).dp
                     val surfaceFillAlpha = (0.08f + 0.84f * glassTransparency).coerceIn(0.08f, 0.92f)
                     val glassSurfaceColor = if (isDark) {
@@ -196,6 +204,13 @@ fun LiquidGlassSettingsSheet(
                     val lensScale = (0.85f + 0.15f * glassLensRefractionAmount).coerceIn(0.85f, 1.0f)
                     val pillHeight = (58f + 14f * glassLensRefractionHeight).dp
                     val pillShape = RoundedCornerShape(32.dp)
+                    val specularSheen = remember(glassDepthEffect, isDark) {
+                        Brush.linearGradient(
+                            0f to Color.White.copy(alpha = if (isDark) 0.12f * glassDepthEffect + 0.04f else 0.45f * glassDepthEffect + 0.15f),
+                            0.45f to Color.Transparent,
+                            1f to Color.Transparent,
+                        )
+                    }
 
                     Box(
                         modifier = Modifier
@@ -211,8 +226,18 @@ fun LiquidGlassSettingsSheet(
                                 } else Modifier
                             )
                             .clip(pillShape)
+                            .then(
+                                if (effectiveBlur > 0.5.dp) {
+                                    Modifier.hazeEffect(
+                                        state = previewHaze,
+                                        style = HazeMaterials.regular(glassSurfaceColor).copy(
+                                            blurRadius = effectiveBlur,
+                                        ),
+                                    )
+                                } else Modifier
+                            )
                             .background(glassSurfaceColor)
-                            .blur(effectiveBlur)
+                            .background(specularSheen)
                             .then(
                                 if (glassChromaticAberration) {
                                     Modifier
