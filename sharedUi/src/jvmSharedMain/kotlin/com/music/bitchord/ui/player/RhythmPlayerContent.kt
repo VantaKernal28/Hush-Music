@@ -5,11 +5,13 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -1199,7 +1201,7 @@ fun RhythmPlayerContent(
                     // Row 2: Balanced 5-Control Transport Cluster (Shuffle | Previous | Shape-Morphing Play/Pause | Next | Repeat)
                     val playCorner by animateDpAsState(
                         targetValue = if (isPlaying) 22.dp else 34.dp,
-                        animationSpec = ExpressiveMotion.fastSpatial(),
+                        animationSpec = ExpressiveMotion.fastSpatial<Dp>(),
                         label = "m3ePlayMorphCorner",
                     )
                     val playButtonShapeDynamic = RoundedCornerShape(playCorner)
