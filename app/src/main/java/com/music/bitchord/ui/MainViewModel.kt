@@ -2824,7 +2824,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val page = landing.getOrThrow()
                         sections = page.sections
                         artwork = page.thumbnailUrl
-                        name = page.name.ifBlank { title.substringBefore(",").trim() }
+                        name = page.name?.ifBlank { null } ?: title.substringBefore(",").trim()
                         description = page.description
                         subscriberCountText = page.subscriberCountText
                         monthlyListenerCount = page.monthlyListenerCount

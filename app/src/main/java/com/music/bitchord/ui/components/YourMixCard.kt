@@ -83,6 +83,7 @@ fun YourMixCard(
 ) {
     val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val coverShape = RoundedCornerShape(22.dp)
+    val leaf8Shape = CircleShape
     val scope = rememberCoroutineScope()
 
     var mixSongs by remember(previewSongs) { mutableStateOf(previewSongs) }
