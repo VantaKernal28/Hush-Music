@@ -15,6 +15,7 @@ import type { IBotguardClientSideBgChallenge, WebPoSignalOutput } from 'bgutils-
 import type { WebPoMinter } from 'bgutils-js/webpo';
 import { getBridge } from '@/extension/bridge';
 import { timed, trackLog } from '../trackLog';
+import { proxyUrl } from './proxy';
 
 const REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo';
 
@@ -82,15 +83,30 @@ class BotguardService {
     const webPoSignalOutput: WebPoSignalOutput = [];
     const botguardResponse = await this.client.snapshot({ webPoSignalOutput });
     const bridge = getBridge();
-    if (!bridge) throw new Error('BotGuard needs the extension to request an integrity token');
-    const integrityResponse = await bridge.call('yt.fetch', {
-      url: buildURL('GenerateIT', true),
-      method: 'POST',
-      headers,
-      body: JSON.stringify([REQUEST_KEY, botguardResponse]),
-    });
-    if (integrityResponse.status !== 200) throw new Error(`GenerateIT answered ${integrityResponse.status}`);
-    const [integrityToken, ttlSeconds] = JSON.parse(integrityResponse.body) as [string?, number?];
+    const generateItUrl = buildURL('GenerateIT', true);
+    const generateItBody = JSON.stringify([REQUEST_KEY, botguardResponse]);
+    let status = 0;
+    let bodyText = '';
+    if (bridge) {
+      const integrityResponse = await bridge.call('yt.fetch', {
+        url: generateItUrl,
+        method: 'POST',
+        headers,
+        body: generateItBody,
+      });
+      status = integrityResponse.status;
+      bodyText = integrityResponse.body;
+    } else {
+      const resp = await fetch(proxyUrl('yt', generateItUrl), {
+        method: 'POST',
+        headers,
+        body: generateItBody,
+      });
+      status = resp.status;
+      bodyText = await resp.text();
+    }
+    if (status !== 200) throw new Error(`GenerateIT answered ${status}`);
+    const [integrityToken, ttlSeconds] = JSON.parse(bodyText) as [string?, number?];
     if (!integrityToken) throw new Error(`No integrity token (interpreter ${challenge.interpreterHash})`);
 
     this.minter = await WebPoMinter.create({ integrityToken }, webPoSignalOutput);

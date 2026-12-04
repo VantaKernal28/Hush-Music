@@ -2395,7 +2395,11 @@ fun NowPlayingScreen(
                     onRemoveFromQueue = onRemoveFromQueue,
                     onClearQueue = onClearQueue,
                     onOpenMenu = onOpenMenu,
-                    onOpenAlbum = { song.albumId?.let { onOpenAlbum(it) } },
+                    onOpenAlbum = {
+                        PlayerPlatform.host.resolveAndOpenAlbum(song) { resolvedId ->
+                            onOpenAlbum(resolvedId)
+                        }
+                    },
                     onOpenArtist = {
                         val resolvedArtistId = song.artists.firstOrNull { !it.browseId.isNullOrBlank() }?.browseId
                             ?: song.artistId?.takeIf { it.isNotBlank() }
@@ -2947,7 +2951,11 @@ fun NowPlayingScreen(
                             onRemoveFromQueue = onRemoveFromQueue,
                             onClearQueue = onClearQueue,
                             onOpenMenu = onOpenMenu,
-                            onOpenAlbum = { song.albumId?.let { onOpenAlbum(it) } },
+                            onOpenAlbum = {
+                                PlayerPlatform.host.resolveAndOpenAlbum(song) { resolvedId ->
+                                    onOpenAlbum(resolvedId)
+                                }
+                            },
                             onOpenArtist = {
                                 val resolvedArtistId = song.artistId?.takeIf { it.isNotBlank() }
                                     ?: song.artists.firstOrNull { !it.browseId.isNullOrBlank() }?.browseId

@@ -4,6 +4,8 @@ import shaka from 'shaka-player/dist/shaka-player.compiled';
 import { Constants, Utils, YT, type Innertube } from 'youtubei.js/web';
 import { timed, trackLog } from '../trackLog';
 import { botguard } from './botguard';
+import { getBridge } from '@/extension/bridge';
+import { proxyUrl } from './proxy';
 import { ytAuthSnapshot } from '@/extension/useYtAuth';
 import { getInnertube, getSignedInnertube } from './innertube';
 import {
@@ -162,7 +164,8 @@ export class YouTubeEngine {
     const started = performance.now();
     trackLog.i(`loading at ${startSec.toFixed(1)}s`, videoId);
     try {
-      const player = await this.ensurePlayer();
+      const mseSupported = shaka.Player.isBrowserSupported();
+      const player = mseSupported ? await this.ensurePlayer() : null;
       this.yt ??= await timed('InnerTube session', videoId, getInnertube);
       void botguard.init().catch((error: unknown) => trackLog.w(`BotGuard init failed: ${String(error)}`, videoId));
 
@@ -187,7 +190,9 @@ export class YouTubeEngine {
         }
         this.checkCurrent(generation);
         try {
-          const track = await this.startStream(player, resolved, startSec, autoplay, generation);
+          const track = player
+            ? await this.startStream(player, resolved, startSec, autoplay, generation)
+            : await this.startNativeDirectAudio(resolved, startSec, autoplay, generation);
           trackLog.i(
             `playing via ${track.client}, ${track.format}, first audio after ${Math.round(performance.now() - started)}ms`,
             videoId,
@@ -209,6 +214,108 @@ export class YouTubeEngine {
     } finally {
       if (generation === this.generation) this.loading = false;
     }
+  }
+
+  /**
+   * Native direct `<audio>` playback path for iPhone / iOS Safari and any browser
+   * without MSE (or non-Opus WebM support). Picks highest-bitrate MP4/AAC direct
+   * format (or HLS fallback) and routes via CORS-enabled `/api/proxy/stream`.
+   */
+  private async startNativeDirectAudio(
+    resolved: ResolvedPlayer,
+    startSec: number,
+    autoplay: boolean,
+    generation: number,
+  ): Promise<LoadedTrack> {
+    const { videoId, client, info, yt, signed } = resolved;
+    this.adapter?.dispose();
+    this.adapter = null;
+    this.current = { videoId, client, signed };
+    this.direct = resolved;
+
+    const formats = (info.streaming_data?.adaptive_formats ?? [])
+      .filter((f) => f.has_audio && !f.has_video && (f.url || f.signature_cipher || f.cipher))
+      .filter((f) => !/drc/i.test(f.audio_track?.id ?? ''));
+    const m4a = formats
+      .filter((f) => /mp4a|aac/i.test(f.mime_type ?? ''))
+      .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0));
+    const chosen = m4a[0] ?? formats.sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0))[0];
+
+    let rawUrl: string | undefined;
+    if (chosen) {
+      rawUrl = await chosen.decipher(yt.session.player);
+    } else if (info.streaming_data?.hls_manifest_url) {
+      rawUrl = info.streaming_data.hls_manifest_url;
+    }
+    if (!rawUrl) {
+      throw new Error('No iOS-compatible direct audio format offered by ' + client);
+    }
+    this.checkCurrent(generation);
+
+    const parsed = new URL(rawUrl);
+    if (usesWebPo(client)) {
+      const pot = await botguard.mint(videoId).catch(() => undefined);
+      if (pot) parsed.searchParams.set('pot', pot);
+    }
+    const streamUrl = getBridge() ? parsed.toString() : proxyUrl('stream', parsed.toString());
+
+    const audio = this.audio;
+    audio.pause();
+    audio.src = streamUrl;
+    audio.load();
+
+    if (startSec > 0) {
+      await new Promise<void>((resolve) => {
+        const onMeta = () => {
+          audio.removeEventListener('loadedmetadata', onMeta);
+          audio.currentTime = startSec;
+          resolve();
+        };
+        if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
+          audio.currentTime = startSec;
+          resolve();
+        } else {
+          audio.addEventListener('loadedmetadata', onMeta, { once: true });
+        }
+      });
+    }
+    this.checkCurrent(generation);
+
+    if (autoplay) {
+      await audio.play().catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'NotAllowedError') {
+          trackLog.w('autoplay was blocked by iOS Safari; waiting for tap', videoId);
+        } else {
+          throw error;
+        }
+      });
+    }
+    await this.firstAudio(generation);
+
+    const basic = info.basic_info;
+    const itag = chosen?.itag ? String(chosen.itag) : null;
+    const kbps = chosen?.bitrate ? Math.round(chosen.bitrate / 1000) : null;
+    const mimeCodec = /mp4a/i.test(chosen?.mime_type ?? '') ? 'AAC' : 'Opus';
+    return {
+      videoId,
+      title: basic.title ?? '',
+      author: basic.author ?? '',
+      durationSec: basic.duration ?? (Number.isFinite(audio.duration) ? Math.round(audio.duration) : 0),
+      thumbnails: [...(basic.thumbnail ?? [])]
+        .map((t) => ({ url: t.url, width: t.width, height: t.height }))
+        .sort((a, b) => b.width - a.width),
+      client,
+      format: `${itag ?? 'hls'} ${mimeCodec} ${kbps ?? ''}kbps native`.trim(),
+      stream: {
+        codec: mimeCodec,
+        itag,
+        bitrateKbps: kbps,
+        sampleRateHz: chosen?.audio_sample_rate ?? null,
+        channels: chosen?.audio_channels ?? null,
+        mode: 'direct',
+      },
+      loudnessDb: info.player_config?.audio_config?.loudness_db ?? null,
+    };
   }
 
   private checkCurrent(generation: number) {
@@ -293,7 +400,7 @@ export class YouTubeEngine {
       format_filter: (format) => format.has_video || !format.has_audio,
       url_transformer: (url) => {
         if (pot) url.searchParams.set('pot', pot);
-        return url;
+        return getBridge() ? url : new URL(proxyUrl('stream', url.toString()), window.location.origin);
       },
       manifest_options: { include_thumbnails: false },
     });

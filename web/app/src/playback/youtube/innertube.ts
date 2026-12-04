@@ -2,6 +2,7 @@ import type { Innertube, Types } from 'youtubei.js/web';
 import { getBridge } from '@/extension/bridge';
 import { ensureYtAuth, identityOf, noteMusicIdentity } from '@/extension/useYtAuth';
 import { trackLog } from '../trackLog';
+import { proxyUrl } from './proxy';
 
 /**
  * The page's YouTube.js instance, created on first use (YouTube.js is large,
@@ -86,6 +87,19 @@ async function simpleRequestFetch(input: RequestInfo | URL, init?: RequestInit):
     body = await request.text();
   }
   if (body != null) headers.set('Content-Type', 'text/plain;charset=UTF-8');
+
+  if (!getBridge()) {
+    // Standalone / iPhone Safari mode without extension: route through the app's CORS-enabled YT proxy.
+    const proxyHeaders = new Headers();
+    if (body != null) proxyHeaders.set('Content-Type', 'text/plain;charset=UTF-8');
+    if (headers.has('accept-language')) proxyHeaders.set('Accept-Language', headers.get('accept-language')!);
+    return fetch(proxyUrl('yt', url.toString()), {
+      method,
+      headers: proxyHeaders,
+      body: body ?? null,
+      signal: init?.signal ?? request?.signal ?? null,
+    });
+  }
 
   return fetch(url, {
     method,

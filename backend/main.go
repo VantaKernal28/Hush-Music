@@ -71,6 +71,10 @@ func main() {
 	// Web invite endpoint
 	mux.HandleFunc("GET /invite/{code}", handleInviteLanding)
 
+	// Standalone mobile / web YouTube & audio stream proxy
+	mux.HandleFunc("/api/proxy/yt", handleProxyYT)
+	mux.HandleFunc("/api/proxy/stream", handleProxyStream)
+
 	// WebSocket endpoint
 	mux.HandleFunc("GET /ws/parties/{code}", handleWebSocket)
 

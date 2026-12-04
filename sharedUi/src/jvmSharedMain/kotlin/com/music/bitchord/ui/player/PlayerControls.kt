@@ -939,11 +939,34 @@ internal fun PlayerActionRow(
                         )
                     }
                 } else {
-                    OutputPartyPill(
-                        onOutput = onOpenOutput,
-                        onParty = onListenTogether,
-                        onOpenMembers = onOpenListenTogetherMembers,
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutputPartyPill(
+                            onOutput = onOpenOutput,
+                            onParty = onListenTogether,
+                            onOpenMembers = onOpenListenTogetherMembers,
+                        )
+                        Pill {
+                            PillSegment(
+                                icon = if (repeatMode == RepeatModes.ONE) null else BitChordIcons.Repeat,
+                                label = if (repeatMode == RepeatModes.ONE) "1" else null,
+                                contentDescription = when (repeatMode) {
+                                    RepeatModes.ONE -> stringResource(Res.string.repeat_one)
+                                    RepeatModes.ALL -> stringResource(Res.string.repeat_all)
+                                    else -> stringResource(Res.string.repeat_off)
+                                },
+                                onClick = onCycleRepeat,
+                                highlighted = repeatMode != RepeatModes.OFF,
+                                haptic = when (repeatMode) {
+                                    RepeatModes.OFF -> Haptic.ToggleOn
+                                    RepeatModes.ONE -> Haptic.ToggleOff
+                                    else -> Haptic.Select
+                                },
+                            )
+                        }
+                    }
                 }
             }
             Box(

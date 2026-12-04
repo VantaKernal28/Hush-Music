@@ -29,6 +29,8 @@ import {
   headersToGenericObject,
   makeResponse
 } from './shakaHelpers';
+import { getBridge } from '@/extension/bridge';
+import { proxyUrl } from './proxy';
 
 interface ShakaResponseArgs {
   uri: string;
@@ -309,7 +311,8 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
       }
 
 
-      const response = await fetch(uri, init);
+      const fetchUri = !getBridge() && isGoogleVideoURL(uri) ? proxyUrl('stream', uri) : uri;
+      const response = await fetch(fetchUri, init);
       headersReceived(headersToGenericObject(response.headers));
 
       if (requestMetadata && init.method !== 'HEAD' && response.headers.get('content-type') === 'application/vnd.yt-ump') {

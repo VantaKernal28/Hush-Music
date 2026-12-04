@@ -73,6 +73,10 @@ interface PlayerState extends Settings {
   automixState: AutoDJSnapshot | null;
   /** A loop mix is playing from its decks: read the position from getPlayhead(), not the element. */
   mixing: boolean;
+  /** A-B section loop state (also shared with DJ beat-loop pads). */
+  abLoopTrackId: string | null;
+  abLoopStartSec: number | null;
+  abLoopEndSec: number | null;
 
   /** Plays [tracks] as the context (an album, a playlist), from [startIndex]. */
   playTracks: (tracks: Track[], startIndex: number, source: QueueSource) => void;
@@ -102,6 +106,9 @@ interface PlayerState extends Settings {
   setAutomix: (on: boolean) => void;
   setAutomixBars: (bars: number) => void;
   setShowNerdStats: (on: boolean) => void;
+  toggleAbLoopPoint: () => void;
+  setBeatLoopSec: (lengthSec: number) => void;
+  clearAbLoop: () => void;
 }
 
 // ---- Settings, kept across visits ---------------------------------------------------
@@ -239,6 +246,20 @@ let mixLoaded: { videoId: string; track: LoadedTrack } | null = null;
  * aren't the user's and mustn't move the player.
  */
 let holding = false;
+
+/** Ensures the two decks & Web Audio graph are initialized for DJ / Automix DSP. */
+export async function ensureWebAudioGraph(): Promise<AutomixGraph | null> {
+  await getDecks();
+  return ensureAutomix();
+}
+
+export function getSpareAudio(): HTMLAudioElement | null {
+  return decks?.[1 - active]?.audio ?? null;
+}
+
+export function getSpareEngine(): YouTubeEngine | null {
+  return decks?.[1 - active]?.engine ?? null;
+}
 
 /** Builds the Web Audio graph and the mix loop over the decks, once. */
 function ensureAutomix(): Promise<AutomixGraph | null> {
@@ -636,6 +657,58 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     set({ showNerdStats });
     saveSettings(get());
   },
+
+  abLoopTrackId: null,
+  abLoopStartSec: null,
+  abLoopEndSec: null,
+
+  toggleAbLoopPoint() {
+    const audio = getAudio();
+    const vid = get().nowPlaying?.videoId ?? null;
+    if (!audio || !vid) return;
+    const pos = audio.currentTime || 0;
+    const dur = Number.isFinite(audio.duration) ? audio.duration : pos + 10;
+    const { abLoopTrackId, abLoopStartSec, abLoopEndSec } = get();
+    if (abLoopTrackId !== vid || abLoopStartSec == null) {
+      set({ abLoopTrackId: vid, abLoopStartSec: pos, abLoopEndSec: null });
+      return;
+    }
+    if (abLoopEndSec == null) {
+      if (pos >= abLoopStartSec + 0.8) {
+        set({ abLoopEndSec: Math.min(dur, pos) });
+        audio.currentTime = abLoopStartSec;
+      } else {
+        set({ abLoopStartSec: pos });
+      }
+      return;
+    }
+    set({ abLoopTrackId: null, abLoopStartSec: null, abLoopEndSec: null });
+  },
+
+  setBeatLoopSec(lengthSec) {
+    const audio = getAudio();
+    const vid = get().nowPlaying?.videoId ?? null;
+    if (!audio || !vid || lengthSec <= 0) return;
+    const dur = Number.isFinite(audio.duration) ? audio.duration : 0;
+    if (dur <= 0) return;
+    const { abLoopTrackId, abLoopStartSec, abLoopEndSec } = get();
+    if (
+      abLoopTrackId === vid &&
+      abLoopStartSec != null &&
+      abLoopEndSec != null &&
+      Math.abs(abLoopEndSec - abLoopStartSec - lengthSec) < 0.15
+    ) {
+      set({ abLoopTrackId: null, abLoopStartSec: null, abLoopEndSec: null });
+      return;
+    }
+    const start = Math.max(0, Math.min(dur - 0.5, audio.currentTime));
+    const end = Math.min(dur, start + lengthSec);
+    set({ abLoopTrackId: vid, abLoopStartSec: start, abLoopEndSec: end });
+  },
+
+  clearAbLoop() {
+    set({ abLoopTrackId: null, abLoopStartSec: null, abLoopEndSec: null });
+  },
 }));
 
 // For browser-driven tests, next to __bcAudio.
@@ -1018,6 +1091,14 @@ function bindElement(deck: Deck, n: number) {
   });
   element.addEventListener('timeupdate', () => {
     if (!inFront()) return;
+    const { abLoopTrackId, abLoopStartSec, abLoopEndSec, nowPlaying } = usePlayer.getState();
+    if (abLoopTrackId && abLoopStartSec != null && abLoopEndSec != null) {
+      if (nowPlaying?.videoId !== abLoopTrackId) {
+        usePlayer.getState().clearAbLoop();
+      } else if (!element.paused && element.currentTime >= abLoopEndSec) {
+        element.currentTime = abLoopStartSec;
+      }
+    }
     maybeCrossfade();
     ensureAutoplay();
   });

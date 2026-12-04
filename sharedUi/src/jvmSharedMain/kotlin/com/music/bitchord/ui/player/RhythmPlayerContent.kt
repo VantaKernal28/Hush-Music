@@ -38,8 +38,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +54,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -124,6 +128,7 @@ import kotlin.math.sin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -144,18 +149,15 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.runtime.mutableIntStateOf
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
-import com.music.bitchord.ui.components.HushCenteredCard
-import com.music.bitchord.ui.components.HushCenteredCardHost
 import com.music.bitchord.ui.components.expressive.ExpressiveMotion
+import kotlin.math.roundToInt
 import com.music.bitchord.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -263,6 +265,10 @@ fun RhythmPlayerContent(
     val sheetCardBg = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
     val sheetPillBg = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f)
     val sheetHandle = if (isDark) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.20f)
+    val abLoopStartMs by PlayerPlatform.host.abLoopStartMs.collectAsStateWithLifecycle()
+    val abLoopEndMs by PlayerPlatform.host.abLoopEndMs.collectAsStateWithLifecycle()
+    val abLoopTrackId by PlayerPlatform.host.abLoopTrackId.collectAsStateWithLifecycle()
+    val abActiveForTrack = abLoopTrackId == song.videoId && (abLoopStartMs != null || abLoopEndMs != null)
 
     val albumShape = remember(playerArtShapeName, expressiveUiEnabled) {
         if (expressiveUiEnabled) M3EShapes.fromName(playerArtShapeName) else RoundedCornerShape(28.dp)
@@ -510,7 +516,7 @@ fun RhythmPlayerContent(
                             modifier = Modifier.align(Alignment.Center),
                         )
 
-                        // Right: Circular Audio Output and Lyrics action buttons (44.dp, CircleShape)
+                        // Right: Audio Output & Prominent Top Lyric Button
                         Row(
                             modifier = Modifier.align(Alignment.CenterEnd),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -532,19 +538,26 @@ fun RhythmPlayerContent(
                                 )
                             }
 
-                            Box(
+                            Row(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .height(44.dp)
                                     .clip(CircleShape)
                                     .background(if (showInlineLyrics) primaryAccent else controlGlass)
-                                    .clickable { showInlineLyrics = !showInlineLyrics },
-                                contentAlignment = Alignment.Center,
+                                    .clickable { showInlineLyrics = !showInlineLyrics }
+                                    .padding(horizontal = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
                                     imageVector = BitChordIcons.LyricsQuote,
                                     contentDescription = "Lyrics",
                                     tint = if (showInlineLyrics) activeDockContent else iconTint,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = "Lyrics",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (showInlineLyrics) activeDockContent else iconTint,
                                 )
                             }
                         }
@@ -828,102 +841,28 @@ fun RhythmPlayerContent(
                                 }
                             }
 
-                            // 5-Button Utility Dock
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val audioActive = showAudioSheet
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(if (audioActive) primaryAccent else dockGlass)
-                                        .clickable { showAudioSheet = true },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Speaker,
-                                        contentDescription = "Audio Output",
-                                        tint = if (audioActive) activeDockContent else iconTint,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-
-                                val liked = likeStatus == LikeStatus.LIKE
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(dockGlass)
-                                        .clickable(onClick = onToggleLike),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                        contentDescription = if (liked) "Unlike" else "Like",
-                                        tint = if (liked) primaryAccent else iconTint,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-
-                                val lyricsActive = showInlineLyrics
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(if (lyricsActive) primaryAccent else dockGlass)
-                                        .clickable { showInlineLyrics = !showInlineLyrics },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = BitChordIcons.LyricsQuote,
-                                        contentDescription = "Lyrics",
-                                        tint = if (lyricsActive) activeDockContent else iconTint,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-
-                                val queueActive = showQueueSheet
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(if (queueActive) primaryAccent else dockGlass)
-                                        .clickable { showQueueSheet = true },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = BitChordIcons.Queue,
-                                        contentDescription = "Queue",
-                                        tint = if (queueActive) activeDockContent else iconTint,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-
-                                val moreActive = showMoreSheet
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(if (moreActive) primaryAccent else dockGlass)
-                                        .clickable { showMoreSheet = true },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.MoreVert,
-                                        contentDescription = "More",
-                                        tint = if (moreActive) activeDockContent else iconTint,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                            }
+                            // Main Bottom Utility Dock (Loop, A-B Loop, Shuffle, Queue, More — no Like button)
+                            RhythmMainBottomDock(
+                                repeatMode = repeatMode,
+                                onCycleRepeat = onCycleRepeat,
+                                abActiveForTrack = abActiveForTrack,
+                                abHasStart = abLoopStartMs != null,
+                                abHasEnd = abLoopEndMs != null,
+                                onToggleAbLoop = {
+                                    PlayerPlatform.host.toggleAbLoopPoint(song.videoId, position.positionMs, durationMs)
+                                },
+                                shuffleEnabled = shuffleEnabled,
+                                onToggleShuffle = onToggleShuffle,
+                                queueActive = showQueueSheet,
+                                onOpenQueue = { showQueueSheet = true },
+                                moreActive = showMoreSheet,
+                                onOpenMore = { showMoreSheet = true },
+                                primaryAccent = primaryAccent,
+                                activeDockContent = activeDockContent,
+                                dockGlass = dockGlass,
+                                iconTint = iconTint,
+                                compact = true,
+                            )
                         }
                     }
                 } else {
@@ -943,8 +882,7 @@ fun RhythmPlayerContent(
                     if (!lyricsActive) {
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
+                            .fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -1019,8 +957,7 @@ fun RhythmPlayerContent(
                     // Full-Stage Liquid Glass Synced LyricsPanel tinted dynamically to song poster gradient
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
+                            .fillMaxSize()
                             .padding(top = 4.dp, bottom = 8.dp),
                     ) {
                         // Mini Header Row
@@ -1298,124 +1235,44 @@ fun RhythmPlayerContent(
                         }
                     }
 
-                    // Row 3: Exact 5-Button Bottom Utility Dock (Audio Output, Favorite, Lyrics, Queue, More)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // 1. Audio Output
-                        val audioActive = showAudioSheet
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (audioActive) primaryAccent else dockGlass)
-                                .clickable { showAudioSheet = true },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Speaker,
-                                contentDescription = "Audio Output",
-                                tint = if (audioActive) activeDockContent else iconTint,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-
-                        // 2. Favorite (Heart)
-                        val liked = likeStatus == LikeStatus.LIKE
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(dockGlass)
-                                .clickable(onClick = onToggleLike),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                contentDescription = if (liked) "Unlike" else "Like",
-                                tint = if (liked) primaryAccent else iconTint,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-
-                        // 3. Lyrics
-                        val lyricsActive = showInlineLyrics
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (lyricsActive) primaryAccent else dockGlass)
-                                .clickable { showInlineLyrics = !showInlineLyrics },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = BitChordIcons.LyricsQuote,
-                                contentDescription = "Lyrics",
-                                tint = if (lyricsActive) activeDockContent else iconTint,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-
-                        // 4. Queue
-                        val queueActive = showQueueSheet
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (queueActive) primaryAccent else dockGlass)
-                                .clickable { showQueueSheet = true },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = BitChordIcons.Queue,
-                                contentDescription = "Queue",
-                                tint = if (queueActive) activeDockContent else iconTint,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-
-                        // 5. More (3-dot)
-                        val moreActive = showMoreSheet
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (moreActive) primaryAccent else dockGlass)
-                                .clickable { showMoreSheet = true },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = "More",
-                                tint = if (moreActive) activeDockContent else iconTint,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
+                    // Row 3: Exact 5-Button Bottom Utility Dock (Repeat Loop, A-B Loop, Shuffle, Queue, More — no Like button)
+                    RhythmMainBottomDock(
+                        repeatMode = repeatMode,
+                        onCycleRepeat = onCycleRepeat,
+                        abActiveForTrack = abActiveForTrack,
+                        abHasStart = abLoopStartMs != null,
+                        abHasEnd = abLoopEndMs != null,
+                        onToggleAbLoop = {
+                            PlayerPlatform.host.toggleAbLoopPoint(song.videoId, position.positionMs, durationMs)
+                        },
+                        shuffleEnabled = shuffleEnabled,
+                        onToggleShuffle = onToggleShuffle,
+                        queueActive = showQueueSheet,
+                        onOpenQueue = { showQueueSheet = true },
+                        moreActive = showMoreSheet,
+                        onOpenMore = { showMoreSheet = true },
+                        primaryAccent = primaryAccent,
+                        activeDockContent = activeDockContent,
+                        dockGlass = dockGlass,
+                        iconTint = iconTint,
+                        compact = false,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
                 }
                 }
             }
         }
         }
         // =========================================================================
-        // Modal Sheet 1: Queue Sheet (Centered Frosted Card)
+        // Modal Sheet 1: Queue Sheet (Bottom-Up Frosted Sheet)
         // =========================================================================
-        HushCenteredCardHost(
+        RhythmBottomPopupSheet(
             visible = showQueueSheet,
             onDismiss = { showQueueSheet = false },
             hazeState = playerHaze,
             title = "Queue",
             subtitle = "${queue.size} songs",
-            maxWidth = 420.dp,
+            maxWidth = 480.dp,
             maxHeight = 620.dp,
             headerEnd = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1610,15 +1467,15 @@ fun RhythmPlayerContent(
         }
 
         // =========================================================================
-        // Modal Sheet 2: Playback / Audio Settings Card (Centered Frosted Card)
+        // Modal Sheet 2: Playback / Audio Settings Sheet (Bottom-Up Frosted Sheet)
         // =========================================================================
-        HushCenteredCardHost(
+        RhythmBottomPopupSheet(
             visible = showAudioSheet,
             onDismiss = { showAudioSheet = false },
             hazeState = playerHaze,
             title = "Audio Settings",
             subtitle = "Output & Live Volume",
-            maxWidth = 420.dp,
+            maxWidth = 480.dp,
             maxHeight = 620.dp,
         ) {
             val systemVolume = PlayerPlatform.host.volume
@@ -1892,20 +1749,20 @@ fun RhythmPlayerContent(
         val sleepActiveMins by PlayerPlatform.host.sleepTimerActiveMinutes.collectAsStateWithLifecycle()
         val sleepAfterTrack by PlayerPlatform.host.sleepTimerAfterTrack.collectAsStateWithLifecycle()
 
-        HushCenteredCardHost(
+        RhythmBottomPopupSheet(
             visible = showMoreSheet,
             onDismiss = { showMoreSheet = false },
             hazeState = playerHaze,
             title = "Player Controls",
             subtitle = "${song.title} · ${song.artist}",
-            maxWidth = 420.dp,
-            maxHeight = 620.dp,
+            maxWidth = 480.dp,
+            maxHeight = 640.dp,
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item(key = "more_edit_add") {
+                item(key = "more_edit_display") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1921,12 +1778,12 @@ fun RhythmPlayerContent(
                             modifier = Modifier.weight(1f),
                         )
                         RhythmControlCard(
-                            icon = Icons.Rounded.PlaylistAdd,
-                            title = "Add to playlist",
-                            subtitle = "Save to library",
+                            icon = androidx.compose.material.icons.Icons.Rounded.Schedule,
+                            title = "Display Mode",
+                            subtitle = "Full-screen clock",
                             onClick = {
                                 showMoreSheet = false
-                                onOpenMenu()
+                                PlayerPlatform.host.openDisplayMode()
                             },
                             modifier = Modifier.weight(1f),
                         )
@@ -1940,7 +1797,7 @@ fun RhythmPlayerContent(
                         RhythmControlCard(
                             icon = Icons.Rounded.Speed,
                             title = "Remix Studio",
-                            subtitle = "Speed, 2-Song & Save",
+                            subtitle = "DJ vinyl, 2-Song & Save",
                             onClick = {
                                 showMoreSheet = false
                                 onOpenMixer?.invoke()
@@ -1959,7 +1816,34 @@ fun RhythmPlayerContent(
                         )
                     }
                 }
-                item {
+                item(key = "more_playlist_like") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        RhythmControlCard(
+                            icon = Icons.Rounded.PlaylistAdd,
+                            title = "Add to playlist",
+                            subtitle = "Save to library",
+                            onClick = {
+                                showMoreSheet = false
+                                PlayerPlatform.host.openAddToPlaylist(song)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        val isLikedNow = likeStatus == LikeStatus.LIKE
+                        RhythmControlCard(
+                            icon = if (isLikedNow) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            title = if (isLikedNow) "Liked" else "Like track",
+                            subtitle = if (isLikedNow) "Tap to remove" else "Save to Liked",
+                            onClick = {
+                                onToggleLike()
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                item(key = "more_sleep_lyrics") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1981,7 +1865,7 @@ fun RhythmPlayerContent(
                         RhythmControlCard(
                             icon = BitChordIcons.LyricsQuote,
                             title = if (showInlineLyrics) "Show Artwork" else "Show Lyrics",
-                            subtitle = "Tap cover or pinch",
+                            subtitle = "Top toggle or tap cover",
                             onClick = {
                                 showMoreSheet = false
                                 showInlineLyrics = !showInlineLyrics
@@ -1990,7 +1874,7 @@ fun RhythmPlayerContent(
                         )
                     }
                 }
-                item {
+                item(key = "more_album_artist") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1998,7 +1882,7 @@ fun RhythmPlayerContent(
                         RhythmControlCard(
                             icon = Icons.Rounded.Album,
                             title = "Go to album",
-                            subtitle = null,
+                            subtitle = song.albumName,
                             onClick = {
                                 showMoreSheet = false
                                 onOpenAlbum()
@@ -2008,7 +1892,7 @@ fun RhythmPlayerContent(
                         RhythmControlCard(
                             icon = Icons.Rounded.Person,
                             title = "Go to artist",
-                            subtitle = null,
+                            subtitle = song.artist,
                             onClick = {
                                 showMoreSheet = false
                                 onOpenArtist()
@@ -2017,7 +1901,7 @@ fun RhythmPlayerContent(
                         )
                     }
                 }
-                item {
+                item(key = "more_info_save") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -2044,26 +1928,16 @@ fun RhythmPlayerContent(
                         )
                     }
                 }
-                item {
+                item(key = "more_share_cards") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        RhythmControlCard(
-                            icon = Icons.Rounded.Share,
-                            title = "Share & More",
-                            subtitle = "Share link or options",
-                            onClick = {
-                                showMoreSheet = false
-                                onOpenMenu()
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
                         if (canShareLyrics) {
                             RhythmControlCard(
                                 icon = Icons.Rounded.IosShare,
-                                title = "Lyrics Card",
-                                subtitle = "Share styled lyrics",
+                                title = "Lyric Card Studio",
+                                subtitle = "Custom stickers & text",
                                 onClick = {
                                     showMoreSheet = false
                                     openQuickLyricsShare()
@@ -2071,8 +1945,45 @@ fun RhythmPlayerContent(
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
-                            Spacer(modifier = Modifier.weight(1f))
+                            RhythmControlCard(
+                                icon = Icons.Rounded.Share,
+                                title = "Share Link",
+                                subtitle = "Send song URL",
+                                onClick = {
+                                    showMoreSheet = false
+                                    PlayerPlatform.host.shareSong(song)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
                         }
+                        RhythmControlCard(
+                            icon = Icons.Rounded.Share,
+                            title = if (canShareLyrics) "Share Link" else "Track Menu",
+                            subtitle = if (canShareLyrics) "Send song URL" else "Radio & advanced",
+                            onClick = {
+                                showMoreSheet = false
+                                if (canShareLyrics) {
+                                    PlayerPlatform.host.shareSong(song)
+                                } else {
+                                    onOpenMenu()
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                if (canShareLyrics) {
+                    item(key = "more_classic_menu") {
+                        RhythmControlCard(
+                            icon = Icons.Rounded.MoreVert,
+                            title = "More Track Options",
+                            subtitle = "Radio, Download, Quality & Log",
+                            onClick = {
+                                showMoreSheet = false
+                                onOpenMenu()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
@@ -2566,13 +2477,13 @@ private fun RhythmEditControlsCard(
         listOf("Flower", "Squircle", "Pill", "Circle", "8-Leaf Clover", "4-Sided Cookie")
     }
 
-    HushCenteredCardHost(
+    RhythmBottomPopupSheet(
         visible = visible,
         onDismiss = onDismiss,
         hazeState = hazeState,
         title = "Edit Controls",
         subtitle = "Customize M3E Player Layout & Motion",
-        maxWidth = 420.dp,
+        maxWidth = 480.dp,
         maxHeight = 620.dp,
     ) {
         Column(
@@ -2736,7 +2647,7 @@ private fun RhythmEqualizerCard(
     }
     val maxRange = EqLayout.MANUAL_RANGE_DB
 
-    HushCenteredCardHost(
+    RhythmBottomPopupSheet(
         visible = visible,
         onDismiss = onDismiss,
         hazeState = hazeState,
@@ -2746,7 +2657,7 @@ private fun RhythmEqualizerCard(
         } else {
             "Bypassed · Tap to enable"
         },
-        maxWidth = 420.dp,
+        maxWidth = 480.dp,
         maxHeight = 640.dp,
         headerEnd = {
             Box(
@@ -2956,14 +2867,14 @@ private fun RhythmSleepTimerCard(
 
     val minuteOptions = remember { listOf(5, 10, 15, 20, 30, 45, 60) }
 
-    HushCenteredCardHost(
+    RhythmBottomPopupSheet(
         visible = visible,
         onDismiss = onDismiss,
         hazeState = hazeState,
         title = "Sleep Timer",
         subtitle = statusText,
-        maxWidth = 390.dp,
-        maxHeight = 480.dp,
+        maxWidth = 460.dp,
+        maxHeight = 520.dp,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -3030,6 +2941,311 @@ private fun RhythmSleepTimerCard(
                         color = Color(0xFFEF4444),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RhythmMainBottomDock(
+    repeatMode: Int,
+    onCycleRepeat: () -> Unit,
+    abActiveForTrack: Boolean,
+    abHasStart: Boolean,
+    abHasEnd: Boolean,
+    onToggleAbLoop: () -> Unit,
+    shuffleEnabled: Boolean,
+    onToggleShuffle: () -> Unit,
+    queueActive: Boolean,
+    onOpenQueue: () -> Unit,
+    moreActive: Boolean,
+    onOpenMore: () -> Unit,
+    primaryAccent: Color,
+    activeDockContent: Color,
+    dockGlass: Color,
+    iconTint: Color,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val btnHeight = if (compact) 44.dp else 52.dp
+    val btnRadius = if (compact) 14.dp else 16.dp
+    val iconSize = if (compact) 20.dp else 22.dp
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 1. Repeat Loop (Off -> All -> One) directly in the main player
+        val repeatActive = repeatMode != 0
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(btnHeight)
+                .clip(RoundedCornerShape(btnRadius))
+                .background(if (repeatActive) primaryAccent else dockGlass)
+                .clickable(onClick = onCycleRepeat),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = if (repeatMode == 1) {
+                        androidx.compose.material.icons.Icons.Rounded.RepeatOne
+                    } else {
+                        Icons.Rounded.Repeat
+                    },
+                    contentDescription = when (repeatMode) {
+                        1 -> "Repeat One"
+                        2 -> "Repeat All"
+                        else -> "Repeat Off"
+                    },
+                    tint = if (repeatActive) activeDockContent else iconTint,
+                    modifier = Modifier.size(iconSize),
+                )
+                if (repeatMode == 2) {
+                    Text(
+                        text = "ALL",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
+                        color = activeDockContent,
+                    )
+                }
+            }
+        }
+
+        // 2. A-B Section Loop directly in the main player (tap: Set A -> Set B -> Clear)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(btnHeight)
+                .clip(RoundedCornerShape(btnRadius))
+                .background(
+                    when {
+                        abActiveForTrack && abHasStart && abHasEnd -> primaryAccent
+                        abActiveForTrack && abHasStart -> primaryAccent.copy(alpha = 0.28f)
+                        else -> dockGlass
+                    },
+                )
+                .clickable(onClick = onToggleAbLoop),
+            contentAlignment = Alignment.Center,
+        ) {
+            val abLabel = when {
+                abActiveForTrack && abHasStart && abHasEnd -> "A-B"
+                abActiveForTrack && abHasStart -> "A->"
+                else -> "A-B"
+            }
+            Text(
+                text = abLabel,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.4.sp,
+                ),
+                color = if (abActiveForTrack && abHasStart && abHasEnd) activeDockContent else iconTint,
+                maxLines = 1,
+            )
+        }
+
+        // 3. Shuffle
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(btnHeight)
+                .clip(RoundedCornerShape(btnRadius))
+                .background(if (shuffleEnabled) primaryAccent else dockGlass)
+                .clickable(onClick = onToggleShuffle),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Shuffle,
+                contentDescription = "Shuffle",
+                tint = if (shuffleEnabled) activeDockContent else iconTint,
+                modifier = Modifier.size(iconSize),
+            )
+        }
+
+        // 4. Queue
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(btnHeight)
+                .clip(RoundedCornerShape(btnRadius))
+                .background(if (queueActive) primaryAccent else dockGlass)
+                .clickable(onClick = onOpenQueue),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = BitChordIcons.Queue,
+                contentDescription = "Queue",
+                tint = if (queueActive) activeDockContent else iconTint,
+                modifier = Modifier.size(iconSize),
+            )
+        }
+
+        // 5. Player Options (More)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(btnHeight)
+                .clip(RoundedCornerShape(btnRadius))
+                .background(if (moreActive) primaryAccent else dockGlass)
+                .clickable(onClick = onOpenMore),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.MoreVert,
+                contentDescription = "Player Options",
+                tint = if (moreActive) activeDockContent else iconTint,
+                modifier = Modifier.size(iconSize),
+            )
+        }
+    }
+}
+
+/**
+ * Classic Hush bottom-up popup sheet (pops upward from the bottom edge and
+ * dismisses downward via drag gesture, scrim tap, or Close button).
+ */
+@Composable
+private fun RhythmBottomPopupSheet(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") hazeState: dev.chrisbanes.haze.HazeState,
+    title: String,
+    subtitle: String? = null,
+    maxWidth: androidx.compose.ui.unit.Dp = 480.dp,
+    maxHeight: androidx.compose.ui.unit.Dp = 620.dp,
+    headerEnd: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val sheetContainer = if (isDark) Color(0xFF17181E) else Color(0xFFF6F5FA)
+    val sheetBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+    val handleColor = if (isDark) Color.White.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.22f)
+    val closeChipBg = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.07f)
+    val titleColor = if (isDark) Color.White else Color(0xFF141418)
+    val subColor = if (isDark) Color.White.copy(alpha = 0.68f) else Color(0xFF5A5A66)
+
+    var dragOffsetPx by remember(visible) { mutableFloatStateOf(0f) }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)) +
+            slideInVertically(
+                animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
+                initialOffsetY = { it },
+            ),
+        exit = fadeOut(tween(150)) +
+            slideOutVertically(
+                animationSpec = spring(dampingRatio = 0.92f, stiffness = 460f),
+                targetOffsetY = { it },
+            ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.48f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            Column(
+                modifier = Modifier
+                    .widthIn(max = maxWidth)
+                    .fillMaxWidth()
+                    .heightIn(max = maxHeight)
+                    .offset { IntOffset(0, dragOffsetPx.roundToInt().coerceAtLeast(0)) }
+                    .clip(sheetShape)
+                    .background(sheetContainer)
+                    .border(1.dp, sheetBorder, sheetShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    )
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+            ) {
+                // Drag Handle + Downward Swipe Dismiss Zone
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(onDismiss) {
+                            detectVerticalDragGestures(
+                                onDragEnd = {
+                                    if (dragOffsetPx > 140f) {
+                                        onDismiss()
+                                    }
+                                    dragOffsetPx = 0f
+                                },
+                                onDragCancel = { dragOffsetPx = 0f },
+                                onVerticalDrag = { _, dragAmount ->
+                                    dragOffsetPx = (dragOffsetPx + dragAmount).coerceAtLeast(0f)
+                                },
+                            )
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(4.5.dp)
+                            .clip(CircleShape)
+                            .background(handleColor),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = titleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (!subtitle.isNullOrBlank()) {
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = subColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            headerEnd?.invoke()
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(closeChipBg)
+                                    .clickable(onClick = onDismiss),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Close",
+                                    tint = titleColor,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+                content()
             }
         }
     }

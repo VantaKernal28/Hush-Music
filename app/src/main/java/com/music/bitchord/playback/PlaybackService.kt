@@ -7326,12 +7326,17 @@ class PlaybackService : MediaLibraryService() {
             // raw value over it would drop the incoming track back to its own
             // tempo halfway through a blend. The controller re-reads the setting
             // when it restores the rate, so the change still lands.
-            combine(AppSettings.playbackSpeed, AppSettings.playbackPitch) { speed, pitch ->
-                speed to pitch
-            }.collect { (speed, pitch) ->
+            combine(
+                AppSettings.playbackSpeed,
+                AppSettings.playbackPitch,
+                RemixStudioController.scratchMultiplier,
+            ) { speed, pitch, scratch ->
+                Triple(speed, pitch, scratch)
+            }.collect { (speed, pitch, scratch) ->
                 if (crossfade?.isTransitioning() == true) return@collect
-                crossfade?.applyPlaybackParameters(speed, pitch) ?: eachPlayer {
-                    it.playbackParameters = androidx.media3.common.PlaybackParameters(speed, pitch)
+                val effectiveSpeed = (speed * scratch).coerceIn(0.25f, 2.5f)
+                crossfade?.applyPlaybackParameters(effectiveSpeed, pitch) ?: eachPlayer {
+                    it.playbackParameters = androidx.media3.common.PlaybackParameters(effectiveSpeed, pitch)
                 }
             }
         }
@@ -7911,7 +7916,7 @@ class PlaybackService : MediaLibraryService() {
                 scope.launch(Dispatchers.Main) {
                     applyMasterVolumeAndZeroCheck()
                     remixPlayer?.let { p ->
-                        p.volume = RemixStudioController.deckBVolume.value
+                        p.volume = RemixStudioController.effectiveDeckBGain()
                         p.playbackParameters = androidx.media3.common.PlaybackParameters(
                             RemixStudioController.deckBSpeed.value,
                             RemixStudioController.deckBPitch.value,
@@ -7919,7 +7924,91 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
             }
+
+            override fun syncDjDsp() {
+                val captureActive = RemixStudioController.studioOpen.value ||
+                    RemixStudioController.deckAReverse.value
+                val reverseOn = RemixStudioController.deckAReverse.value
+                val reverseRate = RemixStudioController.djReverseSpeed.value
+                activeFilter.setDjCaptureActive(captureActive)
+                activeFilter.setDjReverse(reverseOn, reverseRate)
+
+                if (crossfade?.isTransitioning() != true) {
+                    val filterVal = RemixStudioController.djFilter.value
+                    when {
+                        filterVal < -0.02f -> {
+                            val norm = (1f + filterVal).coerceIn(0f, 1f)
+                            val cutoffHz = 280f * kotlin.math.exp(kotlin.math.ln(20_000f / 280f) * norm)
+                            activeFilter.setCutoffs(cutoffHz, TransitionFilterProcessor.OFF_HZ)
+                        }
+                        filterVal > 0.02f -> {
+                            val norm = filterVal.coerceIn(0f, 1f)
+                            val cutoffHz = 30f * kotlin.math.exp(kotlin.math.ln(2_000f / 30f) * norm)
+                            activeFilter.setCutoffs(TransitionFilterProcessor.OPEN_HZ, cutoffHz)
+                        }
+                        else -> activeFilter.open()
+                    }
+
+                    val echoSend = RemixStudioController.djEchoSend.value
+                    if (echoSend > 0.02f) {
+                        activeFilter.setEcho(0.32f, echoSend * 0.85f, 1f)
+                    } else {
+                        activeFilter.parkEcho()
+                    }
+                }
+            }
+
+            override fun seekPrimaryToMs(positionMs: Long) {
+                scope.launch(Dispatchers.Main) {
+                    player?.let { p ->
+                        val dur = p.duration.takeIf { it > 0L }
+                        val target = if (dur != null) positionMs.coerceIn(0L, dur) else positionMs.coerceAtLeast(0L)
+                        p.seekTo(target)
+                    }
+                }
+            }
         })
+
+        // Monitor A-B Section Loop points on the active primary player.
+        scope.launch(Dispatchers.Main) {
+            combine(
+                RemixStudioController.abLoopTrackId,
+                RemixStudioController.abLoopStartMs,
+                RemixStudioController.abLoopEndMs,
+            ) { id, start, end -> Triple(id, start, end) }
+                .collectLatest { (loopId, startMs, endMs) ->
+                    if (loopId == null || startMs == null || endMs == null || endMs <= startMs) return@collectLatest
+                    while (true) {
+                        val p = player ?: break
+                        val curId = p.currentMediaItem?.mediaId
+                        if (curId != null && curId != loopId) {
+                            RemixStudioController.clearAbLoop()
+                            break
+                        }
+                        if (p.isPlaying && p.currentPosition >= endMs) {
+                            p.seekTo(startMs)
+                        }
+                        delay(100L)
+                    }
+                }
+        }
+
+        // Stream primary deck progress to Remix Studio only while DJ Console is open.
+        scope.launch(Dispatchers.Main) {
+            RemixStudioController.studioOpen.collectLatest { open ->
+                if (!open) return@collectLatest
+                while (true) {
+                    player?.let { p ->
+                        RemixStudioController.updatePrimaryProgress(
+                            playing = p.isPlaying,
+                            positionMs = p.currentPosition,
+                            durationMs = p.duration.takeIf { it > 0L } ?: 0L,
+                        )
+                    }
+                    delay(150L)
+                }
+            }
+        }
 
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
@@ -7944,12 +8033,13 @@ class PlaybackService : MediaLibraryService() {
     private fun applyMasterVolumeAndZeroCheck() {
         val useSystem = AppSettings.useSystemVolume.value
         val appVol = AppSettings.appPlayerVolume.value.coerceIn(0f, 1f)
-        val deckGain = RemixStudioController.deckAVolume.value.coerceIn(0f, 1f)
+        val deckGain = RemixStudioController.effectiveDeckAGain()
         val targetPlayerVolume = (if (useSystem) 1f else appVol) * deckGain
 
         if (crossfade?.isTransitioning() != true) {
             player?.volume = targetPlayerVolume
         }
+        remixPlayer?.volume = RemixStudioController.effectiveDeckBGain()
 
         val maxStream = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 15
         val curStream = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 1

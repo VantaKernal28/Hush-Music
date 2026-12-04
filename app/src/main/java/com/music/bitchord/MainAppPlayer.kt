@@ -54,6 +54,8 @@ import com.music.bitchord.ui.components.IosMenuPopover
 import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.music.bitchord.ui.navigation.AppRoute
+import com.music.bitchord.ui.components.LocalPlayerDisplayModeAction
+import com.music.bitchord.ui.player.AndroidPlayerHost
 import com.music.bitchord.ui.player.LocalPlayerDock
 import com.music.bitchord.ui.player.NowPlayingScreen
 import com.music.bitchord.ui.replay.ReplayStoryPage
@@ -129,6 +131,29 @@ internal fun NowPlayingSheetHost(
         BackHandler(enabled = !playerDock.reducePlayerMotion) { motion.close() }
         val sheetWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         DacVolumeKeys()
+        val openDisplayModeFromPlayer: () -> Unit = {
+            overlays.songActions = null
+            overlays.showDisplayModePrompt = false
+            overlays.standByTriggeredManually = true
+            overlays.showStandByDisplayMode = true
+        }
+        DisposableEffect(overlays, viewModel) {
+            AndroidPlayerHost.uiCallbacks = AndroidPlayerHost.UiCallbacks(
+                onOpenDisplayMode = openDisplayModeFromPlayer,
+                onOpenAddToPlaylist = { targetSong ->
+                    overlays.songActions = null
+                    if (targetSong.localUri != null &&
+                        (targetSong.videoId.startsWith("content://") || targetSong.videoId.startsWith("file://"))
+                    ) {
+                        overlays.offlinePlaylistTarget = targetSong
+                    } else {
+                        viewModel.loadPlaylists()
+                        overlays.playlistTarget = targetSong
+                    }
+                },
+            )
+            onDispose { AndroidPlayerHost.uiCallbacks = null }
+        }
         DisposableEffect(sheetWindow, playerDock.reducePlayerMotion) {
             if (!playerDock.reducePlayerMotion) motion.attachWindow(sheetWindow)
             onDispose { }
@@ -190,16 +215,18 @@ internal fun NowPlayingSheetHost(
                 onDismiss = { overlays.songActions = null },
                 backdrop = if (chrome.playerLiveCanvas) chrome.livePlayerBackdrop else chrome.playerBackdrop,
             ) { song ->
-                SongMenuBody(
-                    heldSong = song,
-                    overlays = overlays,
-                    nav = nav,
-                    feeds = feeds,
-                    dismissPlayer = playerDock.onDismiss,
-                    playback = playback,
-                    downloads = downloads,
-                    viewModel = viewModel,
-                )
+                CompositionLocalProvider(LocalPlayerDisplayModeAction provides openDisplayModeFromPlayer) {
+                    SongMenuBody(
+                        heldSong = song,
+                        overlays = overlays,
+                        nav = nav,
+                        feeds = feeds,
+                        dismissPlayer = playerDock.onDismiss,
+                        playback = playback,
+                        downloads = downloads,
+                        viewModel = viewModel,
+                    )
+                }
             }
         }
     }
@@ -235,7 +262,6 @@ internal fun MainNowPlayingScreen(
         menuOpen = { overlays.songActions != null && overlays.menuFromPlayer && overlays.songMenuOrigin == null },
         onLiveCanvasChanged = { chrome.playerLiveCanvas = it },
         onOpenMixer = {
-            dismissPlayer()
             overlays.showSongMixer = true
         },
         isPlaying = player.isPlaying,

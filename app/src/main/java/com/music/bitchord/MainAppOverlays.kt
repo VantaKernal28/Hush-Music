@@ -229,12 +229,23 @@ internal fun PlaylistAndMixModalsHost(
                 .distinctBy { it.videoId }
                 .filter { it.videoId != player.song?.videoId }
         }
-        SongMixerSheet(
-            song = player.song,
-            candidateSongs = mixerCandidates,
-            hazeState = chrome.hazeState,
-            onDismiss = { overlays.showSongMixer = false },
-        )
+        if (playerRaised) {
+            PlayerOverlayDialog(onDismiss = { overlays.showSongMixer = false }) { dialogHaze ->
+                SongMixerSheet(
+                    song = player.song,
+                    candidateSongs = mixerCandidates,
+                    hazeState = dialogHaze,
+                    onDismiss = { overlays.showSongMixer = false },
+                )
+            }
+        } else {
+            SongMixerSheet(
+                song = player.song,
+                candidateSongs = mixerCandidates,
+                hazeState = chrome.hazeState,
+                onDismiss = { overlays.showSongMixer = false },
+            )
+        }
     }
 
     if (overlays.playlistTarget != null || overlays.creatingPlaylist) {
@@ -1080,65 +1091,68 @@ internal fun DisplayAndTutorialOverlaysHost(
     }
 
     if (overlays.showDisplayModePrompt && !overlays.showStandByDisplayMode) {
-        StandByDisplayModePromptCard(
-            hazeState = hazeState,
-            onEnterDisplayMode = {
-                overlays.showDisplayModePrompt = false
-                overlays.showStandByDisplayMode = true
-            },
-            onDismiss = { overlays.showDisplayModePrompt = false },
-            onDontShowAgain = {
-                AppSettings.setDontShowDisplayModePrompt(true)
-                overlays.showDisplayModePrompt = false
-            },
-        )
-    }
-
-    if (overlays.showStandByDisplayMode) {
-        StandByDisplayMode(
-            song = player.song,
-            isPlaying = player.isPlaying,
-            positionMs = player.position.positionMs,
-            durationMs = player.durationMs,
-            onPlayPause = { playback.togglePlayPause() },
-            onNext = { playback.controller?.seekToNextMediaItem() },
-            onPrevious = { playback.controller?.seekToPrevious() },
-            onExit = { overlays.showStandByDisplayMode = false },
-        )
-    }
-
-    overlays.lyricsCardTarget?.let { req ->
         if (playerRaised) {
-            Dialog(
-                onDismissRequest = { overlays.lyricsCardTarget = null },
-                properties = DialogProperties(
-                    usePlatformDefaultWidth = false,
-                    decorFitsSystemWindows = false,
-                ),
-            ) {
-                val view = LocalView.current
-                SideEffect {
-                    val window = (view.parent as? DialogWindowProvider)?.window
-                    if (window != null) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                            window.attributes = window.attributes.apply {
-                                blurBehindRadius = 48
-                            }
-                        }
-                        window.setDimAmount(0.45f)
-                    }
-                }
-                val dialogHaze = remember { HazeState() }
-                AndroidLyricsShareSheet(
+            PlayerOverlayDialog(onDismiss = { overlays.showDisplayModePrompt = false }) { dialogHaze ->
+                StandByDisplayModePromptCard(
                     hazeState = dialogHaze,
-                    request = req,
-                    onDismiss = { overlays.lyricsCardTarget = null },
+                    onEnterDisplayMode = {
+                        overlays.showDisplayModePrompt = false
+                        overlays.standByTriggeredManually = false
+                        overlays.showStandByDisplayMode = true
+                    },
+                    onDismiss = { overlays.showDisplayModePrompt = false },
+                    onDontShowAgain = {
+                        AppSettings.setDontShowDisplayModePrompt(true)
+                        overlays.showDisplayModePrompt = false
+                    },
                 )
             }
         } else {
-            AndroidLyricsShareSheet(
+            StandByDisplayModePromptCard(
                 hazeState = hazeState,
+                onEnterDisplayMode = {
+                    overlays.showDisplayModePrompt = false
+                    overlays.standByTriggeredManually = false
+                    overlays.showStandByDisplayMode = true
+                },
+                onDismiss = { overlays.showDisplayModePrompt = false },
+                onDontShowAgain = {
+                    AppSettings.setDontShowDisplayModePrompt(true)
+                    overlays.showDisplayModePrompt = false
+                },
+            )
+        }
+    }
+
+    if (overlays.showStandByDisplayMode) {
+        PlayerOverlayDialog(
+            onDismiss = {
+                overlays.showStandByDisplayMode = false
+                overlays.standByTriggeredManually = false
+            },
+            dimAmount = 0.85f,
+            blurBehind = false,
+        ) { _ ->
+            StandByDisplayMode(
+                song = player.song,
+                isPlaying = player.isPlaying,
+                positionMs = player.position.positionMs,
+                durationMs = player.durationMs,
+                onPlayPause = { playback.togglePlayPause() },
+                onNext = { playback.controller?.seekToNextMediaItem() },
+                onPrevious = { playback.controller?.seekToPrevious() },
+                onExit = {
+                    overlays.showStandByDisplayMode = false
+                    overlays.standByTriggeredManually = false
+                },
+            )
+        }
+    }
+
+    overlays.lyricsCardTarget?.let { req ->
+        PlayerOverlayDialog(onDismiss = { overlays.lyricsCardTarget = null }, dimAmount = 0.85f, blurBehind = false) { dialogHaze ->
+            AndroidLyricsShareSheet(
+                hazeState = dialogHaze,
                 request = req,
                 onDismiss = { overlays.lyricsCardTarget = null },
             )
@@ -1174,4 +1188,34 @@ internal fun DisplayAndTutorialOverlaysHost(
         enabled = feeds.onboardingComplete && overlays.appLaunchCount >= 1,
         reduceAnimation = playerDock.reducePlayerMotion,
     )
+}
+
+@Composable
+private fun PlayerOverlayDialog(
+    onDismiss: () -> Unit,
+    dimAmount: Float = 0.45f,
+    blurBehind: Boolean = true,
+    content: @Composable (HazeState) -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        val view = LocalView.current
+        SideEffect {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            if (blurBehind && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.attributes = window.attributes.apply {
+                    blurBehindRadius = 48
+                }
+            }
+            window.setDimAmount(dimAmount)
+        }
+        val dialogHaze = remember { HazeState() }
+        content(dialogHaze)
+    }
 }

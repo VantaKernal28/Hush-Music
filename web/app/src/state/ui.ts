@@ -28,6 +28,15 @@ interface UiState {
   aiPlaylistModalOpen: boolean;
   openAiPlaylistModal: () => void;
   closeAiPlaylistModal: () => void;
+  /** Player overlay studios (Display Mode, Lyric Card Studio, DJ Remix Studio, Bottom Player Options) */
+  displayModeOpen: boolean;
+  setDisplayModeOpen: (open: boolean) => void;
+  lyricStudioOpen: boolean;
+  setLyricStudioOpen: (open: boolean) => void;
+  remixStudioOpen: boolean;
+  setRemixStudioOpen: (open: boolean) => void;
+  playerOptionsOpen: boolean;
+  setPlayerOptionsOpen: (open: boolean) => void;
 }
 
 const initialTheme = (typeof window !== 'undefined' && (localStorage.getItem(THEME_KEY) as ThemeMode)) || 'm3e';
@@ -65,6 +74,14 @@ export const useUi = create<UiState>()((set) => ({
   aiPlaylistModalOpen: false,
   openAiPlaylistModal: () => set({ aiPlaylistModalOpen: true }),
   closeAiPlaylistModal: () => set({ aiPlaylistModalOpen: false }),
+  displayModeOpen: false,
+  setDisplayModeOpen: (displayModeOpen) => set({ displayModeOpen }),
+  lyricStudioOpen: false,
+  setLyricStudioOpen: (lyricStudioOpen) => set({ lyricStudioOpen }),
+  remixStudioOpen: false,
+  setRemixStudioOpen: (remixStudioOpen) => set({ remixStudioOpen }),
+  playerOptionsOpen: false,
+  setPlayerOptionsOpen: (playerOptionsOpen) => set({ playerOptionsOpen }),
 }));
 
 if (typeof window !== 'undefined') {

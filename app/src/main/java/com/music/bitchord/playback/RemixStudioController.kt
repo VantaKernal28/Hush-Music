@@ -7,10 +7,13 @@ import com.music.bitchord.data.settings.EqualizerMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * Shared coordinator for Remix Studio (single-track remixing + 2-song live blend)
- * observed by [PlaybackService] and [com.music.bitchord.ui.screens.SongMixerSheet].
+ * Shared coordinator for Remix Studio (single-track DJ FX + 2-song Automix live blend + A-B loop)
+ * observed by [PlaybackService], player controls, and [com.music.bitchord.ui.screens.SongMixerSheet].
  */
 object RemixStudioController {
 
@@ -21,6 +24,56 @@ object RemixStudioController {
     @Volatile
     var presetAppliedEq: Boolean = false
         private set
+
+    private val _studioOpen = MutableStateFlow(false)
+    val studioOpen: StateFlow<Boolean> = _studioOpen.asStateFlow()
+
+    private val _primaryPositionMs = MutableStateFlow(0L)
+    val primaryPositionMs: StateFlow<Long> = _primaryPositionMs.asStateFlow()
+
+    private val _primaryDurationMs = MutableStateFlow(0L)
+    val primaryDurationMs: StateFlow<Long> = _primaryDurationMs.asStateFlow()
+
+    private val _primaryIsPlaying = MutableStateFlow(true)
+    val primaryIsPlaying: StateFlow<Boolean> = _primaryIsPlaying.asStateFlow()
+
+    private val _deckAReverse = MutableStateFlow(false)
+    val deckAReverse: StateFlow<Boolean> = _deckAReverse.asStateFlow()
+
+    private val _djReverseSpeed = MutableStateFlow(1.0f)
+    val djReverseSpeed: StateFlow<Float> = _djReverseSpeed.asStateFlow()
+
+    /** -1f = LPF (warm muffled) ... 0f = open bypass ... +1f = HPF (thin club sweep). */
+    private val _djFilter = MutableStateFlow(0f)
+    val djFilter: StateFlow<Float> = _djFilter.asStateFlow()
+
+    /** 0f = dry ... 1f = heavy dub/tape echo send. */
+    private val _djEchoSend = MutableStateFlow(0f)
+    val djEchoSend: StateFlow<Float> = _djEchoSend.asStateFlow()
+
+    /** Equal-power crossfader when 2-Song Mix is active: 0f = full Deck A, 0.5f = center, 1f = full Deck B. */
+    private val _crossfader = MutableStateFlow(0.5f)
+    val crossfader: StateFlow<Float> = _crossfader.asStateFlow()
+
+    /** Temporary vinyl platter scratch / brake rate multiplier (1.0f = normal). */
+    private val _scratchMultiplier = MutableStateFlow(1.0f)
+    val scratchMultiplier: StateFlow<Float> = _scratchMultiplier.asStateFlow()
+
+    private val _pitchLock = MutableStateFlow(false)
+    val pitchLock: StateFlow<Boolean> = _pitchLock.asStateFlow()
+
+    private val _hotCuesMs = MutableStateFlow<List<Long?>>(listOf(null, null, null, null))
+    val hotCuesMs: StateFlow<List<Long?>> = _hotCuesMs.asStateFlow()
+
+    // ---- A-B Section Loop (main player & DJ beat loop pads) ----
+    private val _abLoopTrackId = MutableStateFlow<String?>(null)
+    val abLoopTrackId: StateFlow<String?> = _abLoopTrackId.asStateFlow()
+
+    private val _abLoopStartMs = MutableStateFlow<Long?>(null)
+    val abLoopStartMs: StateFlow<Long?> = _abLoopStartMs.asStateFlow()
+
+    private val _abLoopEndMs = MutableStateFlow<Long?>(null)
+    val abLoopEndMs: StateFlow<Long?> = _abLoopEndMs.asStateFlow()
 
     private val _secondTrack = MutableStateFlow<Song?>(null)
     val secondTrack: StateFlow<Song?> = _secondTrack.asStateFlow()
@@ -54,6 +107,8 @@ object RemixStudioController {
         fun setSecondTrackPlaying(playing: Boolean)
         fun seekSecondTrackToFraction(fraction: Float)
         fun syncSecondTrackParams()
+        fun syncDjDsp() {}
+        fun seekPrimaryToMs(positionMs: Long) {}
     }
 
     @Volatile
@@ -61,6 +116,129 @@ object RemixStudioController {
 
     fun attachDelegate(serviceDelegate: ServiceDelegate?) {
         delegate = serviceDelegate
+        serviceDelegate?.syncDjDsp()
+    }
+
+    fun setStudioOpen(open: Boolean) {
+        _studioOpen.value = open
+        delegate?.syncDjDsp()
+    }
+
+    fun setDeckAReverse(enabled: Boolean, reverseRate: Float = 1.0f) {
+        _deckAReverse.value = enabled
+        _djReverseSpeed.value = reverseRate.coerceIn(0.25f, 3.0f)
+        delegate?.syncDjDsp()
+    }
+
+    fun setDjFilter(value: Float) {
+        _djFilter.value = value.coerceIn(-1f, 1f)
+        delegate?.syncDjDsp()
+    }
+
+    fun setDjEchoSend(send: Float) {
+        _djEchoSend.value = send.coerceIn(0f, 1f)
+        delegate?.syncDjDsp()
+    }
+
+    fun setCrossfader(value: Float) {
+        _crossfader.value = value.coerceIn(0f, 1f)
+        delegate?.syncSecondTrackParams()
+    }
+
+    fun setScratchMultiplier(multiplier: Float) {
+        _scratchMultiplier.value = multiplier.coerceIn(0.25f, 2.5f)
+        delegate?.syncDjDsp()
+    }
+
+    fun setPitchLock(locked: Boolean) {
+        _pitchLock.value = locked
+    }
+
+    fun setOrJumpHotCue(index: Int, currentPositionMs: Long) {
+        if (index !in 0..3) return
+        val list = _hotCuesMs.value.toMutableList()
+        val existing = list[index]
+        if (existing == null) {
+            list[index] = currentPositionMs.coerceAtLeast(0L)
+            _hotCuesMs.value = list
+        } else {
+            delegate?.seekPrimaryToMs(existing)
+        }
+    }
+
+    fun clearHotCue(index: Int) {
+        if (index !in 0..3) return
+        val list = _hotCuesMs.value.toMutableList()
+        list[index] = null
+        _hotCuesMs.value = list
+    }
+
+    fun toggleAbLoopPoint(trackId: String?, positionMs: Long, durationMs: Long) {
+        if (trackId.isNullOrBlank()) return
+        if (_abLoopTrackId.value != trackId) {
+            _abLoopTrackId.value = trackId
+            _abLoopStartMs.value = positionMs.coerceAtLeast(0L)
+            _abLoopEndMs.value = null
+            return
+        }
+        val start = _abLoopStartMs.value
+        val end = _abLoopEndMs.value
+        when {
+            start == null -> {
+                _abLoopStartMs.value = positionMs.coerceAtLeast(0L)
+                _abLoopEndMs.value = null
+            }
+            end == null -> {
+                val minEnd = (start + 800L).coerceAtMost(durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE)
+                if (positionMs >= minEnd) {
+                    _abLoopEndMs.value = positionMs
+                    delegate?.seekPrimaryToMs(start)
+                } else {
+                    _abLoopStartMs.value = positionMs.coerceAtLeast(0L)
+                }
+            }
+            else -> clearAbLoop()
+        }
+    }
+
+    fun setBeatLoop(trackId: String?, startMs: Long, durationMs: Long, loopLengthMs: Long) {
+        if (trackId.isNullOrBlank() || durationMs <= 0L) return
+        val clampedStart = startMs.coerceIn(0L, (durationMs - 500L).coerceAtLeast(0L))
+        val clampedEnd = (clampedStart + loopLengthMs).coerceAtMost(durationMs)
+        if (_abLoopTrackId.value == trackId &&
+            _abLoopStartMs.value != null &&
+            _abLoopEndMs.value != null &&
+            kotlin.math.abs((_abLoopEndMs.value!! - _abLoopStartMs.value!!) - loopLengthMs) < 120L
+        ) {
+            clearAbLoop()
+            return
+        }
+        _abLoopTrackId.value = trackId
+        _abLoopStartMs.value = clampedStart
+        _abLoopEndMs.value = clampedEnd
+    }
+
+    fun clearAbLoop() {
+        _abLoopTrackId.value = null
+        _abLoopStartMs.value = null
+        _abLoopEndMs.value = null
+    }
+
+    /** Equal-power curve multiplier for Deck A and Deck B when 2-Song Mix is active. */
+    fun effectiveDeckAGain(): Float {
+        val base = _deckAVolume.value.coerceIn(0f, 1f)
+        if (_secondTrack.value == null) return base
+        val x = _crossfader.value.coerceIn(0f, 1f)
+        val crossGain = if (x <= 0.5f) 1f else cos(((x - 0.5f) * PI).toFloat()).coerceIn(0f, 1f)
+        return base * crossGain
+    }
+
+    fun effectiveDeckBGain(): Float {
+        val base = _deckBVolume.value.coerceIn(0f, 1f)
+        if (_secondTrack.value == null) return base
+        val x = _crossfader.value.coerceIn(0f, 1f)
+        val crossGain = if (x >= 0.5f) 1f else sin((x * PI).toFloat()).coerceIn(0f, 1f)
+        return base * crossGain
     }
 
     fun setActivePreset(presetId: String, appliedEqByPreset: Boolean = false) {
@@ -123,6 +301,12 @@ object RemixStudioController {
         delegate?.syncSecondTrackParams()
     }
 
+    internal fun updatePrimaryProgress(playing: Boolean, positionMs: Long, durationMs: Long) {
+        _primaryIsPlaying.value = playing
+        _primaryPositionMs.value = positionMs.coerceAtLeast(0L)
+        if (durationMs > 0L) _primaryDurationMs.value = durationMs
+    }
+
     internal fun updateSecondTrackProgress(
         playing: Boolean,
         loading: Boolean,
@@ -153,8 +337,17 @@ object RemixStudioController {
         }
         _activePresetId.value = "orig"
         _deckAVolume.value = 1.0f
+        _crossfader.value = 0.5f
+        _deckAReverse.value = false
+        _djReverseSpeed.value = 1.0f
+        _djFilter.value = 0f
+        _djEchoSend.value = 0f
+        _scratchMultiplier.value = 1.0f
+        _hotCuesMs.value = listOf(null, null, null, null)
+        clearAbLoop()
         if (_secondTrack.value != null) {
             selectSecondTrack(null)
         }
+        delegate?.syncDjDsp()
     }
 }

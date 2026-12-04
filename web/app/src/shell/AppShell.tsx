@@ -5,13 +5,9 @@ import { useDiscordPresence } from '@/playback/discordPresence';
 import { startHistoryReporting } from '@/playback/historyReporting';
 import { startLivePresence } from '@/playback/livePresence';
 import { Outlet } from 'react-router';
-import { PrefetchLink } from '@/components/PrefetchLink';
-import { config } from '@/config';
-import { useExtension } from '@/extension/useExtension';
-import { isMobileBrowser } from '@/lib/platform';
 import { useUi } from '@/state/ui';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
-import { Banner, bannerButtonClass } from './Banner';
+import { MobileBottomNav } from './MobileBottomNav';
 import { MobileTopBar } from './MobileTopBar';
 import { PlayerBar } from './PlayerBar';
 import { SidePanel } from './SidePanel';
@@ -19,90 +15,77 @@ import { Sidebar } from './Sidebar';
 import { M3eShapeDefs } from '@/components/music/M3eShapes';
 import { AiPlaylistMakerModal } from '@/components/music/AiPlaylistMakerModal';
 
-const mobile = isMobileBrowser();
-
-// It carries am-lyrics; loaded the first time it opens, as the side panel's lyrics are.
 const FullScreenPlayer = lazy(() => import('./FullScreenPlayer').then((m) => ({ default: m.FullScreenPlayer })));
+const StandByDisplayMode = lazy(() =>
+  import('@/components/player/StandByDisplayMode').then((m) => ({ default: m.StandByDisplayMode })),
+);
+const LyricCardStudioModal = lazy(() =>
+  import('@/components/player/LyricCardStudioModal').then((m) => ({ default: m.LyricCardStudioModal })),
+);
+const DjRemixStudioModal = lazy(() =>
+  import('@/components/player/DjRemixStudioModal').then((m) => ({ default: m.DjRemixStudioModal })),
+);
 
 /**
- * The app frame (report §1): glass sidebar, the scrolling page, the floating
- * player pill, the side panel, and the bottom band when there is one.
+ * The app frame: standalone-capable on iPhone Safari, mobile PWAs, and desktop.
  */
 export function AppShell() {
   useKeyboardShortcuts();
   useDiscordPresence();
-  // Listen Together: pick a party back up after a reload, and keep the player in step with it.
   useEffect(() => {
     resumeSession();
     return startPartySync();
   }, []);
-  // Plays into the account's YouTube Music history (Settings › Share Listening Activity).
   useEffect(() => startHistoryReporting(), []);
-  // Counts this tab in the "listening now" figure beside the phone and PC apps.
   useEffect(() => startLivePresence(), []);
-  const extension = useExtension();
-  const bannerDismissed = useUi((s) => s.installBannerDismissed);
-  const dismissBanner = useUi((s) => s.dismissInstallBanner);
+
   const fullScreen = useUi((s) => s.fullScreen);
+  const displayModeOpen = useUi((s) => s.displayModeOpen);
+  const lyricStudioOpen = useUi((s) => s.lyricStudioOpen);
+  const remixStudioOpen = useUi((s) => s.remixStudioOpen);
 
   const themeMode = useUi((s) => s.themeMode);
   useEffect(() => {
     document.documentElement.dataset.theme = themeMode;
   }, [themeMode]);
 
-  let banner = null;
-  if (mobile) {
-    banner = (
-      <Banner
-        title="Hush Music is better in the app."
-        detail="Phone browsers can’t run the Hush Music extension. The Android app has everything."
-        action={
-          <a className={bannerButtonClass} href={config.androidAppUrl} target="_blank" rel="noreferrer">
-            Get the App
-          </a>
-        }
-      />
-    );
-  } else if (extension.state === 'missing' && !bannerDismissed) {
-    banner = (
-      <Banner
-        title="Play YouTube Music with the Hush Music extension."
-        detail="Playback, YouTube Music sign-in, Spotify and Discord need the extension. Addons and lyrics work without it."
-        action={
-          <PrefetchLink className={bannerButtonClass} to="/extension">
-            Get the Extension
-          </PrefetchLink>
-        }
-        onDismiss={dismissBanner}
-      />
-    );
-  }
-
   return (
     <div className="grid h-full grid-rows-[minmax(0,1fr)_auto]">
       <M3eShapeDefs />
-      {/* The side panel slides in from beyond the right edge; never let it scroll the page. */}
       <div className="relative min-h-0 overflow-hidden">
         <Sidebar />
         <MobileTopBar />
-        {/* The page scrolls under the fixed sidebar and the floating player. */}
         <main
           id="scrollable-page"
           className="absolute inset-0 overflow-x-hidden overflow-y-auto pl-(--web-navigation-width) [scrollbar-gutter:stable] data-tint:bg-(--page-tint) data-tint:transition-[background-color] data-tint:duration-300 data-tint:ease-in max-sm:pt-(--mobile-top-bar-height) max-sm:pl-0"
         >
-          {/* Clears the floating pill: its height, its offset, and some air. */}
-          <div className="min-h-full pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+40px)]">
+          <div className="min-h-full pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+40px)] max-sm:pb-36">
             <Outlet />
           </div>
         </main>
         <PlayerBar />
+        <MobileBottomNav />
         <SidePanel />
       </div>
-      {banner}
       <AiPlaylistMakerModal />
       {fullScreen && (
         <Suspense fallback={null}>
           <FullScreenPlayer />
+        </Suspense>
+      )}
+      {displayModeOpen && (
+        <Suspense fallback={null}>
+          <StandByDisplayMode />
+        </Suspense>
+      )}
+      {lyricStudioOpen && (
+        <Suspense fallback={null}>
+          <LyricCardStudioModal />
+        </Suspense>
+      )}
+      {remixStudioOpen && (
+        <Suspense fallback={null}>
+          <DjRemixStudioModal />
         </Suspense>
       )}
     </div>

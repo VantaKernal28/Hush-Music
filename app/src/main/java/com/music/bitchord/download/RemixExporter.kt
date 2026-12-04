@@ -8,6 +8,8 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.EqualizerMode
 import com.music.bitchord.playback.EqualizerProcessor
+import com.music.bitchord.playback.RemixStudioController
+import com.music.bitchord.playback.TransitionFilterProcessor
 import com.music.bitchord.playback.audio.AudioBlock
 import com.music.bitchord.playback.manualCurve
 import com.music.bitchord.playback.toneCurve
@@ -46,6 +48,9 @@ object RemixExporter {
         deckBVolume: Float,
         deckBSpeed: Float,
         deckBPitch: Float,
+        reverseDeckA: Boolean = false,
+        djFilter: Float = 0f,
+        djEchoSend: Float = 0f,
         onProgress: (Float) -> Unit,
     ): Result<String> = withContext(Dispatchers.IO) {
         var tempA: LocalFileSaver.TempAudio? = null
@@ -68,6 +73,9 @@ object RemixExporter {
                 speed = speed.coerceIn(0.5f, 1.5f),
                 pitch = pitch.coerceIn(0.5f, 1.5f),
                 applyEqualizer = true,
+                reverseAudio = reverseDeckA,
+                djFilter = djFilter,
+                djEchoSend = djEchoSend,
             )
             coroutineContext.ensureActive()
             onProgress(0.70f)
@@ -85,6 +93,9 @@ object RemixExporter {
             coroutineContext.ensureActive()
             onProgress(0.84f)
 
+            val gainA = if (secondTrack != null) RemixStudioController.effectiveDeckAGain() else deckAVolume
+            val gainB = if (secondTrack != null) RemixStudioController.effectiveDeckBGain() else deckBVolume
+
             val totalSamples = pcmA.size
             RandomAccessFile(outWav, "rw").use { raf ->
                 writeWavHeader(raf, 0L, TARGET_SAMPLE_RATE, TARGET_CHANNELS)
@@ -95,8 +106,8 @@ object RemixExporter {
                     val count = min(16384, totalSamples - pos)
                     var bi = 0
                     for (i in 0 until count) {
-                        val a = pcmA[pos + i] * deckAVolume
-                        val b = if (pcmB != null && (pos + i) < pcmB.size) pcmB[pos + i] * deckBVolume else 0f
+                        val a = pcmA[pos + i] * gainA
+                        val b = if (pcmB != null && (pos + i) < pcmB.size) pcmB[pos + i] * gainB else 0f
                         val mixed = if (pcmB != null) tanh((a + b).toDouble()).toFloat() else a.coerceIn(-1f, 1f)
                         val s = (mixed.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort()
                         chunkBytes[bi++] = (s.toInt() and 0xFF).toByte()
@@ -141,24 +152,63 @@ object RemixExporter {
         speed: Float,
         pitch: Float,
         applyEqualizer: Boolean,
+        reverseAudio: Boolean = false,
+        djFilter: Float = 0f,
+        djEchoSend: Float = 0f,
     ): FloatArray {
         val raw = decodeToNormalizedStereo44k(file)
         if (raw.isEmpty()) return raw
 
         val processed = resampleSpeedAndPitch(raw, speed = speed, pitch = pitch)
-        if (!applyEqualizer || !AppSettings.equalizerEnabled.value) return processed
-
-        val eq = EqualizerProcessor()
-        val curve = when (AppSettings.equalizerMode.value) {
-            EqualizerMode.DYNAMIC -> toneCurve(
-                x = AppSettings.equalizerToneX.value,
-                y = AppSettings.equalizerToneY.value,
-                focused = AppSettings.equalizerFocused.value,
-            )
-            EqualizerMode.MANUAL -> manualCurve(AppSettings.equalizerBands.value)
+        if (reverseAudio) {
+            val frames = processed.size / TARGET_CHANNELS
+            for (f in 0 until frames / 2) {
+                val leftA = f * TARGET_CHANNELS
+                val leftB = (frames - 1 - f) * TARGET_CHANNELS
+                for (c in 0 until TARGET_CHANNELS) {
+                    val tmp = processed[leftA + c]
+                    processed[leftA + c] = processed[leftB + c]
+                    processed[leftB + c] = tmp
+                }
+            }
         }
-        eq.configure(TARGET_SAMPLE_RATE, TARGET_CHANNELS)
-        eq.setTuning(true, curve, AppSettings.equalizerBalance.value)
+
+        val needEq = applyEqualizer && AppSettings.equalizerEnabled.value
+        val needFilter = djFilter < -0.02f || djFilter > 0.02f || djEchoSend > 0.02f
+        if (!needEq && !needFilter) return processed
+
+        val eq = if (needEq) {
+            EqualizerProcessor().apply {
+                val curve = when (AppSettings.equalizerMode.value) {
+                    EqualizerMode.DYNAMIC -> toneCurve(
+                        x = AppSettings.equalizerToneX.value,
+                        y = AppSettings.equalizerToneY.value,
+                        focused = AppSettings.equalizerFocused.value,
+                    )
+                    EqualizerMode.MANUAL -> manualCurve(AppSettings.equalizerBands.value)
+                }
+                configure(TARGET_SAMPLE_RATE, TARGET_CHANNELS)
+                setTuning(true, curve, AppSettings.equalizerBalance.value)
+            }
+        } else null
+
+        val djProc = if (needFilter) {
+            TransitionFilterProcessor().apply {
+                configure(TARGET_SAMPLE_RATE, TARGET_CHANNELS)
+                if (djFilter < -0.02f) {
+                    val norm = (1f + djFilter).coerceIn(0f, 1f)
+                    val hz = 280f * kotlin.math.exp(kotlin.math.ln(20_000f / 280f) * norm)
+                    setCutoffs(hz, TransitionFilterProcessor.OFF_HZ)
+                } else if (djFilter > 0.02f) {
+                    val norm = djFilter.coerceIn(0f, 1f)
+                    val hz = 30f * kotlin.math.exp(kotlin.math.ln(2_000f / 30f) * norm)
+                    setCutoffs(TransitionFilterProcessor.OPEN_HZ, hz)
+                }
+                if (djEchoSend > 0.02f) {
+                    setEcho(0.32f, djEchoSend * 0.85f, 1f)
+                }
+            }
+        } else null
 
         val blockFrames = AudioBlock.DEFAULT_CAPACITY_FRAMES
         val block = AudioBlock(channelCount = TARGET_CHANNELS, capacityFrames = blockFrames)
@@ -170,7 +220,8 @@ object RemixExporter {
             val sampleCount = frames * TARGET_CHANNELS
             System.arraycopy(processed, sampleOffset, block.samples, 0, sampleCount)
             block.setFrameCount(frames)
-            eq.process(block)
+            eq?.process(block)
+            djProc?.process(block)
             System.arraycopy(block.samples, 0, processed, sampleOffset, sampleCount)
             frameOffset += frames
         }

@@ -99,6 +99,31 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     @Volatile private var echoFormatRate = 0
     @Volatile private var echoFormatChannels = 0
 
+    // ---- DJ Live Vinyl Reverse / Slip Capture Ring ---------------------------
+    //
+    // Captures outgoing frames into a rolling 12-second Float32 ring buffer
+    // while active (Remix Studio open). When [djReverseEngaged] is flipped on
+    // (or the listener backspins the platter), playback glides smoothly into
+    // reading backwards out of the captured ring with zero audio-thread
+    // allocations and click-free linear interpolation + crossfade.
+
+    @Volatile private var djCaptureEnabled = false
+    @Volatile private var djReverseEngaged = false
+    @Volatile private var djReverseRate = 1.0f
+    @Volatile private var djRingGeneration = 0
+    @Volatile private var pendingDjRing: FloatArray? = null
+
+    private var djRing = FloatArray(0)
+    private var djRingFrames = 0
+    private var djRingChannels = 0
+    private var djSeenGeneration = 0
+    private var djWriteFrame = 0
+    private var djCapturedFrames = 0
+    private var djReversePos = 0.0
+    private var djReverseMix = 0f
+    private var wasReverseActive = false
+    private var pcmBlock: AudioBlock? = null
+
     private var echoRing = FloatArray(0)
     private var echoSeenGeneration = 0
     private var echoDelayFrames = 0
@@ -162,6 +187,38 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     }
 
     /**
+     * Enables or releases the rolling capture buffer used for live DJ vinyl
+     * reverse and platter backspin. Buffer allocation happens on the caller thread.
+     */
+    fun setDjCaptureActive(active: Boolean) {
+        djCaptureEnabled = active
+        if (!active) {
+            djReverseEngaged = false
+            pendingDjRing = FloatArray(0)
+            djRingGeneration++
+            return
+        }
+        val rate = echoFormatRate.takeIf { it > 0 } ?: 44_100
+        val channels = echoFormatChannels.takeIf { it > 0 } ?: 2
+        val neededFrames = rate * DJ_CAPTURE_SECONDS
+        val neededSize = neededFrames * channels
+        if (djRing.size < neededSize) {
+            pendingDjRing = FloatArray(neededSize)
+            djRingGeneration++
+        }
+    }
+
+    /**
+     * Switches live vinyl reverse on/off and sets the scrub playback speed
+     * multiplier (for example 1.0x normal reverse or faster backspin).
+     */
+    fun setDjReverse(enabled: Boolean, rate: Float = 1.0f) {
+        if (enabled && !djCaptureEnabled) setDjCaptureActive(true)
+        djReverseRate = rate.coerceIn(0.25f, 3.0f)
+        djReverseEngaged = enabled
+    }
+
+    /**
      * Configures the Float32 DSP engine for [sampleRate] and [channelCount].
      */
     fun configure(sampleRate: Int, channelCount: Int) {
@@ -184,6 +241,13 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         echoFormatRate = sampleRate
         echoFormatChannels = channelCount
         echoSeenGeneration = echoGeneration - 1
+        if (djCaptureEnabled) {
+            val neededSize = sampleRate * DJ_CAPTURE_SECONDS * channelCount
+            if (djRing.size < neededSize) {
+                pendingDjRing = FloatArray(neededSize)
+                djRingGeneration++
+            }
+        }
     }
 
     /**
@@ -193,6 +257,9 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     fun process(block: AudioBlock) {
         val frameCount = block.frameCount
         if (frameCount == 0 || channelCount < 1 || sampleRate <= 0) return
+        if (djCaptureEnabled || djReverseEngaged || djReverseMix > 0f) {
+            processDjReverse(block.samples, frameCount, channelCount)
+        }
         filter(block, frameCount)
         if (echoEngaged) echo(block, frameCount)
     }
@@ -257,11 +324,27 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         currentHighPassHz = targetHighPassHz
         // Whatever the ring holds is from before the seek; start it clean.
         echoSeenGeneration = echoGeneration - 1
+        djWriteFrame = 0
+        djCapturedFrames = 0
+        djReversePos = 0.0
+        djReverseMix = 0f
+        wasReverseActive = false
     }
 
     override fun onReset() {
         parkEcho()
         echoSeenGeneration = echoGeneration - 1
+        djCaptureEnabled = false
+        djReverseEngaged = false
+        djRing = FloatArray(0)
+        pendingDjRing = null
+        djRingFrames = 0
+        djRingChannels = 0
+        djWriteFrame = 0
+        djCapturedFrames = 0
+        djReverseMix = 0f
+        wasReverseActive = false
+        pcmBlock = null
         targetLowPassHz = OPEN_HZ
         targetHighPassHz = OFF_HZ
         lowState = FloatArray(0)
@@ -281,37 +364,39 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         val targetHigh = targetHighPassHz
         val parked = targetLow >= OPEN_HZ && targetHigh <= OFF_HZ &&
             currentLowPassHz >= OPEN_HZ - SETTLED_HZ && currentHighPassHz <= OFF_HZ + SETTLED_HZ
-        if (parked) {
+        val needDj = djCaptureEnabled || djReverseEngaged || djReverseMix > 0f
+        if (parked && !needDj && !echoEngaged) {
             clearStateIfNeeded()
             outputBuffer.put(inputBuffer)
             outputBuffer.flip()
             return
         }
-        filterStateDirty = true
 
         inputBuffer.order(ByteOrder.nativeOrder())
         outputBuffer.order(ByteOrder.nativeOrder())
 
+        val block = pcmBlock?.takeIf { it.channelCount == channelCount && it.capacityFrames >= frameCount }
+            ?: AudioBlock(channelCount, maxOf(frameCount, 2048)).also { pcmBlock = it }
+        block.reset(frameCount)
+        val scratch = block.samples
+        val sampleTotal = frameCount * channelCount
         val invScale = 1.0f / 32768.0f
-        var remaining = frameCount
-        while (remaining > 0) {
-            val subBlock = min(remaining, GLIDE_FRAMES)
-            currentLowPassHz = glide(currentLowPassHz, targetLow)
-            currentHighPassHz = glide(currentHighPassHz, targetHigh)
-            val lowOn = currentLowPassHz < OPEN_HZ - SETTLED_HZ
-            val highOn = currentHighPassHz > OFF_HZ + SETTLED_HZ
-            if (lowOn) updateLowCoefficients()
-            if (highOn) updateHighCoefficients()
-
-            repeat(subBlock) {
-                for (channel in 0 until channelCount) {
-                    var sample = inputBuffer.short.toFloat() * invScale
-                    if (lowOn) sample = lowPass(channel, sample)
-                    if (highOn) sample = highPass(channel, sample)
-                    outputBuffer.putShort(PcmBoundary.clamp16FromFloat(sample))
-                }
-            }
-            remaining -= subBlock
+        for (i in 0 until sampleTotal) {
+            scratch[i] = inputBuffer.short.toFloat() * invScale
+        }
+        if (needDj) {
+            processDjReverse(scratch, frameCount, channelCount)
+        }
+        if (!parked) {
+            filter(block, frameCount)
+        } else {
+            clearStateIfNeeded()
+        }
+        if (echoEngaged) {
+            echo(block, frameCount)
+        }
+        for (i in 0 until sampleTotal) {
+            outputBuffer.putShort(PcmBoundary.clamp16FromFloat(scratch[i]))
         }
         outputBuffer.flip()
     }
@@ -481,8 +566,74 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         return value
     }
 
+    // ---- DJ Live Vinyl Reverse ---------------------------------------------
+
+    private fun adoptPendingDjRing(channels: Int) {
+        if (djSeenGeneration == djRingGeneration) return
+        djSeenGeneration = djRingGeneration
+        pendingDjRing?.let {
+            djRing = it
+            pendingDjRing = null
+        }
+        djRingChannels = channels
+        djRingFrames = if (channels > 0) djRing.size / channels else 0
+        djWriteFrame = 0
+        djCapturedFrames = 0
+        djReversePos = 0.0
+    }
+
+    private fun processDjReverse(samples: FloatArray, frameCount: Int, channels: Int) {
+        adoptPendingDjRing(channels)
+        val ring = djRing
+        val ringFrames = djRingFrames
+        if (ringFrames < 4 || ring.isEmpty()) {
+            wasReverseActive = false
+            djReverseMix = 0f
+            return
+        }
+
+        val reverseTarget = djReverseEngaged && djCapturedFrames > 64
+        if (reverseTarget && !wasReverseActive) {
+            djReversePos = ((djWriteFrame - 1 + ringFrames) % ringFrames).toDouble()
+        }
+        wasReverseActive = reverseTarget
+
+        val revStep = djReverseRate.coerceIn(0.25f, 3.0f).toDouble()
+        val mixStep = if (reverseTarget) 1f / 256f else -1f / 256f
+
+        for (f in 0 until frameCount) {
+            val base = f * channels
+            if (!reverseTarget && djCaptureEnabled) {
+                val wBase = djWriteFrame * channels
+                for (c in 0 until channels) {
+                    ring[wBase + c] = samples[base + c]
+                }
+                djWriteFrame = (djWriteFrame + 1) % ringFrames
+                if (djCapturedFrames < ringFrames) djCapturedFrames++
+            }
+
+            djReverseMix = (djReverseMix + mixStep).coerceIn(0f, 1f)
+            if (djReverseMix > 0f && djCapturedFrames > 4) {
+                val idx0 = ((djReversePos.toInt() % ringFrames) + ringFrames) % ringFrames
+                val idx1 = (idx0 - 1 + ringFrames) % ringFrames
+                val frac = (djReversePos - djReversePos.toInt()).toFloat().let { if (it < 0f) it + 1f else it }
+                val rBase0 = idx0 * channels
+                val rBase1 = idx1 * channels
+                val wet = djReverseMix
+                val dry = 1f - wet
+                for (c in 0 until channels) {
+                    val revSample = ring[rBase0 + c] * (1f - frac) + ring[rBase1 + c] * frac
+                    samples[base + c] = samples[base + c] * dry + revSample * wet
+                }
+                djReversePos -= revStep
+                while (djReversePos < 0.0) djReversePos += ringFrames
+            }
+        }
+    }
+
     companion object {
         private const val TAG = "BitChordTransitionFilter"
+        private const val DJ_CAPTURE_SECONDS = 12
 
         /** A low-pass at or above this is doing nothing audible, so it counts as off. */
         const val OPEN_HZ = 20_000f

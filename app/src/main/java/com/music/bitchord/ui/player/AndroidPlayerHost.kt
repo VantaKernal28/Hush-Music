@@ -2,6 +2,7 @@ package com.music.bitchord.ui.player
 
 import com.music.bitchord.wear.WearBridge
 import android.content.Context
+import android.content.Intent
 import android.database.ContentObserver
 import android.media.AudioManager
 import android.os.Handler
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -26,10 +28,12 @@ import com.music.bitchord.data.settings.LastPlayerScreen
 import com.music.bitchord.download.LocalFileSaver
 import com.music.bitchord.playback.EqualizerPreset
 import com.music.bitchord.playback.MusicOnlyPlayback
+import com.music.bitchord.playback.RemixStudioController
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.AudioRouting
 import com.music.bitchord.playback.SleepTimer
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.audio.bitperfect.DacVolume
 import com.music.bitchord.playback.cast.CastController
@@ -327,6 +331,74 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     @Composable
     override fun SongInfoCard(song: Song, onDismiss: () -> Unit) =
         com.music.bitchord.ui.components.SongInfoDialog(song = song, onDismiss = onDismiss)
+
+    override val abLoopStartMs: StateFlow<Long?> get() = RemixStudioController.abLoopStartMs
+    override val abLoopEndMs: StateFlow<Long?> get() = RemixStudioController.abLoopEndMs
+    override val abLoopTrackId: StateFlow<String?> get() = RemixStudioController.abLoopTrackId
+
+    override fun toggleAbLoopPoint(trackId: String?, positionMs: Long, durationMs: Long) {
+        RemixStudioController.toggleAbLoopPoint(trackId, positionMs, durationMs)
+    }
+
+    override fun clearAbLoop() {
+        RemixStudioController.clearAbLoop()
+    }
+
+    override fun openDisplayMode() {
+        uiCallbacks?.onOpenDisplayMode?.invoke()
+    }
+
+    override fun openAddToPlaylist(song: Song) {
+        uiCallbacks?.onOpenAddToPlaylist?.invoke(song)
+    }
+
+    override fun shareSong(song: Song) {
+        if (song.videoId.isBlank()) {
+            showMessage("No shareable link for this track")
+            return
+        }
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, song.title)
+            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.videoId}")
+        }
+        val chooser = Intent.createChooser(shareIntent, song.title).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        app.startActivity(chooser)
+    }
+
+    override fun resolveAndOpenAlbum(song: Song, onResolvedAlbum: (String) -> Unit) {
+        val existing = song.albumId?.takeIf { it.isNotBlank() }
+        if (existing != null) {
+            onResolvedAlbum(existing)
+            return
+        }
+        if (song.videoId.isBlank() || song.localUri != null) {
+            showMessage("Album details unavailable for this track")
+            return
+        }
+        scope.launch {
+            val resolvedId = YtMusicRepository.trackLinks(song.videoId).getOrNull()?.albumId?.takeIf { it.isNotBlank() }
+            withContext(Dispatchers.Main) {
+                if (resolvedId != null) {
+                    onResolvedAlbum(resolvedId)
+                } else {
+                    showMessage("Album details unavailable for this track")
+                }
+            }
+        }
+    }
+
+    data class UiCallbacks(
+        val onOpenDisplayMode: () -> Unit,
+        val onOpenAddToPlaylist: (Song) -> Unit,
+    )
+
+    companion object {
+        @Volatile
+        internal var uiCallbacks: UiCallbacks? = null
+    }
 }
 
 /**

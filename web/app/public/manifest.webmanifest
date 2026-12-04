@@ -1,0 +1,23 @@
+{
+  "name": "Hush Music",
+  "short_name": "Hush",
+  "description": "Hush Music — M3E & Liquid Glass Player, Automix DJ & Lyric Card Studio",
+  "start_url": "/home",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f0f14",
+  "theme_color": "#0f0f14",
+  "icons": [
+    {
+      "src": "/hush-logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/hush-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

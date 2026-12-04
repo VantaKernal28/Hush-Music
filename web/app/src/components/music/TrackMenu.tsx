@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ListEnd, ListPlus, ListStart, MoreHorizontal, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Disc, ListEnd, ListPlus, ListStart, MoreHorizontal, Share2, Sparkles, Star } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator, type MenuPlacement } from '@/components/Menu';
 import {
@@ -10,6 +10,7 @@ import {
 } from '@/data/music/queries';
 import type { Track } from '@/data/music/types';
 import { usePlayer } from '@/state/player';
+import { useUi } from '@/state/ui';
 
 function PlaylistChoices({ videoId, onDone, onBack }: { videoId: string; onDone: () => void; onBack: () => void }) {
   const options = usePlaylistOptions(videoId, true);
@@ -82,7 +83,8 @@ function TrackMenuItems({ track, onClose }: { track: Track; onClose: () => void 
   if (view === 'playlists') {
     return <PlaylistChoices videoId={track.videoId} onDone={onClose} onBack={() => setView('main')} />;
   }
-  const { playNext, addToQueue } = usePlayer.getState();
+  const { playNext, addToQueue, playTrack } = usePlayer.getState();
+  const { setRemixStudioOpen, setLyricStudioOpen } = useUi.getState();
   return (
     <>
       <MenuItem icon={<ListStart size={15} />} onSelect={() => (onClose(), playNext([track]))}>
@@ -90,6 +92,42 @@ function TrackMenuItems({ track, onClose }: { track: Track; onClose: () => void 
       </MenuItem>
       <MenuItem icon={<ListEnd size={15} />} onSelect={() => (onClose(), addToQueue([track]))}>
         Add to Queue
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem
+        icon={<Disc size={15} />}
+        onSelect={() => {
+          onClose();
+          if (usePlayer.getState().nowPlaying?.videoId !== track.videoId) {
+            playTrack(track, { title: track.title, type: 'search' });
+          }
+          setRemixStudioOpen(true);
+        }}
+      >
+        Remix DJ Studio
+      </MenuItem>
+      <MenuItem
+        icon={<Sparkles size={15} />}
+        onSelect={() => {
+          onClose();
+          if (usePlayer.getState().nowPlaying?.videoId !== track.videoId) {
+            playTrack(track, { title: track.title, type: 'search' });
+          }
+          setLyricStudioOpen(true);
+        }}
+      >
+        Lyric Card Studio
+      </MenuItem>
+      <MenuItem
+        icon={<Share2 size={15} />}
+        onSelect={() => {
+          onClose();
+          const url = `https://music.youtube.com/watch?v=${track.videoId}`;
+          if (navigator.share) void navigator.share({ title: track.title, url }).catch(() => {});
+          else void navigator.clipboard?.writeText(url).catch(() => {});
+        }}
+      >
+        Share Link
       </MenuItem>
       {signedIn && <AccountItems track={track} onClose={onClose} onPlaylists={() => setView('playlists')} />}
     </>

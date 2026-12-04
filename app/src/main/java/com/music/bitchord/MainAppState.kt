@@ -310,6 +310,7 @@ internal class MainOverlayState(
     var lyricsCardTarget by mutableStateOf<LyricsShareRequest?>(null)
     var showDisplayModePrompt by mutableStateOf(false)
     var showStandByDisplayMode by mutableStateOf(false)
+    var standByTriggeredManually by mutableStateOf(false)
 
     var queueNotice by mutableStateOf<QueueActionNotice?>(null)
     var queueNoticeId by mutableIntStateOf(0)
@@ -968,7 +969,9 @@ internal fun MainNavigationAndPromptEffects(
     LaunchedEffect(isLandscapeOrientation, feeds.onboardingComplete, feeds.dontShowDisplayModePrompt) {
         if (!isLandscapeOrientation) {
             overlays.showDisplayModePrompt = false
-            overlays.showStandByDisplayMode = false
+            if (!overlays.standByTriggeredManually) {
+                overlays.showStandByDisplayMode = false
+            }
         } else if (feeds.onboardingComplete &&
             !feeds.dontShowDisplayModePrompt &&
             !overlays.displayModePromptedThisLaunch &&

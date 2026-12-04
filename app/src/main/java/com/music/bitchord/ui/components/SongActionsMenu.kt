@@ -453,6 +453,15 @@ fun SongActionsMenu(
                     onClick = it,
                 )
             }
+            LocalPlayerDisplayModeAction.current?.let { openDisplay ->
+                ActionRow(
+                    icon = androidx.compose.material.icons.Icons.Rounded.Schedule,
+                    label = "Display Mode",
+                    description = "Full-screen clock & player stand-by view",
+                    accent = palette.accent,
+                    onClick = openDisplay,
+                )
+            }
             // Last: the one row here nobody reaches for by accident.
             onCopyLog?.let {
                 ActionRow(SfIcons.Bug, stringResource(R.string.copy_log), accent = palette.accent, onClick = it)
@@ -509,6 +518,8 @@ fun SongActionsMenu(
 internal enum class ActionRowStyle { Sheet, Menu }
 
 internal val LocalActionRowStyle = staticCompositionLocalOf { ActionRowStyle.Sheet }
+
+internal val LocalPlayerDisplayModeAction = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**
  * The popup's colours: the iOS menu panel's own, so the menu reads the same in

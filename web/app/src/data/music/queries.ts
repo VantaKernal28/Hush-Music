@@ -85,12 +85,11 @@ export const playlistQuery = (id: string) =>
     staleTime: STALE,
   });
 
-/** True once the extension has answered; queries wait on it. */
+/** Always ready: uses browser extension when available, otherwise standalone proxy for iPhone/Web. */
 export function useYouTubeReady(): { ready: boolean; missing: boolean } {
-  const extension = useExtension();
   return {
-    ready: extension.state === 'present' && extension.extension.info.capabilities.includes('yt'),
-    missing: extension.state === 'missing',
+    ready: true,
+    missing: false,
   };
 }
 
@@ -146,8 +145,7 @@ export function useSuggestions(input: string) {
 
 /** Warms the first query of a page, for links' hover/focus prefetch (prompt §3). */
 export function prefetchPageData(pathname: string): void {
-  const detected = queryClient.getQueryData<DetectedExtension | null>(extensionQueryKey);
-  if (!detected?.info.capabilities.includes('yt')) return;
+  void queryClient;
   const [, kind, id] = pathname.split('/');
   if (!id) {
     if (kind === 'home') void queryClient.prefetchInfiniteQuery(homeQuery());

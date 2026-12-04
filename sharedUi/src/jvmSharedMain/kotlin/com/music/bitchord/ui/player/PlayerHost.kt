@@ -171,8 +171,24 @@ interface PlayerHost {
 
     @Composable
     fun SongInfoCard(song: Song, onDismiss: () -> Unit) = Unit
+
+    // ---- Player Actions & A-B Section Loop --------------------------------
+    val abLoopStartMs: StateFlow<Long?> get() = NoAbLoopMs
+    val abLoopEndMs: StateFlow<Long?> get() = NoAbLoopMs
+    val abLoopTrackId: StateFlow<String?> get() = NoAbLoopTrackId
+    fun toggleAbLoopPoint(trackId: String?, positionMs: Long, durationMs: Long) = Unit
+    fun clearAbLoop() = Unit
+    fun openDisplayMode() = Unit
+    fun openAddToPlaylist(song: Song) = Unit
+    fun shareSong(song: Song) = Unit
+    fun resolveAndOpenAlbum(song: Song, onResolvedAlbum: (String) -> Unit) {
+        val existing = song.albumId
+        if (!existing.isNullOrBlank()) onResolvedAlbum(existing)
+    }
 }
 
+private val NoAbLoopMs = MutableStateFlow<Long?>(null)
+private val NoAbLoopTrackId = MutableStateFlow<String?>(null)
 private val NoSleepMinutes = MutableStateFlow<Int?>(null)
 private val NoSleepAfterTrack = MutableStateFlow(false)
 private val NoSleepDeadline = MutableStateFlow<Long?>(null)
