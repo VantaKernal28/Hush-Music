@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -455,7 +456,7 @@ fun SongActionsMenu(
             }
             LocalPlayerDisplayModeAction.current?.let { openDisplay ->
                 ActionRow(
-                    icon = androidx.compose.material.icons.Icons.Rounded.Schedule,
+                    icon = Icons.Rounded.Schedule,
                     label = "Display Mode",
                     description = "Full-screen clock & player stand-by view",
                     accent = palette.accent,

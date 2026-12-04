@@ -229,7 +229,7 @@ internal fun PlaylistAndMixModalsHost(
                 .distinctBy { it.videoId }
                 .filter { it.videoId != player.song?.videoId }
         }
-        if (playerRaised) {
+        if (overlays.showNowPlaying && player.song != null) {
             PlayerOverlayDialog(onDismiss = { overlays.showSongMixer = false }) { dialogHaze ->
                 SongMixerSheet(
                     song = player.song,
@@ -1091,7 +1091,7 @@ internal fun DisplayAndTutorialOverlaysHost(
     }
 
     if (overlays.showDisplayModePrompt && !overlays.showStandByDisplayMode) {
-        if (playerRaised) {
+        if (overlays.showNowPlaying && player.song != null) {
             PlayerOverlayDialog(onDismiss = { overlays.showDisplayModePrompt = false }) { dialogHaze ->
                 StandByDisplayModePromptCard(
                     hazeState = dialogHaze,
