@@ -25,6 +25,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -118,6 +119,43 @@ data class RemixPreset(
     val description: String,
 )
 
+private val REMIX_PRESETS = listOf(
+    RemixPreset("orig", "Original", 1.0f, 1.0f, 0, 0f, 0f, "Studio flat"),
+    RemixPreset("automix_club", "Automix Club", 1.06f, 1.0f, 6, 0f, 0.12f, "Spotify club groove"),
+    RemixPreset("slow_rev", "Slowed + Reverb", 0.85f, 0.88f, 4, -0.18f, 0.45f, "Deep mellow haze"),
+    RemixPreset("nightcore", "Nightcore", 1.25f, 1.25f, 0, 0.12f, 0f, "High-energy lift"),
+    RemixPreset("bass_boost", "Bass Drop", 1.0f, 1.0f, 0, -0.35f, 0.15f, "Punchy low-end warmth"),
+    RemixPreset("vaporwave", "Vaporwave", 0.80f, 0.78f, 5, -0.25f, 0.55f, "Dreamy VHS echo"),
+)
+
+private fun applyRemixPreset(preset: RemixPreset, pitchLock: Boolean) {
+    AppSettings.setPlaybackSpeed(preset.speed)
+    AppSettings.setPlaybackPitch(if (pitchLock) 1.0f else preset.pitch)
+    AppSettings.setCrossfadeSeconds(preset.crossfadeSeconds)
+    RemixStudioController.setDjFilter(preset.djFilter)
+    RemixStudioController.setDjEchoSend(preset.djEcho)
+    when (preset.id) {
+        "bass_boost", "slow_rev" -> {
+            RemixStudioController.setActivePreset(preset.id, appliedEqByPreset = true)
+            RemixStudioController.applyEqPresetFromRemix(EqualizerPreset.BASS_BOOST)
+        }
+        "orig" -> {
+            if (RemixStudioController.presetAppliedEq) {
+                AppSettings.setEqualizerEnabled(false)
+                AppSettings.setEqualizerPreset(EqualizerPreset.FLAT)
+            }
+            RemixStudioController.setActivePreset("orig", appliedEqByPreset = false)
+        }
+        else -> {
+            if (RemixStudioController.presetAppliedEq) {
+                AppSettings.setEqualizerEnabled(false)
+                AppSettings.setEqualizerPreset(EqualizerPreset.FLAT)
+            }
+            RemixStudioController.setActivePreset(preset.id, appliedEqByPreset = false)
+        }
+    }
+}
+
 /**
  * Interactive Spotify Automix & Pro DJ Vinyl Remix Studio:
  * - Animated Remixer Mode boot/calibration loading sequence on entry
@@ -204,45 +242,6 @@ fun SongMixerSheet(
         searching = false
     }
 
-    val presets = remember {
-        listOf(
-            RemixPreset("orig", "Original", 1.0f, 1.0f, 0, 0f, 0f, "Studio flat"),
-            RemixPreset("automix_club", "Automix Club", 1.06f, 1.0f, 6, 0f, 0.12f, "Spotify club groove"),
-            RemixPreset("slow_rev", "Slowed + Reverb", 0.85f, 0.88f, 4, -0.18f, 0.45f, "Deep mellow haze"),
-            RemixPreset("nightcore", "Nightcore", 1.25f, 1.25f, 0, 0.12f, 0f, "High-energy lift"),
-            RemixPreset("bass_boost", "Bass Drop", 1.0f, 1.0f, 0, -0.35f, 0.15f, "Punchy low-end warmth"),
-            RemixPreset("vaporwave", "Vaporwave", 0.80f, 0.78f, 5, -0.25f, 0.55f, "Dreamy VHS echo"),
-        )
-    }
-
-    fun applyPreset(preset: RemixPreset) {
-        AppSettings.setPlaybackSpeed(preset.speed)
-        AppSettings.setPlaybackPitch(if (pitchLock) 1.0f else preset.pitch)
-        AppSettings.setCrossfadeSeconds(preset.crossfadeSeconds)
-        RemixStudioController.setDjFilter(preset.djFilter)
-        RemixStudioController.setDjEchoSend(preset.djEcho)
-        when (preset.id) {
-            "bass_boost", "slow_rev" -> {
-                RemixStudioController.setActivePreset(preset.id, appliedEqByPreset = true)
-                RemixStudioController.applyEqPresetFromRemix(EqualizerPreset.BASS_BOOST)
-            }
-            "orig" -> {
-                if (RemixStudioController.presetAppliedEq) {
-                    AppSettings.setEqualizerEnabled(false)
-                    AppSettings.setEqualizerPreset(EqualizerPreset.FLAT)
-                }
-                RemixStudioController.setActivePreset("orig", appliedEqByPreset = false)
-            }
-            else -> {
-                if (RemixStudioController.presetAppliedEq) {
-                    AppSettings.setEqualizerEnabled(false)
-                    AppSettings.setEqualizerPreset(EqualizerPreset.FLAT)
-                }
-                RemixStudioController.setActivePreset(preset.id, appliedEqByPreset = false)
-            }
-        }
-    }
-
     val primary = MaterialTheme.colorScheme.primary
     val surfaceBox = Color.White.copy(alpha = 0.06f)
     val borderColor = Color.White.copy(alpha = 0.12f)
@@ -284,78 +283,18 @@ fun SongMixerSheet(
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
-            // Handle & DJ Header
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .width(42.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.30f)),
+            RemixerConsoleHeader(
+                songTitle = song?.title ?: "Select a track",
+                deckAReverse = deckAReverse,
+                hasSecondTrack = secondTrack != null,
+                primary = primary,
+                onReset = {
+                    AppSettings.setCrossfadeSeconds(0)
+                    RemixStudioController.resetForNewTrack()
+                    exportStatusMessage = null
+                },
+                onDismiss = onDismiss,
             )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "DJ Automix Console",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            color = Color.White,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(primary.copy(alpha = 0.25f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = if (deckAReverse) "REV ON" else if (secondTrack != null) "2-DECK" else "LIVE DSP",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
-                                color = if (deckAReverse) Color(0xFFF43F5E) else primary,
-                            )
-                        }
-                    }
-                    Text(
-                        text = song?.title ?: "Select a track",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.62f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.10f))
-                            .clickable {
-                                AppSettings.setCrossfadeSeconds(0)
-                                RemixStudioController.resetForNewTrack()
-                                exportStatusMessage = null
-                            }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                            Text("Reset", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.12f))
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
 
             Spacer(Modifier.height(12.dp))
 
@@ -372,36 +311,11 @@ fun SongMixerSheet(
                     RemixerLoadingAnimation(song = song, accent = primary)
                 } else {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // Mode Tabs: Single Deck FX vs 2-Deck Automix
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            listOf("Vinyl Deck & FX" to 0, "Spotify 2-Deck Mix" to 1).forEach { (label, idx) ->
-                                val selected = studioTab == idx
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (selected) primary else Color.Transparent)
-                                        .clickable { studioTab = idx }
-                                        .padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        ),
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else Color.White.copy(alpha = 0.72f),
-                                    )
-                                }
-                            }
-                        }
+                        RemixerStudioTabs(
+                            studioTab = studioTab,
+                            onSelectTab = { studioTab = it },
+                            primary = primary,
+                        )
 
                         Spacer(Modifier.height(12.dp))
 
@@ -411,140 +325,56 @@ fun SongMixerSheet(
                                 .weight(1f, fill = false),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            // Interactive Spinning Vinyl Deck(s)
                             item(key = "vinyl_turntables") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    DjVinylDeckCard(
-                                        title = "DECK A",
-                                        song = song,
-                                        isPlaying = primaryPlaying,
-                                        speed = currentSpeed * scratchMultiplier,
-                                        isReverse = deckAReverse,
-                                        accent = primary,
-                                        surfaceBox = surfaceBox,
-                                        borderColor = borderColor,
-                                        modifier = Modifier.weight(1f),
-                                        onScratchDelta = { deltaX ->
-                                            if (deltaX < -2.5f) {
-                                                RemixStudioController.setDeckAReverse(true, 1.45f)
-                                            } else if (deltaX > 2.5f) {
-                                                RemixStudioController.setDeckAReverse(false)
-                                                RemixStudioController.setScratchMultiplier(1.38f)
-                                            }
-                                        },
-                                        onScratchEnd = { wasDraggedBackward ->
-                                            RemixStudioController.setScratchMultiplier(1.0f)
-                                            if (wasDraggedBackward && !deckAReverse) {
-                                                RemixStudioController.setDeckAReverse(false)
-                                            }
-                                        },
-                                    )
-                                    if (studioTab == 1) {
-                                        DjVinylDeckCard(
-                                            title = "DECK B",
-                                            song = secondTrack,
-                                            isPlaying = secondPlaying,
-                                            speed = deckBSpeed,
-                                            isReverse = false,
-                                            accent = MaterialTheme.colorScheme.secondary,
-                                            surfaceBox = surfaceBox,
-                                            borderColor = borderColor,
-                                            modifier = Modifier.weight(1f),
-                                            onTapPlatter = {
-                                                if (secondTrack != null) RemixStudioController.toggleSecondTrackPlayPause()
-                                            },
-                                        )
-                                    }
-                                }
+                                RemixerTurntableRow(
+                                    song = song,
+                                    secondTrack = secondTrack,
+                                    studioTab = studioTab,
+                                    primaryPlaying = primaryPlaying,
+                                    secondPlaying = secondPlaying,
+                                    currentSpeed = currentSpeed,
+                                    scratchMultiplier = scratchMultiplier,
+                                    deckAReverse = deckAReverse,
+                                    deckBSpeed = deckBSpeed,
+                                    primary = primary,
+                                    surfaceBox = surfaceBox,
+                                    borderColor = borderColor,
+                                )
                             }
 
-                            // Turntable Transport Strip: Reverse, Backspin, Brake, Key Lock
                             item(key = "dj_actions") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    DjActionChip(
-                                        label = if (deckAReverse) "REV ON" else "REVERSE",
-                                        icon = Icons.Rounded.FastRewind,
-                                        active = deckAReverse,
-                                        activeColor = Color(0xFFF43F5E),
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        RemixStudioController.setDeckAReverse(!deckAReverse, 1.0f)
-                                    }
-                                    DjActionChip(
-                                        label = "BACKSPIN",
-                                        active = false,
-                                        activeColor = primary,
-                                        modifier = Modifier.weight(1f),
-                                    ) {
+                                RemixerActionStrip(
+                                    deckAReverse = deckAReverse,
+                                    scratchMultiplier = scratchMultiplier,
+                                    pitchLock = pitchLock,
+                                    primary = primary,
+                                    onBackspin = {
                                         scope.launch {
                                             val prevRev = deckAReverse
                                             RemixStudioController.setDeckAReverse(true, 2.2f)
                                             delay(750L)
                                             RemixStudioController.setDeckAReverse(prevRev, 1.0f)
                                         }
-                                    }
-                                    DjActionChip(
-                                        label = "BRAKE",
-                                        active = scratchMultiplier < 0.8f,
-                                        activeColor = Color(0xFFF59E0B),
-                                        modifier = Modifier.weight(1f),
-                                    ) {
+                                    },
+                                    onBrake = {
                                         scope.launch {
                                             RemixStudioController.setScratchMultiplier(0.35f)
                                             delay(650L)
                                             RemixStudioController.setScratchMultiplier(1.0f)
                                         }
-                                    }
-                                    DjActionChip(
-                                        label = "KEY LOCK",
-                                        icon = Icons.Rounded.Lock,
-                                        active = pitchLock,
-                                        activeColor = primary,
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        val next = !pitchLock
-                                        RemixStudioController.setPitchLock(next)
-                                        if (next) AppSettings.setPlaybackPitch(1.0f)
-                                    }
-                                }
+                                    },
+                                )
                             }
 
-                            // Spotify-style Presets Strip
                             item(key = "spotify_presets") {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    presets.forEach { preset ->
-                                        val active = activePresetId == preset.id
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(if (active) primary else Color.White.copy(alpha = 0.08f))
-                                                .border(1.dp, if (active) primary else borderColor, RoundedCornerShape(14.dp))
-                                                .clickable { applyPreset(preset) }
-                                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                                        ) {
-                                            Text(
-                                                text = preset.name,
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = if (active) MaterialTheme.colorScheme.onPrimary else Color.White,
-                                            )
-                                        }
-                                    }
-                                }
+                                RemixerPresetsStrip(
+                                    activePresetId = activePresetId,
+                                    pitchLock = pitchLock,
+                                    primary = primary,
+                                    borderColor = borderColor,
+                                )
                             }
 
-                            // 2-Deck Crossfader & Live Auto-Blend when Deck B tab / loaded
                             if (studioTab == 1) {
                                 item(key = "crossfader_deck_b") {
                                     DjCrossfaderPanel(
@@ -579,62 +409,19 @@ fun SongMixerSheet(
                                 }
                             }
 
-                            // Filter Sweep + Tape Echo + Tempo/Pitch Console
                             item(key = "dsp_knobs") {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(surfaceBox)
-                                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    DjSliderRow(
-                                        label = "DJ Filter (LPF <-> HPF)",
-                                        valueLabel = when {
-                                            djFilter < -0.05f -> "LPF ${(-djFilter * 100).roundToInt()}%"
-                                            djFilter > 0.05f -> "HPF ${(djFilter * 100).roundToInt()}%"
-                                            else -> "Flat"
-                                        },
-                                        value = djFilter,
-                                        range = -1f..1f,
-                                        accent = Color(0xFF38BDF8),
-                                    ) { RemixStudioController.setDjFilter(it) }
-
-                                    DjSliderRow(
-                                        label = "Echo / Dub Space",
-                                        valueLabel = "${(djEchoSend * 100).roundToInt()}%",
-                                        value = djEchoSend,
-                                        range = 0f..1f,
-                                        accent = Color(0xFFA855F7),
-                                    ) { RemixStudioController.setDjEchoSend(it) }
-
-                                    DjSliderRow(
-                                        label = "Deck A Tempo / Speed",
-                                        valueLabel = "${(currentSpeed * 100).roundToInt()}%",
-                                        value = currentSpeed,
-                                        range = 0.5f..1.5f,
-                                        accent = primary,
-                                    ) {
-                                        AppSettings.setPlaybackSpeed(it)
-                                        if (pitchLock) AppSettings.setPlaybackPitch(1.0f)
-                                    }
-
-                                    DjSliderRow(
-                                        label = "Deck A Pitch Shift",
-                                        valueLabel = "${(currentPitch * 100).roundToInt()}%",
-                                        value = currentPitch,
-                                        range = 0.5f..1.5f,
-                                        accent = Color(0xFF34D399),
-                                    ) {
-                                        if (pitchLock) RemixStudioController.setPitchLock(false)
-                                        AppSettings.setPlaybackPitch(it)
-                                    }
-                                }
+                                RemixerDspKnobsCard(
+                                    djFilter = djFilter,
+                                    djEchoSend = djEchoSend,
+                                    currentSpeed = currentSpeed,
+                                    currentPitch = currentPitch,
+                                    pitchLock = pitchLock,
+                                    primary = primary,
+                                    surfaceBox = surfaceBox,
+                                    borderColor = borderColor,
+                                )
                             }
 
-                            // Performance Hot Cues & Instant Beat Loop Pads
                             if (song != null) {
                                 item(key = "dj_pads") {
                                     DjPerformancePads(
@@ -649,90 +436,436 @@ fun SongMixerSheet(
                                         borderColor = borderColor,
                                     )
                                 }
-                            }
 
-                            // Export / Save Remix WAV Card
-                            if (song != null) {
                                 item(key = "export_wav") {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(18.dp))
-                                            .background(surfaceBox)
-                                            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
-                                            .padding(14.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        if (exporting) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                            ) {
-                                                Text("Mastering DJ Remix WAV...", color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                                                Text("${(exportProgress * 100).roundToInt()}%", color = primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                                            }
-                                            LinearProgressIndicator(
-                                                progress = { exportProgress.coerceIn(0f, 1f) },
-                                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                                            )
-                                        } else {
-                                            exportStatusMessage?.let { msg ->
-                                                Text(msg, color = primary, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium))
-                                            }
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(14.dp))
-                                                    .background(primary)
-                                                    .clickable {
-                                                        exporting = true
-                                                        exportProgress = 0.02f
-                                                        exportStatusMessage = null
-                                                        scope.launch {
-                                                            val result = RemixExporter.exportRemixToDevice(
-                                                                context = context,
-                                                                primarySong = song,
-                                                                secondTrack = secondTrack,
-                                                                speed = currentSpeed,
-                                                                pitch = currentPitch,
-                                                                deckAVolume = deckAVolume,
-                                                                deckBVolume = deckBVolume,
-                                                                deckBSpeed = deckBSpeed,
-                                                                deckBPitch = deckBPitch,
-                                                                reverseDeckA = deckAReverse,
-                                                                djFilter = djFilter,
-                                                                djEchoSend = djEchoSend,
-                                                                onProgress = { exportProgress = it },
-                                                            )
-                                                            exporting = false
-                                                            result.onSuccess { savedLabel ->
-                                                                exportStatusMessage = "Saved to $savedLabel"
-                                                                Toast.makeText(context, "Remix saved to $savedLabel", Toast.LENGTH_LONG).show()
-                                                            }.onFailure { err ->
-                                                                exportStatusMessage = err.message ?: "Export failed"
-                                                                Toast.makeText(context, exportStatusMessage, Toast.LENGTH_SHORT).show()
-                                                            }
-                                                        }
-                                                    }
-                                                    .padding(vertical = 13.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center,
-                                            ) {
-                                                Icon(Icons.Rounded.Download, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
-                                                Spacer(Modifier.width(8.dp))
-                                                Text(
-                                                    text = if (secondTrack != null) "Render & Save 2-Deck Remix" else "Render & Save DJ Remix",
-                                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    RemixerExportCard(
+                                        hasSecondTrack = secondTrack != null,
+                                        exporting = exporting,
+                                        exportProgress = exportProgress,
+                                        exportStatusMessage = exportStatusMessage,
+                                        primary = primary,
+                                        surfaceBox = surfaceBox,
+                                        borderColor = borderColor,
+                                        onExportClick = {
+                                            exporting = true
+                                            exportProgress = 0.02f
+                                            exportStatusMessage = null
+                                            scope.launch {
+                                                val result = RemixExporter.exportRemixToDevice(
+                                                    context = context,
+                                                    primarySong = song,
+                                                    secondTrack = secondTrack,
+                                                    speed = currentSpeed,
+                                                    pitch = currentPitch,
+                                                    deckAVolume = deckAVolume,
+                                                    deckBVolume = deckBVolume,
+                                                    deckBSpeed = deckBSpeed,
+                                                    deckBPitch = deckBPitch,
+                                                    reverseDeckA = deckAReverse,
+                                                    djFilter = djFilter,
+                                                    djEchoSend = djEchoSend,
+                                                    onProgress = { exportProgress = it },
                                                 )
+                                                exporting = false
+                                                result.onSuccess { savedLabel ->
+                                                    exportStatusMessage = "Saved to $savedLabel"
+                                                    Toast.makeText(context, "Remix saved to $savedLabel", Toast.LENGTH_LONG).show()
+                                                }.onFailure { err ->
+                                                    exportStatusMessage = err.message ?: "Export failed"
+                                                    Toast.makeText(context, exportStatusMessage, Toast.LENGTH_SHORT).show()
+                                                }
                                             }
-                                        }
-                                    }
+                                        },
+                                    )
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.RemixerConsoleHeader(
+    songTitle: String,
+    deckAReverse: Boolean,
+    hasSecondTrack: Boolean,
+    primary: Color,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .align(Alignment.CenterHorizontally)
+            .width(42.dp)
+            .height(4.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.30f)),
+    )
+    Spacer(Modifier.height(10.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "DJ Automix Console",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = Color.White,
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(primary.copy(alpha = 0.25f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = if (deckAReverse) "REV ON" else if (hasSecondTrack) "2-DECK" else "LIVE DSP",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                        color = if (deckAReverse) Color(0xFFF43F5E) else primary,
+                    )
+                }
+            }
+            Text(
+                text = songTitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.62f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .clickable(onClick = onReset)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Text("Reset", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemixerStudioTabs(
+    studioTab: Int,
+    onSelectTab: (Int) -> Unit,
+    primary: Color,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf("Vinyl Deck & FX" to 0, "Spotify 2-Deck Mix" to 1).forEach { (label, idx) ->
+            val selected = studioTab == idx
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) primary else Color.Transparent)
+                    .clickable { onSelectTab(idx) }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    ),
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary else Color.White.copy(alpha = 0.72f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemixerTurntableRow(
+    song: Song?,
+    secondTrack: Song?,
+    studioTab: Int,
+    primaryPlaying: Boolean,
+    secondPlaying: Boolean,
+    currentSpeed: Float,
+    scratchMultiplier: Float,
+    deckAReverse: Boolean,
+    deckBSpeed: Float,
+    primary: Color,
+    surfaceBox: Color,
+    borderColor: Color,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        DjVinylDeckCard(
+            title = "DECK A",
+            song = song,
+            isPlaying = primaryPlaying,
+            speed = currentSpeed * scratchMultiplier,
+            isReverse = deckAReverse,
+            accent = primary,
+            surfaceBox = surfaceBox,
+            borderColor = borderColor,
+            modifier = Modifier.weight(1f),
+            onScratchDelta = { deltaX ->
+                if (deltaX < -2.5f) {
+                    RemixStudioController.setDeckAReverse(true, 1.45f)
+                } else if (deltaX > 2.5f) {
+                    RemixStudioController.setDeckAReverse(false)
+                    RemixStudioController.setScratchMultiplier(1.38f)
+                }
+            },
+            onScratchEnd = { wasDraggedBackward ->
+                RemixStudioController.setScratchMultiplier(1.0f)
+                if (wasDraggedBackward && !deckAReverse) {
+                    RemixStudioController.setDeckAReverse(false)
+                }
+            },
+        )
+        if (studioTab == 1) {
+            DjVinylDeckCard(
+                title = "DECK B",
+                song = secondTrack,
+                isPlaying = secondPlaying,
+                speed = deckBSpeed,
+                isReverse = false,
+                accent = MaterialTheme.colorScheme.secondary,
+                surfaceBox = surfaceBox,
+                borderColor = borderColor,
+                modifier = Modifier.weight(1f),
+                onTapPlatter = {
+                    if (secondTrack != null) RemixStudioController.toggleSecondTrackPlayPause()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun RemixerActionStrip(
+    deckAReverse: Boolean,
+    scratchMultiplier: Float,
+    pitchLock: Boolean,
+    primary: Color,
+    onBackspin: () -> Unit,
+    onBrake: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DjActionChip(
+            label = if (deckAReverse) "REV ON" else "REVERSE",
+            icon = Icons.Rounded.FastRewind,
+            active = deckAReverse,
+            activeColor = Color(0xFFF43F5E),
+            modifier = Modifier.weight(1f),
+        ) {
+            RemixStudioController.setDeckAReverse(!deckAReverse, 1.0f)
+        }
+        DjActionChip(
+            label = "BACKSPIN",
+            active = false,
+            activeColor = primary,
+            modifier = Modifier.weight(1f),
+            onClick = onBackspin,
+        )
+        DjActionChip(
+            label = "BRAKE",
+            active = scratchMultiplier < 0.8f,
+            activeColor = Color(0xFFF59E0B),
+            modifier = Modifier.weight(1f),
+            onClick = onBrake,
+        )
+        DjActionChip(
+            label = "KEY LOCK",
+            icon = Icons.Rounded.Lock,
+            active = pitchLock,
+            activeColor = primary,
+            modifier = Modifier.weight(1f),
+        ) {
+            val next = !pitchLock
+            RemixStudioController.setPitchLock(next)
+            if (next) AppSettings.setPlaybackPitch(1.0f)
+        }
+    }
+}
+
+@Composable
+private fun RemixerPresetsStrip(
+    activePresetId: String?,
+    pitchLock: Boolean,
+    primary: Color,
+    borderColor: Color,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        REMIX_PRESETS.forEach { preset ->
+            val active = activePresetId == preset.id
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (active) primary else Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, if (active) primary else borderColor, RoundedCornerShape(14.dp))
+                    .clickable { applyRemixPreset(preset, pitchLock) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = preset.name,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = if (active) MaterialTheme.colorScheme.onPrimary else Color.White,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemixerDspKnobsCard(
+    djFilter: Float,
+    djEchoSend: Float,
+    currentSpeed: Float,
+    currentPitch: Float,
+    pitchLock: Boolean,
+    primary: Color,
+    surfaceBox: Color,
+    borderColor: Color,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(surfaceBox)
+            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DjSliderRow(
+            label = "DJ Filter (LPF <-> HPF)",
+            valueLabel = when {
+                djFilter < -0.05f -> "LPF ${(-djFilter * 100).roundToInt()}%"
+                djFilter > 0.05f -> "HPF ${(djFilter * 100).roundToInt()}%"
+                else -> "Flat"
+            },
+            value = djFilter,
+            range = -1f..1f,
+            accent = Color(0xFF38BDF8),
+        ) { RemixStudioController.setDjFilter(it) }
+
+        DjSliderRow(
+            label = "Echo / Dub Space",
+            valueLabel = "${(djEchoSend * 100).roundToInt()}%",
+            value = djEchoSend,
+            range = 0f..1f,
+            accent = Color(0xFFA855F7),
+        ) { RemixStudioController.setDjEchoSend(it) }
+
+        DjSliderRow(
+            label = "Deck A Tempo / Speed",
+            valueLabel = "${(currentSpeed * 100).roundToInt()}%",
+            value = currentSpeed,
+            range = 0.5f..1.5f,
+            accent = primary,
+        ) {
+            AppSettings.setPlaybackSpeed(it)
+            if (pitchLock) AppSettings.setPlaybackPitch(1.0f)
+        }
+
+        DjSliderRow(
+            label = "Deck A Pitch Shift",
+            valueLabel = "${(currentPitch * 100).roundToInt()}%",
+            value = currentPitch,
+            range = 0.5f..1.5f,
+            accent = Color(0xFF34D399),
+        ) {
+            if (pitchLock) RemixStudioController.setPitchLock(false)
+            AppSettings.setPlaybackPitch(it)
+        }
+    }
+}
+
+@Composable
+private fun RemixerExportCard(
+    hasSecondTrack: Boolean,
+    exporting: Boolean,
+    exportProgress: Float,
+    exportStatusMessage: String?,
+    primary: Color,
+    surfaceBox: Color,
+    borderColor: Color,
+    onExportClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(surfaceBox)
+            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (exporting) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Mastering DJ Remix WAV...", color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                Text("${(exportProgress * 100).roundToInt()}%", color = primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+            }
+            LinearProgressIndicator(
+                progress = { exportProgress.coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+            )
+        } else {
+            exportStatusMessage?.let { msg ->
+                Text(msg, color = primary, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium))
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(primary)
+                    .clickable(onClick = onExportClick)
+                    .padding(vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(Icons.Rounded.Download, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (hasSecondTrack) "Render & Save 2-Deck Remix" else "Render & Save DJ Remix",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
             }
         }
     }
