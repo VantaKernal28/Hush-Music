@@ -234,7 +234,10 @@ internal fun MainNowPlayingScreen(
         windowHeight = windowHeight,
         menuOpen = { overlays.songActions != null && overlays.menuFromPlayer && overlays.songMenuOrigin == null },
         onLiveCanvasChanged = { chrome.playerLiveCanvas = it },
-        onOpenMixer = { overlays.showSongMixer = true },
+        onOpenMixer = {
+            dismissPlayer()
+            overlays.showSongMixer = true
+        },
         isPlaying = player.isPlaying,
         isLoading = playback.playPauseBusy,
         position = player.position,
@@ -272,7 +275,9 @@ internal fun MainNowPlayingScreen(
         onOpenMenu = {
             overlays.openSongMenuFromPlayer(
                 song = song,
-                captureSnapshot = !AppSettings.reduceDynamicBlur.value && !chrome.playerLiveCanvas,
+                captureSnapshot = !AppSettings.materialUiMode.value &&
+                    !AppSettings.reduceDynamicBlur.value &&
+                    !chrome.playerLiveCanvas,
                 playerBackdrop = chrome.playerBackdrop,
             )
         },
@@ -399,9 +404,10 @@ private fun openArtistFromPlayer(
         it.startsWith("UC") || it.startsWith(LocalGroups.PREFIX)
     }
     if (channelId != null) {
+        val displayName = name.primaryArtist().ifBlank { name.trim() }
         viewModel.openDetail(
             channelId,
-            name,
+            displayName,
             context.getString(R.string.artist),
             null,
             BrowseType.ARTIST,

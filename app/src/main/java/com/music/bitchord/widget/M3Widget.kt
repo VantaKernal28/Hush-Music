@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import com.music.bitchord.MainActivity
 import com.music.bitchord.R
+import com.music.bitchord.playback.PlayerDeepLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -60,6 +61,12 @@ class M3Widget : AppWidgetProvider() {
         private const val COVER_DP = 68f
         private const val COVER_RADIUS_DP = 16f
         private const val RENDER_TIMEOUT_MS = 6_000L
+        private const val ALPHA_ENABLED = 255
+        private const val ALPHA_DISABLED = 97
+        private const val REQUEST_OPEN_PLAYER = 3101
+
+        @Volatile
+        private var cachedBg: Bitmap? = null
 
         fun refresh(context: Context) {
             val app = context.applicationContext
@@ -80,37 +87,84 @@ class M3Widget : AppWidgetProvider() {
             val density = context.resources.displayMetrics.density
             val coverPx = (COVER_DP * density).toInt().coerceIn(48, 256)
             val radiusPx = COVER_RADIUS_DP * density
-            val bg = drawM3Background(widthPx = 800, heightPx = 240)
+            val bg = cachedBg ?: drawM3Background(widthPx = 800, heightPx = 240).also { cachedBg = it }
             val coverKey = snapshot.artworkUrl
 
-            val coverBitmap = coverKey?.let { key ->
-                MediaWidgetArt.peekRoundedSquare(key, coverPx, radiusPx)
-                    ?: withTimeoutOrNull(RENDER_TIMEOUT_MS) {
-                        MediaWidgetArt.roundedSquare(context, key, coverPx, radiusPx, key)
-                    }
+            val cachedCover = coverKey?.let { MediaWidgetArt.peekRoundedSquare(it, coverPx, radiusPx) }
+            val openPi = openPlayer(context)
+
+            if (coverKey != null && cachedCover == null) {
+                // Push text and transport state immediately while cover artwork loads.
+                for (id in ids) {
+                    val views = buildViews(context, snapshot, bg, coverBitmap = null, openPi = openPi)
+                    runCatching { manager.updateAppWidget(id, views) }
+                }
             }
 
-            for (id in ids) {
-                val views = RemoteViews(context.packageName, R.layout.widget_m3)
-
-                views.setTextViewText(
-                    R.id.widget_m3_title,
-                    if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played),
-                )
-                views.setTextViewText(
-                    R.id.widget_m3_artist,
-                    if (snapshot.hasTrack) snapshot.artist else "Hush Music",
-                )
-
-                views.setImageViewBitmap(R.id.widget_m3_art_background, bg)
-                views.setInt(R.id.widget_m3_root, "setBackgroundResource", 0)
-
-                if (coverBitmap != null) {
-                    views.setImageViewBitmap(R.id.widget_m3_cover, coverBitmap)
-                } else {
-                    views.setImageViewResource(R.id.widget_m3_cover, R.drawable.widget_pill_art_placeholder)
+            val coverBitmap = cachedCover ?: coverKey?.let { key ->
+                withTimeoutOrNull(RENDER_TIMEOUT_MS) {
+                    MediaWidgetArt.roundedSquare(context, key, coverPx, radiusPx, key)
                 }
+            }
 
+            if (coverKey == null || cachedCover != null || coverBitmap != null) {
+                for (id in ids) {
+                    val views = buildViews(context, snapshot, bg, coverBitmap = coverBitmap, openPi = openPi)
+                    runCatching { manager.updateAppWidget(id, views) }
+                }
+            }
+        }
+
+        private fun buildViews(
+            context: Context,
+            snapshot: MediaWidgetSnapshot,
+            bg: Bitmap,
+            coverBitmap: Bitmap?,
+            openPi: PendingIntent,
+        ): RemoteViews {
+            val views = RemoteViews(context.packageName, R.layout.widget_m3)
+
+            views.setTextViewText(
+                R.id.widget_m3_title,
+                if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played),
+            )
+            views.setTextViewText(
+                R.id.widget_m3_artist,
+                if (snapshot.hasTrack) snapshot.artist else "Hush Music",
+            )
+
+            views.setImageViewBitmap(R.id.widget_m3_art_background, bg)
+            views.setInt(R.id.widget_m3_root, "setBackgroundResource", 0)
+
+            if (coverBitmap != null) {
+                views.setImageViewBitmap(R.id.widget_m3_cover, coverBitmap)
+            } else {
+                views.setImageViewResource(R.id.widget_m3_cover, R.drawable.widget_pill_art_placeholder)
+            }
+
+            views.setImageViewResource(
+                R.id.widget_m3_toggle,
+                if (snapshot.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+            )
+            views.setContentDescription(
+                R.id.widget_m3_toggle,
+                context.getString(if (snapshot.isPlaying) R.string.widget_pause else R.string.widget_play),
+            )
+
+            views.setOnClickPendingIntent(R.id.widget_m3_root, openPi)
+
+            if (snapshot.hasTrack) {
+                views.setInt(R.id.widget_m3_toggle, "setImageAlpha", ALPHA_ENABLED)
+                views.setInt(
+                    R.id.widget_m3_previous,
+                    "setImageAlpha",
+                    if (snapshot.hasPrevious) ALPHA_ENABLED else ALPHA_DISABLED,
+                )
+                views.setInt(
+                    R.id.widget_m3_next,
+                    "setImageAlpha",
+                    if (snapshot.hasNext) ALPHA_ENABLED else ALPHA_DISABLED,
+                )
                 views.setOnClickPendingIntent(
                     R.id.widget_m3_previous,
                     MediaWidgetActions.pendingIntent(context, MediaWidgetActions.ACTION_PREVIOUS),
@@ -123,27 +177,26 @@ class M3Widget : AppWidgetProvider() {
                     R.id.widget_m3_next,
                     MediaWidgetActions.pendingIntent(context, MediaWidgetActions.ACTION_NEXT),
                 )
-
-                views.setImageViewResource(
-                    R.id.widget_m3_toggle,
-                    if (snapshot.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
-                )
-
-                val openIntent = Intent(context, MainActivity::class.java).apply {
-                    action = Intent.ACTION_MAIN
-                    addCategory(Intent.CATEGORY_LAUNCHER)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+            } else {
+                for (button in intArrayOf(R.id.widget_m3_previous, R.id.widget_m3_toggle, R.id.widget_m3_next)) {
+                    views.setInt(button, "setImageAlpha", ALPHA_DISABLED)
+                    views.setOnClickPendingIntent(button, openPi)
                 }
-                val openPi = PendingIntent.getActivity(
-                    context,
-                    id,
-                    openIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-                views.setOnClickPendingIntent(R.id.widget_m3_root, openPi)
-
-                manager.updateAppWidget(id, views)
             }
+
+            return views
+        }
+
+        private fun openPlayer(context: Context): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(PlayerDeepLink.EXTRA_OPEN_PLAYER, true)
+            return PendingIntent.getActivity(
+                context,
+                REQUEST_OPEN_PLAYER,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         }
 
         private fun drawM3Background(widthPx: Int, heightPx: Int): Bitmap {
@@ -151,21 +204,21 @@ class M3Widget : AppWidgetProvider() {
             val canvas = Canvas(bitmap)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-            // M3 expressive container with warm Hush charcoal tonal depth
+            // M3 expressive container with Lyra Audio charcoal tonal depth
             paint.shader = LinearGradient(
                 0f, 0f, widthPx.toFloat(), heightPx.toFloat(),
-                intArrayOf(Color.parseColor("#242129"), Color.parseColor("#1B1921")),
+                intArrayOf(Color.parseColor("#201F24"), Color.parseColor("#131317")),
                 null,
                 Shader.TileMode.CLAMP,
             )
             canvas.drawRoundRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), 48f, 48f, paint)
             paint.shader = null
 
-            // Subtle tonal accent border
-            paint.color = Color.argb(64, 255, 110, 64)
-            paint.strokeWidth = 3f
+            // Subtle tonal outline
+            paint.color = Color.argb(38, 255, 255, 255)
+            paint.strokeWidth = 2f
             paint.style = Paint.Style.STROKE
-            canvas.drawRoundRect(RectF(1.5f, 1.5f, widthPx - 1.5f, heightPx - 1.5f), 48f, 48f, paint)
+            canvas.drawRoundRect(RectF(1f, 1f, widthPx - 1f, heightPx - 1f), 48f, 48f, paint)
 
             return bitmap
         }

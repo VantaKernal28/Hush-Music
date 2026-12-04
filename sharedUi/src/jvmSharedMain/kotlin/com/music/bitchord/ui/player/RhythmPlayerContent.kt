@@ -1905,7 +1905,7 @@ fun RhythmPlayerContent(
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item {
+                item(key = "more_edit_add") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1932,7 +1932,7 @@ fun RhythmPlayerContent(
                         )
                     }
                 }
-                item {
+                item(key = "more_remix_eq") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),

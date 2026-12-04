@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import com.music.bitchord.MainActivity
 import com.music.bitchord.R
+import com.music.bitchord.playback.PlayerDeepLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,6 +59,9 @@ class ClassicWidget : AppWidgetProvider() {
     companion object {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         private const val RENDER_TIMEOUT_MS = 6_000L
+        private const val ALPHA_ENABLED = 255
+        private const val ALPHA_DISABLED = 97
+        private const val REQUEST_OPEN_PLAYER = 3102
 
         fun refresh(context: Context) {
             val app = context.applicationContext
@@ -79,38 +83,81 @@ class ClassicWidget : AppWidgetProvider() {
             val heightPx = 360
             val bandPx = 150
             val key = snapshot.artworkUrl
+            val openPi = openPlayer(context)
 
-            val baseBackdrop = key?.let { url ->
-                MediaWidgetArt.peek(url, widthPx, heightPx, bandPx)
-                    ?: withTimeoutOrNull(RENDER_TIMEOUT_MS) {
-                        MediaWidgetArt.render(
-                            context = context,
-                            artworkUrl = url,
-                            widthPx = widthPx,
-                            heightPx = heightPx,
-                            bandPx = bandPx,
-                            key = url,
-                            cornerRadiusPx = 44f,
-                        )
-                    }
+            val cachedBackdrop = key?.let { MediaWidgetArt.peek(it, widthPx, heightPx, bandPx) }
+            if (key != null && cachedBackdrop == null) {
+                val fallbackBg = drawClassicGlassBitmap(widthPx, heightPx, null)
+                for (id in ids) {
+                    val views = buildViews(context, snapshot, fallbackBg, openPi)
+                    runCatching { manager.updateAppWidget(id, views) }
+                }
+            }
+
+            val baseBackdrop = cachedBackdrop ?: key?.let { url ->
+                withTimeoutOrNull(RENDER_TIMEOUT_MS) {
+                    MediaWidgetArt.render(
+                        context = context,
+                        artworkUrl = url,
+                        widthPx = widthPx,
+                        heightPx = heightPx,
+                        bandPx = bandPx,
+                        key = url,
+                        cornerRadiusPx = 44f,
+                    )
+                }
             }
             val bg = drawClassicGlassBitmap(widthPx, heightPx, baseBackdrop)
 
             for (id in ids) {
-                val views = RemoteViews(context.packageName, R.layout.widget_classic)
+                val views = buildViews(context, snapshot, bg, openPi)
+                runCatching { manager.updateAppWidget(id, views) }
+            }
+        }
 
-                views.setTextViewText(
-                    R.id.widget_classic_title,
-                    if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played),
+        private fun buildViews(
+            context: Context,
+            snapshot: MediaWidgetSnapshot,
+            bg: Bitmap,
+            openPi: PendingIntent,
+        ): RemoteViews {
+            val views = RemoteViews(context.packageName, R.layout.widget_classic)
+
+            views.setTextViewText(
+                R.id.widget_classic_title,
+                if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played),
+            )
+            views.setTextViewText(
+                R.id.widget_classic_artist,
+                if (snapshot.hasTrack) snapshot.artist else "Hush Music",
+            )
+
+            views.setImageViewBitmap(R.id.widget_classic_art, bg)
+            views.setInt(R.id.widget_classic_root, "setBackgroundResource", 0)
+
+            views.setImageViewResource(
+                R.id.widget_classic_toggle,
+                if (snapshot.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+            )
+            views.setContentDescription(
+                R.id.widget_classic_toggle,
+                context.getString(if (snapshot.isPlaying) R.string.widget_pause else R.string.widget_play),
+            )
+
+            views.setOnClickPendingIntent(R.id.widget_classic_root, openPi)
+
+            if (snapshot.hasTrack) {
+                views.setInt(R.id.widget_classic_toggle, "setImageAlpha", ALPHA_ENABLED)
+                views.setInt(
+                    R.id.widget_classic_previous,
+                    "setImageAlpha",
+                    if (snapshot.hasPrevious) ALPHA_ENABLED else ALPHA_DISABLED,
                 )
-                views.setTextViewText(
-                    R.id.widget_classic_artist,
-                    if (snapshot.hasTrack) snapshot.artist else "Hush Music",
+                views.setInt(
+                    R.id.widget_classic_next,
+                    "setImageAlpha",
+                    if (snapshot.hasNext) ALPHA_ENABLED else ALPHA_DISABLED,
                 )
-
-                views.setImageViewBitmap(R.id.widget_classic_art, bg)
-                views.setInt(R.id.widget_classic_root, "setBackgroundResource", 0)
-
                 views.setOnClickPendingIntent(
                     R.id.widget_classic_previous,
                     MediaWidgetActions.pendingIntent(context, MediaWidgetActions.ACTION_PREVIOUS),
@@ -123,27 +170,26 @@ class ClassicWidget : AppWidgetProvider() {
                     R.id.widget_classic_next,
                     MediaWidgetActions.pendingIntent(context, MediaWidgetActions.ACTION_NEXT),
                 )
-
-                views.setImageViewResource(
-                    R.id.widget_classic_toggle,
-                    if (snapshot.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
-                )
-
-                val openIntent = Intent(context, MainActivity::class.java).apply {
-                    action = Intent.ACTION_MAIN
-                    addCategory(Intent.CATEGORY_LAUNCHER)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+            } else {
+                for (button in intArrayOf(R.id.widget_classic_previous, R.id.widget_classic_toggle, R.id.widget_classic_next)) {
+                    views.setInt(button, "setImageAlpha", ALPHA_DISABLED)
+                    views.setOnClickPendingIntent(button, openPi)
                 }
-                val openPi = PendingIntent.getActivity(
-                    context,
-                    id,
-                    openIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-                views.setOnClickPendingIntent(R.id.widget_classic_root, openPi)
-
-                manager.updateAppWidget(id, views)
             }
+
+            return views
+        }
+
+        private fun openPlayer(context: Context): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(PlayerDeepLink.EXTRA_OPEN_PLAYER, true)
+            return PendingIntent.getActivity(
+                context,
+                REQUEST_OPEN_PLAYER,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         }
 
         private fun drawClassicGlassBitmap(widthPx: Int, heightPx: Int, coverArt: Bitmap?): Bitmap {

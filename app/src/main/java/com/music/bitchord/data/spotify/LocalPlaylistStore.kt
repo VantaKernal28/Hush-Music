@@ -3,8 +3,12 @@ package com.music.bitchord.data.spotify
 import android.content.Context
 import android.content.SharedPreferences
 import com.music.bitchord.data.model.Song
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -21,12 +25,15 @@ object LocalPlaylistStore {
     private const val KEY_PLAYLISTS = "playlists_json"
 
     private lateinit var prefs: SharedPreferences
+    private val lock = Any()
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _playlists = MutableStateFlow<List<LocalPlaylist>>(emptyList())
     val playlists = _playlists.asStateFlow()
 
     fun init(context: Context) {
-        prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        if (this::prefs.isInitialized) return
+        prefs = context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         load()
     }
 
@@ -96,8 +103,10 @@ object LocalPlaylistStore {
 
     private fun persist(list: List<LocalPlaylist>) {
         if (!this::prefs.isInitialized) return
-        runCatching {
-            val jsonArray = JSONArray()
+        io.launch {
+            synchronized(lock) {
+                runCatching {
+                    val jsonArray = JSONArray()
             for (playlist in list) {
                 val pObj = JSONObject()
                 pObj.put("id", playlist.id)
@@ -120,6 +129,8 @@ object LocalPlaylistStore {
                 jsonArray.put(pObj)
             }
             prefs.edit().putString(KEY_PLAYLISTS, jsonArray.toString()).apply()
+                }
+            }
         }
     }
 }

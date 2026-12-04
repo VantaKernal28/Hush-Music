@@ -1639,19 +1639,20 @@ private fun PageBackground(
                 )
             }
 
-            // Ends on the page colour at full strength, so there is no edge
-            // left where the artwork stops. Eased rather than run straight: a
-            // gradient that changes slope at a stop shows a line at that stop,
-            // however close the colours either side of it are.
+            // Multi-stop atmospheric hero gradient: blends the artist photo into a rich,
+            // dynamically sampled accent/elevated color wash before settling into [palette.wash]
+            // while keeping the title and action pills high-contrast.
             Box(
                 Modifier
                     .matchParentSize()
                     .background(
                         Brush.verticalGradient(
-                            0.45f to Color.Transparent,
-                            0.65f to palette.wash.copy(alpha = 0.30f),
-                            0.82f to palette.wash.copy(alpha = 0.72f),
-                            0.94f to palette.wash.copy(alpha = 0.95f),
+                            0.00f to Color.Black.copy(alpha = 0.14f),
+                            0.38f to Color.Transparent,
+                            0.56f to palette.accent.copy(alpha = 0.24f),
+                            0.72f to palette.elevated.copy(alpha = 0.62f),
+                            0.86f to palette.wash.copy(alpha = 0.88f),
+                            0.96f to palette.wash.copy(alpha = 0.98f),
                             1.00f to palette.wash,
                         ),
                     ),

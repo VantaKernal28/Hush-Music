@@ -905,32 +905,32 @@ private class MoodStyle(
 
 private fun TopPickMood.style(): MoodStyle = when (this) {
     TopPickMood.ENERGY -> MoodStyle(
-        Color(0xFF1EBD38), Color(0xFFE2F6A2), 3_000, Color(0xFFE8FF9C),
-        gradientColors = listOf(Color(0xFF831843), Color(0xFFBE185D), Color(0xFFE11D48), Color(0xFFFF5722))
+        Color(0xFFE2F4C5), Color(0xFF152400), 3_000, Color(0xFF2B4A00),
+        gradientColors = listOf(Color(0xFFE2F4C5), Color(0xFFD0ECAA), Color(0xFFBBE18E))
     )
     TopPickMood.RELAX -> MoodStyle(
-        Color(0xFF31AFF3), Color(0xFFB4E9FF), 5_600, Color(0xFFD6F3FF),
-        gradientColors = listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF4C1D95))
+        Color(0xFF1E202C), Color(0xFFD8D6FF), 5_600, Color(0xFFB6B6FF),
+        gradientColors = listOf(Color(0xFF1E202C), Color(0xFF27293A), Color(0xFF32354D))
     )
     TopPickMood.FEELING_BLUE -> MoodStyle(
-        Color(0xFF253AB2), Color(0xFF6CC4FF), 3_700, Color(0xFFA9DBFF),
-        gradientColors = listOf(Color(0xFF0B192C), Color(0xFF1E3E62), Color(0xFF1B5A90), Color(0xFF253AB2))
+        Color(0xFFD3E4FF), Color(0xFF0A2140), 3_700, Color(0xFF183D70),
+        gradientColors = listOf(Color(0xFFD3E4FF), Color(0xFFBDD6FF), Color(0xFFA6C8FF))
     )
     TopPickMood.FEEL_GOOD -> MoodStyle(
-        Color(0xFFF2A900), Color(0xFFFFE8A0), 4_000, Color(0xFFFFF27A),
-        gradientColors = listOf(Color(0xFF78350F), Color(0xFFB45309), Color(0xFFF59E0B), Color(0xFFFBBF24))
+        Color(0xFFFFE0C8), Color(0xFF3B1800), 4_000, Color(0xFF6B2E00),
+        gradientColors = listOf(Color(0xFFFFE0C8), Color(0xFFFFCFA8), Color(0xFFFFBD88))
     )
     TopPickMood.FOCUS -> MoodStyle(
-        Color(0xFFF28400), Color(0xFFFFD6A4), 3_600, Color(0xFFFFE2B8),
-        gradientColors = listOf(Color(0xFF022C22), Color(0xFF064E3B), Color(0xFF0F766E), Color(0xFF14B8A6))
+        Color(0xFFC8C6FF), Color(0xFF121052), 3_600, Color(0xFF282678),
+        gradientColors = listOf(Color(0xFFC8C6FF), Color(0xFFB6B6FF), Color(0xFFA4A2FF))
     )
     TopPickMood.HEARTBREAK -> MoodStyle(
-        Color(0xFFEA3520), Color(0xFFFFA690), 2_700, Color(0xFFFFC9BC),
-        gradientColors = listOf(Color(0xFF450A0A), Color(0xFF7F1D1D), Color(0xFFB91C1C), Color(0xFFEA3520))
+        Color(0xFFFFDAD6), Color(0xFF410002), 2_700, Color(0xFF7A1414),
+        gradientColors = listOf(Color(0xFFFFDAD6), Color(0xFFFFC1BA), Color(0xFFFFA89E))
     )
     TopPickMood.LOVE -> MoodStyle(
-        Color(0xFFF34CA0), Color(0xFFFFB8DC), 1_700, Color(0xFFFFD0EA),
-        gradientColors = listOf(Color(0xFF701A75), Color(0xFF9D174D), Color(0xFFDB2777), Color(0xFFF472B6))
+        Color(0xFFFFD8E4), Color(0xFF3E0B1E), 1_700, Color(0xFF6E1838),
+        gradientColors = listOf(Color(0xFFFFD8E4), Color(0xFFFFC2D6), Color(0xFFFFACC7))
     )
     TopPickMood.AFTER_HOURS -> MoodStyle(
         Color(0xFF3A1F78), Color(0xFFC9B6FF), 4_500,
@@ -1141,7 +1141,7 @@ private fun MoodArt(
             Frame(left = (w - side) / 2f, top = h * 0.36f - side / 2f, side = side)
         }
         drawCircle(
-            color = Color.Black.copy(alpha = 0.18f),
+            color = style.stroke.copy(alpha = 0.08f),
             radius = f.side * 0.56f,
             center = f.center,
         )

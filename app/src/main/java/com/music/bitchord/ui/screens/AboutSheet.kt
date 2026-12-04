@@ -72,15 +72,10 @@ import com.music.bitchord.BuildConfig
 import com.music.bitchord.R
 import com.music.bitchord.data.AppUpdateChecker
 import kotlinx.coroutines.launch
-import kotlin.random.Random
 
 private const val PHOENIX_HANDLE = "phoenixdevellopment75"
 private const val PHOENIX_AVATAR = "https://github.com/$PHOENIX_HANDLE.png"
 private const val PHOENIX_URL = "https://github.com/$PHOENIX_HANDLE"
-
-private const val DHRUV_HANDLE = "VantaKernal28"
-private const val DHRUV_AVATAR = "https://github.com/$DHRUV_HANDLE.png"
-private const val DHRUV_URL = "https://github.com/$DHRUV_HANDLE"
 
 private const val REPO_URL = "https://github.com/VantaKernal28/Hush-Music"
 
@@ -88,7 +83,7 @@ private const val REPO_URL = "https://github.com/VantaKernal28/Hush-Music"
  * About Hush screen laid out in flagship Material 3 Expressive Bento Grid aesthetic:
  * - Hero Bento Row: Hush rounded wordmark (CherryBombOne), adaptive inverted "h" emblem, and Hush 1.0 Stable Release badge
  * - 2-Column Bento Spec Grid: Architecture, Android Version, Device, Audio Engine, Sample Rate, Display Target
- * - Lead Developer Bento Cards for Phoenix & Dhruv Patil
+ * - Lead Developer Bento Card for Srikar
  */
 @Composable
 fun AboutSheet(
@@ -99,7 +94,6 @@ fun AboutSheet(
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val dhruvFirst = remember { Random.nextBoolean() }
     var checkingUpdate by remember { mutableStateOf(false) }
     var checkedOnce by remember { mutableStateOf(false) }
     val updateAvailable by AppUpdateChecker.available.collectAsStateWithLifecycle()
@@ -427,7 +421,7 @@ fun AboutSheet(
                     }
                 }
 
-                // 3. Made with LOVE by Dhruv and Srikar (randomized order on every visit)
+                // 3. Made with LOVE by Srikar
                 item {
                     Column(
                         modifier = Modifier
@@ -448,62 +442,21 @@ fun AboutSheet(
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
-                                text = if (dhruvFirst) {
-                                    "Made with LOVE by Dhruv and Srikar"
-                                } else {
-                                    "Made with LOVE by Srikar and Dhruv"
-                                },
+                                text = "Made with LOVE by Srikar",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = inkColor,
                             )
                         }
                         Spacer(Modifier.height(14.dp))
 
-                        if (dhruvFirst) {
-                            DeveloperCard(
-                                name = "Dhruv Patil",
-                                handle = "@$DHRUV_HANDLE",
-                                role = "Creator",
-                                avatarUrl = DHRUV_AVATAR,
-                                inkColor = inkColor,
-                                onClick = { uriHandler.openUri(DHRUV_URL) },
-                            )
-
-                            Spacer(Modifier.height(14.dp))
-                            HorizontalDivider(color = cardBorder, thickness = 0.8.dp)
-                            Spacer(Modifier.height(14.dp))
-
-                            DeveloperCard(
-                                name = "Srikar",
-                                handle = "@$PHOENIX_HANDLE",
-                                role = "Creator",
-                                avatarUrl = PHOENIX_AVATAR,
-                                inkColor = inkColor,
-                                onClick = { uriHandler.openUri(PHOENIX_URL) },
-                            )
-                        } else {
-                            DeveloperCard(
-                                name = "Srikar",
-                                handle = "@$PHOENIX_HANDLE",
-                                role = "Creator",
-                                avatarUrl = PHOENIX_AVATAR,
-                                inkColor = inkColor,
-                                onClick = { uriHandler.openUri(PHOENIX_URL) },
-                            )
-
-                            Spacer(Modifier.height(14.dp))
-                            HorizontalDivider(color = cardBorder, thickness = 0.8.dp)
-                            Spacer(Modifier.height(14.dp))
-
-                            DeveloperCard(
-                                name = "Dhruv Patil",
-                                handle = "@$DHRUV_HANDLE",
-                                role = "Creator",
-                                avatarUrl = DHRUV_AVATAR,
-                                inkColor = inkColor,
-                                onClick = { uriHandler.openUri(DHRUV_URL) },
-                            )
-                        }
+                        DeveloperCard(
+                            name = "Srikar",
+                            handle = "@$PHOENIX_HANDLE",
+                            role = "Creator",
+                            avatarUrl = PHOENIX_AVATAR,
+                            inkColor = inkColor,
+                            onClick = { uriHandler.openUri(PHOENIX_URL) },
+                        )
                     }
                 }
 

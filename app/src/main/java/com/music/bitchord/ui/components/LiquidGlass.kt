@@ -148,7 +148,7 @@ fun Modifier.lightweightLiquidGlass(
     shape: CornerBasedShape,
     fallbackColor: Color,
 ): Modifier {
-    val dark = isSystemInDarkTheme()
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     if (!useGlass) {
         return clip(shape)
@@ -208,7 +208,7 @@ fun Modifier.liquidGlassSurface(
     tint: Color = Color.Unspecified,
     base: Color = Color.Unspecified,
 ): Modifier {
-    val dark = isSystemInDarkTheme()
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     val fill = Brush.verticalGradient(
         colors = if (dark) {
@@ -270,7 +270,7 @@ fun Modifier.liquidGlass(
     /** Drawn over the glass in place of the theme's default tint, when set. */
     surfaceTint: Color? = null,
 ): Modifier {
-    val dark = isSystemInDarkTheme()
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val frostedGlass by AppSettings.frostedGlass.collectAsStateWithLifecycle()

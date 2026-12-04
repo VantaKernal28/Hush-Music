@@ -2397,11 +2397,10 @@ fun NowPlayingScreen(
                     onOpenMenu = onOpenMenu,
                     onOpenAlbum = { song.albumId?.let { onOpenAlbum(it) } },
                     onOpenArtist = {
-                        val resolvedArtistId = song.artistId?.takeIf { it.isNotBlank() }
-                            ?: song.artists.firstOrNull { !it.browseId.isNullOrBlank() }?.browseId
-                        val resolvedArtistName = song.artist.ifBlank {
-                            song.artists.firstOrNull()?.name.orEmpty()
-                        }
+                        val resolvedArtistId = song.artists.firstOrNull { !it.browseId.isNullOrBlank() }?.browseId
+                            ?: song.artistId?.takeIf { it.isNotBlank() }
+                        val resolvedArtistName = song.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() }
+                            ?: song.artist
                         onOpenArtist(resolvedArtistId, resolvedArtistName)
                     },
                     lyrics = lyrics,
