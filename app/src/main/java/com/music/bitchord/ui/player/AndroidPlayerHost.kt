@@ -92,6 +92,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val showNerdStats get() = AppSettings.showNerdStats
         override val materialUiMode get() = AppSettings.materialUiMode
         override val retroMode get() = AppSettings.retroMode
+        override val autoMixArtwork get() = AppSettings.autoMixArtwork
         override val liveSongColorGradient get() = AppSettings.liveSongColorGradient
         override val showListenTogetherButton get() = AppSettings.showListenTogetherButton
         override val smartAnalysis get() = AppSettings.smartAnalysis

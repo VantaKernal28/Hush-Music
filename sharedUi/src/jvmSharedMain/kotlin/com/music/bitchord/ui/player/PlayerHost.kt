@@ -322,6 +322,7 @@ interface PlayerSettingsSource {
     val syncedLyrics: StateFlow<Boolean>
     val translationLanguage: StateFlow<String>
     val versionAlignmentInProgress: StateFlow<Boolean>
+    val autoMixArtwork: StateFlow<AutoMixArtworkPreferences> get() = MutableStateFlow(AutoMixArtworkPreferences())
     /** Material 3 Expressive (M3E) UI styling and motion physics toggle. */
     val expressiveUiEnabled: StateFlow<Boolean> get() = MutableStateFlow(true)
     /** Customizable progress line style selector for the seekbar. */
