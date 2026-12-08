@@ -253,6 +253,7 @@ object AppSettings {
      * without being asked each time. See [com.music.bitchord.download.PlaylistSync].
      */
     val syncDownloadedPlaylists = MutableStateFlow(false)
+    val downloadLikedSongs = MutableStateFlow(false)
 
     /** Whether the active network charges for data. `null` while offline. */
     val meteredConnection = MutableStateFlow<Boolean?>(null)
