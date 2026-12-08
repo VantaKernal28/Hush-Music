@@ -295,6 +295,7 @@ interface PlayerSettingsSource {
     val disableBlendEffects: StateFlow<Boolean>
     val showNerdStats: StateFlow<Boolean>
     val materialUiMode: StateFlow<Boolean>
+    val retroMode: StateFlow<Boolean>
     val liveSongColorGradient: StateFlow<Boolean>
     /** Whether the output / Listen Together pill sits under the transport. */
     val showListenTogetherButton: StateFlow<Boolean>

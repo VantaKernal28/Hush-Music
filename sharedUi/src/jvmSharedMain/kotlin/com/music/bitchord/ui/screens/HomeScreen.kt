@@ -4,6 +4,7 @@ import com.music.bitchord.ui.components.trackArtSize
 import com.music.bitchord.ui.components.contextClick
 import com.music.bitchord.ui.AppUi
 import com.music.bitchord.ui.LocalMaterialUiMode
+import com.music.bitchord.ui.LocalRetroMode
 import com.music.bitchord.ui.components.expressive.M3EShapes
 import com.music.bitchord.ui.components.expressive.m3eRotating
 import com.music.bitchord.ui.components.expressive.m3eBreathing
@@ -75,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -472,27 +474,44 @@ fun CompactTrackRow(
     isVideo: Boolean = false,
 ) {
     val isM3E = LocalMaterialUiMode.current
-    val trackShape = if (isM3E) RoundedCornerShape(16.dp) else RoundedCornerShape(7.dp)
+    val isRetro = LocalRetroMode.current
+    val trackShape = when {
+        isRetro -> RoundedCornerShape(8.dp)
+        isM3E -> RoundedCornerShape(16.dp)
+        else -> RoundedCornerShape(10.dp)
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(
-                if (isM3E) {
-                    Modifier
+                when {
+                    isRetro -> Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f) else Color.Transparent,
+                        )
+                        .border(
+                            width = if (isCurrent) 1.dp else 0.dp,
+                            color = if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else Color.Transparent,
+                            shape = RoundedCornerShape(10.dp),
+                        )
+                    isM3E -> Modifier
                         .clip(RoundedCornerShape(18.dp))
                         .background(
-                            if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f) else Color.Transparent
+                            if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f) else Color.Transparent,
                         )
-                        .expressiveClickable(onClick = onClick)
-                } else {
-                    Modifier
-                        .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-                }
+                    else -> Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (isCurrent) Color.White.copy(alpha = 0.08f) else Color.Transparent,
+                        )
+                },
             )
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
             .padding(
-                horizontal = if (isM3E && isCurrent) 8.dp else 0.dp,
+                horizontal = if ((isM3E || isRetro) && isCurrent) 8.dp else 0.dp,
                 vertical = if (isM3E) 6.dp else 4.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
@@ -1379,15 +1398,50 @@ internal fun ShelfCard(
     isPlaying: Boolean = false,
 ) {
     val isM3E = LocalMaterialUiMode.current
+    val isRetro = LocalRetroMode.current
     val expressiveUiEnabled by com.music.bitchord.ui.player.PlayerSettings.expressiveUiEnabled.collectAsStateWithLifecycle()
-    val cardShape = if (isM3E) {
-        RoundedCornerShape(22.dp)
-    } else {
-        RoundedCornerShape(12.dp)
+
+    // Separate visual card architecture for Liquid Glass, Material UI (M3E), and Retro Hardware
+    val outerShape = when {
+        isRetro -> RoundedCornerShape(12.dp)
+        isM3E -> RoundedCornerShape(24.dp)
+        else -> RoundedCornerShape(20.dp)
+    }
+    val cardShape = when {
+        isRetro -> RoundedCornerShape(8.dp)
+        isM3E -> RoundedCornerShape(18.dp)
+        else -> RoundedCornerShape(16.dp)
+    }
+    val glassRim = remember {
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.24f),
+                Color.White.copy(alpha = 0.05f),
+                Color.White.copy(alpha = 0.14f),
+            ),
+        )
+    }
+    val cardContainerModifier = when {
+        isRetro -> Modifier
+            .clip(outerShape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), outerShape)
+            .padding(8.dp)
+        isM3E -> Modifier
+            .clip(outerShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f), outerShape)
+            .padding(8.dp)
+        else -> Modifier
+            .clip(outerShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
+            .border(1.dp, glassRim, outerShape)
+            .padding(7.dp)
     }
 
     Column(
         modifier = modifier
+            .then(cardContainerModifier)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {

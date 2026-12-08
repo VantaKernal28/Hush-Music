@@ -343,6 +343,7 @@ fun SettingsScreen(
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val materialUiMode by AppSettings.materialUiMode.collectAsStateWithLifecycle()
+    val retroMode by AppSettings.retroMode.collectAsStateWithLifecycle()
     val liveSongColorGradient by AppSettings.liveSongColorGradient.collectAsStateWithLifecycle()
     val m3eNavBarWidth by AppSettings.m3eNavBarWidth.collectAsStateWithLifecycle()
     val m3eNavBarHeight by AppSettings.m3eNavBarHeight.collectAsStateWithLifecycle()
@@ -1779,40 +1780,55 @@ fun SettingsScreen(
                 )
             }
             val materialUiModeTitle = "Interface Style"
-            row(materialUiModeTitle, "material", "m3", "toggle", "pill", "squircle", "tab", "hush", "classic", "style") {
-                Row(
+            row(materialUiModeTitle, "material", "m3", "retro", "cassette", "toggle", "pill", "squircle", "tab", "hush", "classic", "style") {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = ROW_INSET, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    UiStyleOptionCard(
-                        title = "Classic",
-                        badge = "CLASSIC",
-                        description = "",
-                        iconRes = R.drawable.ic_logo,
-                        selected = !materialUiMode,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (materialUiMode) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        UiStyleOptionCard(
+                            title = "Liquid Glass",
+                            badge = "GLASS",
+                            description = "",
+                            iconRes = R.drawable.ic_logo,
+                            selected = !materialUiMode && !retroMode,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                AppSettings.setRetroMode(false)
                                 AppSettings.setMaterialUiMode(false)
                                 com.music.bitchord.wear.WearBridge.syncTheme(context)
-                            }
-                        },
-                    )
+                            },
+                        )
 
-                    UiStyleOptionCard(
-                        title = "Material UI",
-                        badge = "RHYTHM",
-                        description = "",
-                        iconRes = R.drawable.ic_logo,
-                        selected = materialUiMode,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (!materialUiMode) {
+                        UiStyleOptionCard(
+                            title = "Material 3",
+                            badge = "M3E",
+                            description = "",
+                            iconRes = R.drawable.ic_logo,
+                            selected = materialUiMode && !retroMode,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                AppSettings.setRetroMode(false)
                                 AppSettings.setMaterialUiMode(true)
                                 com.music.bitchord.wear.WearBridge.syncTheme(context)
-                            }
+                            },
+                        )
+                    }
+                    UiStyleOptionCard(
+                        title = "Retro Hardware",
+                        badge = "ANALOG",
+                        description = "",
+                        iconRes = R.drawable.ic_logo,
+                        selected = retroMode,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            AppSettings.setRetroMode(true)
+                            com.music.bitchord.wear.WearBridge.syncTheme(context)
                         },
                     )
                 }
@@ -1932,7 +1948,7 @@ fun SettingsScreen(
                     onClick = { AppSettings.setProgressiveBlur(!progressiveBlur) },
                 )
             }
-            if (!materialUiMode && liquidGlassSupported) {
+            if (!materialUiMode && !retroMode && liquidGlassSupported) {
                 val liquidGlassTitle = "Liquid Glass"
                 row(liquidGlassTitle, "glass", "liquid", "refraction", "blur", "appearance", "effects") {
                     SettingsRow(
@@ -2116,7 +2132,7 @@ fun SettingsScreen(
             val syncedLyricsTitle = stringResource(R.string.synced_lyrics)
             // Same reasoning as Animated cover art above: the lyrics source and
             // translation rows are only here while this is on.
-            row(syncedLyricsTitle, "lyrics", "translation", "lrclib", "musixmatch") {
+            row(syncedLyricsTitle, "lyrics", "translation", "lrclib") {
                 SettingsRow(
                     icon = SfIcons.Notes,
                     title = syncedLyricsTitle,
@@ -2150,7 +2166,7 @@ fun SettingsScreen(
                     )
                 }
                 val lyricsSourcesTitle = stringResource(R.string.lyrics_sources)
-                row(lyricsSourcesTitle, "lyrics", "lrclib", "musixmatch") {
+                row(lyricsSourcesTitle, "lyrics", "lrclib") {
                     SettingsRow(
                         icon = SfIcons.Language,
                         title = lyricsSourcesTitle,

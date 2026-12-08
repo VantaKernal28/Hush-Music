@@ -3537,6 +3537,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeAccount(accountId: String) {
+        forgetListenerCache(accountId)
         val fallback = authStore.removeAccount(accountId)
         _googleAccounts.value = authStore.sessions
         if (fallback == null) { signOut(); return }
@@ -3591,7 +3592,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun listenerKey(): String? = _activeAccountId.value?.let { accountId ->
-        _activeProfileId.value?.let { profileId -> "$accountId:$profileId" }
+        _activeProfileId.value?.let { profileId -> listenerCacheKey(accountId, profileId) }
+    }
+
+    private fun forgetListenerCache(accountId: String) {
+        listenerCache.keys -= listenerCacheKeysOf(listenerCache.keys, accountId)
     }
 
     private fun clearListenerState(restoreCached: Boolean = false) {
@@ -3642,7 +3647,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             removeAccount(current)
             return
         }
+        viewModelScope.launch { runCatching { com.music.bitchord.data.listentogether.ListenTogether.leaveParty() } }
         authStore.signOut()
+        listenerCache.clear()
         Innertube.cookie = null
         // The mirror image: verdicts reached with a session in hand say nothing
         // about what an anonymous walk will be told, and the clients stood down
@@ -3685,6 +3692,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
  * the syllable preference pick a different answer from the same providers, so
  * a change in either is a new lookup, as switching a source on or off is.
  */
+internal fun listenerCacheKey(accountId: String, profileId: String): String = "$accountId:$profileId"
+
+internal fun listenerCacheKeysOf(keys: Collection<String>, accountId: String): List<String> =
+    keys.filter { key -> key.startsWith("$accountId:") }
+
 internal fun lyricsLookupKey(
     videoId: String,
     sources: Set<LyricsSource>,

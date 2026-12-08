@@ -265,6 +265,7 @@ fun BitChordTheme(
     val currentAccentId by AppSettings.themeAccent.collectAsStateWithLifecycle()
     val resolvedAccent = resolveAccentColor(currentAccentId, darkTheme)
     val materialUiMode by AppSettings.materialUiMode.collectAsStateWithLifecycle()
+    val retroMode by AppSettings.retroMode.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val baseScheme = if (darkTheme) DarkColors else LightColors
@@ -276,7 +277,49 @@ fun BitChordTheme(
         secondaryContainer = resolvedAccent.copy(alpha = if (darkTheme) 0.16f else 0.10f),
     )
 
-    val colorScheme = if (materialUiMode) {
+    val retroScheme = if (darkTheme) {
+        DarkColors.copy(
+            background = Color(0xFF141416),
+            surface = Color(0xFF141416),
+            surfaceVariant = Color(0xFF28292E),
+            surfaceContainer = Color(0xFF1C1D20),
+            surfaceContainerHigh = Color(0xFF242529),
+            primary = Color(0xFFD95B26),
+            onPrimary = Color(0xFFF5F2EB),
+            primaryContainer = Color(0xFFD95B26).copy(alpha = 0.24f),
+            onPrimaryContainer = Color(0xFFEDE8DF),
+            secondary = Color(0xFFB8B2A6),
+            secondaryContainer = Color(0xFF2A2B2F),
+            onSecondaryContainer = Color(0xFFEDE8DF),
+            onSurface = Color(0xFFEDE8DF),
+            onSurfaceVariant = Color(0xFFA7A298),
+            outline = Color(0xFF3A3B40),
+            outlineVariant = Color(0xFF2E2F34),
+        )
+    } else {
+        LightColors.copy(
+            background = Color(0xFFEBE6DB),
+            surface = Color(0xFFEBE6DB),
+            surfaceVariant = Color(0xFFDDD7CA),
+            surfaceContainer = Color(0xFFE3DDD0),
+            surfaceContainerHigh = Color(0xFFD7D0C2),
+            primary = Color(0xFFC85A32),
+            onPrimary = Color(0xFFF7F4EC),
+            primaryContainer = Color(0xFFC85A32).copy(alpha = 0.18f),
+            onPrimaryContainer = Color(0xFF1E2024),
+            secondary = Color(0xFF4A4D54),
+            secondaryContainer = Color(0xFFD4CEC0),
+            onSecondaryContainer = Color(0xFF1E2024),
+            onSurface = Color(0xFF1E2024),
+            onSurfaceVariant = Color(0xFF565960),
+            outline = Color(0xFFB8B1A3),
+            outlineVariant = Color(0xFFC9C2B4),
+        )
+    }
+
+    val colorScheme = if (retroMode) {
+        retroScheme
+    } else if (materialUiMode) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val dyn = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             dyn.copy(

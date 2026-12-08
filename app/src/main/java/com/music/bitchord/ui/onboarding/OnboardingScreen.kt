@@ -221,6 +221,7 @@ private fun ColumnScope.SetupStep(
     onNext: () -> Unit,
 ) {
     val materialUi by AppSettings.materialUiMode.collectAsStateWithLifecycle()
+    val retroMode by AppSettings.retroMode.collectAsStateWithLifecycle()
     val themeMode by AppSettings.themeMode.collectAsStateWithLifecycle()
 
     StepHeader(stepIndex = 0, totalSteps = 2)
@@ -229,40 +230,57 @@ private fun ColumnScope.SetupStep(
         modifier = Modifier
             .weight(1f)
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.Center,
     ) {
+        Spacer(Modifier.height(8.dp))
         Title(stringResource(R.string.onboarding_name_prompt))
         Spacer(Modifier.height(14.dp))
         NameField(value = name, onValueChange = onNameChange, onDone = onNext)
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(26.dp))
 
         SectionLabel("INTERFACE")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                InterfaceOptionCard(
+                    title = "Material 3",
+                    subtitle = "Expressive tonal surfaces",
+                    selected = materialUi && !retroMode,
+                    onClick = {
+                        AppSettings.setRetroMode(false)
+                        AppSettings.setMaterialUiMode(true)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                InterfaceOptionCard(
+                    title = "Liquid Glass",
+                    subtitle = "Frosted optical depth",
+                    selected = !materialUi && !retroMode,
+                    onClick = {
+                        AppSettings.setRetroMode(false)
+                        AppSettings.setMaterialUiMode(false)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
             InterfaceOptionCard(
-                title = "Material 3",
-                subtitle = "Expressive surfaces",
-                selected = materialUi,
-                onClick = { AppSettings.setMaterialUiMode(true) },
-                modifier = Modifier.weight(1f),
-            )
-            InterfaceOptionCard(
-                title = "Liquid Glass",
-                subtitle = "Frosted translucency",
-                selected = !materialUi,
-                onClick = { AppSettings.setMaterialUiMode(false) },
-                modifier = Modifier.weight(1f),
+                title = "Retro Hardware",
+                subtitle = "Minimalist analog cassette & brushed-metal deck",
+                selected = retroMode,
+                onClick = { AppSettings.setRetroMode(true) },
+                modifier = Modifier.fillMaxWidth(),
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(22.dp))
 
         SectionLabel("APPEARANCE")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
 
         Row(
             modifier = Modifier
@@ -375,12 +393,12 @@ private fun InterfaceOptionCard(
                 }
             }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
             color = Color.White.copy(alpha = 0.65f),
-            maxLines = 1,
+            maxLines = 2,
         )
     }
 }
@@ -393,15 +411,32 @@ private fun ColumnScope.ConnectStep(
 ) {
     StepHeader(stepIndex = 1, totalSteps = 2, onBack = onBack)
 
-    Title(stringResource(R.string.onboarding_connect_title))
-    Spacer(Modifier.height(8.dp))
-    Text(
-        text = "Sync your library, playlists, and listening history — or browse offline first.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.65f),
-    )
-
-    Spacer(Modifier.weight(1f))
+    Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Title(stringResource(R.string.onboarding_connect_title))
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Sync your library, playlists, and listening history — or browse offline first.",
+            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+            color = Color.White.copy(alpha = 0.65f),
+        )
+        Spacer(Modifier.height(24.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color.White.copy(alpha = 0.05f))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            MinimalConnectRow("Library & Playlists", "Access your saved albums, mixes, and likes")
+            MinimalConnectRow("Offline & Local", "Play downloaded tracks and device folders anytime")
+            MinimalConnectRow("Private by Design", "Switch or remove accounts without leaving cached data")
+        }
+    }
 
     PillButton(
         label = stringResource(R.string.onboarding_sign_in_google),
@@ -422,6 +457,22 @@ private fun ColumnScope.ConnectStep(
         primary = false,
     )
     Spacer(Modifier.height(14.dp))
+}
+
+@Composable
+private fun MinimalConnectRow(title: String, detail: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = Color.White,
+        )
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.60f),
+        )
+    }
 }
 
 @Composable

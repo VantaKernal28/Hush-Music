@@ -1000,6 +1000,7 @@ fun NowPlayingScreen(
     // What the main player stands on — see [PlayerTheme].
     val playerTheme by PlayerSettings.playerTheme.collectAsStateWithLifecycle()
     val materialUi by PlayerSettings.materialUiMode.collectAsStateWithLifecycle()
+    val retroMode by PlayerSettings.retroMode.collectAsStateWithLifecycle()
     val liveSongGradient by PlayerSettings.liveSongColorGradient.collectAsStateWithLifecycle()
     // Both meshes follow a playing clip's colours. The blurred still cover has
     // nothing to re-tint, and each read is a GPU readback.
@@ -2345,6 +2346,63 @@ fun NowPlayingScreen(
                     },
                 )
             }
+        } else if (retroMode) {
+            val retroDockHost: Modifier = if (dock != null) {
+                Modifier.onGloballyPositioned { coordinates ->
+                    dockFrame.host = coordinates
+                    if (dockFrame.anchor != null && dockFrame.anchorFor == coordinates.size) {
+                        return@onGloballyPositioned
+                    }
+                    val offset = dock.offset() ?: return@onGloballyPositioned
+                    dockFrame.anchorFor = coordinates.size
+                    dockFrame.anchor = coordinates.positionOnScreen() - Offset(0f, offset.toInt().toFloat())
+                    if (!dock.attached) dock.attached = true
+                }
+            } else {
+                Modifier
+            }
+            val dragCorner = if (dock != null) {
+                (24f * (1f - dock.openFraction()).coerceIn(0f, 1f)).dp
+            } else 0.dp
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { playerBounds = it }
+                    .then(retroDockHost)
+                    .clip(RoundedCornerShape(topStart = dragCorner, topEnd = dragCorner)),
+            ) {
+                RetroPlayerContent(
+                    song = song,
+                    isPlaying = isPlaying,
+                    isLoading = isLoading || audioVersionSwitching,
+                    position = position,
+                    durationMs = durationMs,
+                    likeStatus = likeStatus,
+                    onToggleLike = onToggleLike,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onPrevious = onPrevious,
+                    onSeekFraction = onSeekFraction,
+                    queue = queue,
+                    queueIndex = queueIndex,
+                    repeatMode = repeatMode,
+                    shuffleEnabled = shuffleEnabled,
+                    onToggleShuffle = onToggleShuffle,
+                    onCycleRepeat = onCycleRepeat,
+                    onJumpTo = onJumpTo,
+                    onOpenMenu = onOpenMenu,
+                    onOpenArtist = {
+                        val resolvedArtistId = song.artists.firstOrNull { !it.browseId.isNullOrBlank() }?.browseId
+                            ?: song.artistId?.takeIf { it.isNotBlank() }
+                        val resolvedArtistName = song.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() }
+                            ?: song.artist
+                        onOpenArtist(resolvedArtistId, resolvedArtistName)
+                    },
+                    onDismiss = onDismissPlayer,
+                    lyrics = lyrics,
+                    lyricsChecked = lyricsChecked,
+                )
+            }
         } else if (materialUi) {
             val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
             val m3eDockHost: Modifier = if (dock != null) {
@@ -2910,7 +2968,39 @@ fun NowPlayingScreen(
                                         change.consume()
                                     }
                                     if (drag != null) {
-                                        if (materialUi) {
+                                        if (retroMode) {
+                        RetroPlayerContent(
+                            song = song,
+                            isPlaying = isPlaying,
+                            isLoading = isLoading || audioVersionSwitching,
+                            position = position,
+                            durationMs = durationMs,
+                            likeStatus = likeStatus,
+                            onToggleLike = onToggleLike,
+                            onPlayPause = onPlayPause,
+                            onNext = onNext,
+                            onPrevious = onPrevious,
+                            onSeekFraction = onSeekFraction,
+                            queue = queue,
+                            queueIndex = queueIndex,
+                            repeatMode = repeatMode,
+                            shuffleEnabled = shuffleEnabled,
+                            onToggleShuffle = onToggleShuffle,
+                            onCycleRepeat = onCycleRepeat,
+                            onJumpTo = onJumpTo,
+                            onOpenMenu = onOpenMenu,
+                            onOpenArtist = {
+                                val resolvedArtistId = song.artists.firstOrNull { !it.browseId.isNullOrBlank() }?.browseId
+                                    ?: song.artistId?.takeIf { it.isNotBlank() }
+                                val resolvedArtistName = song.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() }
+                                    ?: song.artist
+                                onOpenArtist(resolvedArtistId, resolvedArtistName)
+                            },
+                            onDismiss = onDismissPlayer,
+                            lyrics = lyrics,
+                            lyricsChecked = lyricsChecked,
+                        )
+                    } else if (materialUi) {
                                             var totalDownDrag = 0f
                                             verticalDrag(drag.id) { change ->
                                                 change.consume()
@@ -2928,7 +3018,39 @@ fun NowPlayingScreen(
                             .then(if (materialUi) Modifier else Modifier.padding(horizontal = PLAYER_GUTTER)),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                    if (materialUi) {
+                    if (retroMode) {
+                        RetroPlayerContent(
+                            song = song,
+                            isPlaying = isPlaying,
+                            isLoading = isLoading || audioVersionSwitching,
+                            position = position,
+                            durationMs = durationMs,
+                            likeStatus = likeStatus,
+                            onToggleLike = onToggleLike,
+                            onPlayPause = onPlayPause,
+                            onNext = onNext,
+                            onPrevious = onPrevious,
+                            onSeekFraction = onSeekFraction,
+                            queue = queue,
+                            queueIndex = queueIndex,
+                            repeatMode = repeatMode,
+                            shuffleEnabled = shuffleEnabled,
+                            onToggleShuffle = onToggleShuffle,
+                            onCycleRepeat = onCycleRepeat,
+                            onJumpTo = onJumpTo,
+                            onOpenMenu = onOpenMenu,
+                            onOpenArtist = {
+                                val resolvedArtistId = song.artists.firstOrNull { !it.browseId.isNullOrBlank() }?.browseId
+                                    ?: song.artistId?.takeIf { it.isNotBlank() }
+                                val resolvedArtistName = song.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() }
+                                    ?: song.artist
+                                onOpenArtist(resolvedArtistId, resolvedArtistName)
+                            },
+                            onDismiss = onDismissPlayer,
+                            lyrics = lyrics,
+                            lyricsChecked = lyricsChecked,
+                        )
+                    } else if (materialUi) {
                         RhythmPlayerContent(
                             song = song,
                             isPlaying = isPlaying,

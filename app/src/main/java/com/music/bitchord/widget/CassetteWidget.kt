@@ -75,10 +75,10 @@ class CassetteWidget : AppWidgetProvider() {
         }
 
         private fun colorsForTheme(themeId: String): Pair<Int, Int> = when (themeId) {
-            "cream" -> Color.parseColor("#E5DCCB") to Color.parseColor("#22252B")
-            "blush" -> Color.parseColor("#D97B89") to Color.parseColor("#F7F0E8")
-            "mint" -> Color.parseColor("#5E8E89") to Color.parseColor("#F2F5F4")
-            else -> Color.parseColor("#2B3340") to Color.parseColor("#F5F2EB")
+            "cream" -> Color.parseColor("#E4DDD0") to Color.parseColor("#1E2024")
+            "blush" -> Color.parseColor("#C85A32") to Color.parseColor("#F3ECE0")
+            "mint" -> Color.parseColor("#4A5D53") to Color.parseColor("#ECECE6")
+            else -> Color.parseColor("#2A2E35") to Color.parseColor("#EDE8DF")
         }
 
         fun refresh(context: Context) {
@@ -169,6 +169,18 @@ class CassetteWidget : AppWidgetProvider() {
             // 1. Card surface with smooth squircle-like corners
             paint.color = cardBgColor
             canvas.drawRoundRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), 48f, 48f, paint)
+
+            // Subtle analog paper / anodized grain texture
+            var seed = 0x517cc1b7L
+            val grainLight = Color.argb(if (isDarkCard) 12 else 9, 255, 255, 255)
+            val grainDark = Color.argb(if (isDarkCard) 18 else 11, 0, 0, 0)
+            for (i in 0 until 2200) {
+                seed = (seed * 6364136223846793005L + 1442695040888963407L)
+                val gx = ((seed ushr 16) and 0xFFFFL) % widthPx
+                val gy = ((seed ushr 32) and 0xFFFFL) % heightPx
+                paint.color = if ((i and 1) == 0) grainLight else grainDark
+                canvas.drawRect(gx.toFloat(), gy.toFloat(), gx + 1.5f, gy + 1.5f, paint)
+            }
 
             // Subtle outer rim when dark
             if (isDarkCard) {

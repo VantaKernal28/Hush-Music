@@ -68,3 +68,9 @@ val LocalPullToRefreshEnabled = staticCompositionLocalOf { true }
  */
 val LocalMaterialUiMode = staticCompositionLocalOf { false }
 
+/**
+ * Retro Hardware UI Mode state across the entire UI tree.
+ * When enabled, switches to minimalist analog cassette / brushed-metal & bone hardware aesthetics.
+ */
+val LocalRetroMode = staticCompositionLocalOf { false }
+

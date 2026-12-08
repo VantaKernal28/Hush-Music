@@ -70,6 +70,9 @@ kotlin {
 android {
     namespace = "com.music.bitchord.shared"
     compileSdk = 36
+    defaultConfig {
+        minSdk = 26
+    }
     lint {
         checkReleaseBuilds = false
         abortOnError = false
