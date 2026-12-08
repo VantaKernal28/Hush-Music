@@ -2775,6 +2775,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var monthlyListenerCount: String? = null
             /** Whether this artist is subscribed to — see [DetailPage.subscription]. */
             var subscription: SubscriptionState? = null
+            var radioTarget: com.music.bitchord.data.model.WatchTarget? = null
+            var shuffleTarget: com.music.bitchord.data.model.WatchTarget? = null
             val localPlaylist = com.music.bitchord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)
             val remote = remoteLibrary(browseId)
             // A release downloaded whole and opened by its YouTube id — the
@@ -2823,16 +2825,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (landing != null && landing.isSuccess) {
                         val page = landing.getOrThrow()
                         sections = page.sections
-                        artwork = page.thumbnailUrl
+                        artwork = page.thumbnailUrl ?: thumbnailUrl
                         name = page.name?.ifBlank { null } ?: title.substringBefore(",").trim()
                         description = page.description
                         subscriberCountText = page.subscriberCountText
                         monthlyListenerCount = page.monthlyListenerCount
                         subscription = page.subscription
+                        radioTarget = page.radio
+                        shuffleTarget = page.shuffle
                         if (page.songs.isEmpty() && page.sections.isEmpty()) {
                             UiState.Error(text(R.string.no_tracks_here))
                         } else {
-                            UiState.Success(page.songs.withArtwork(thumbnailUrl ?: artwork))
+                            UiState.Success(page.songs.withArtwork(artwork))
                         }
                     } else {
                         val fallbackErr = landing?.exceptionOrNull()
@@ -2901,6 +2905,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         subscriberCountText = subscriberCountText,
                         monthlyListenerCount = monthlyListenerCount,
                         subscription = subscription,
+                        radio = radioTarget,
+                        shuffle = shuffleTarget,
                     )
                 } else {
                     it
@@ -2918,13 +2924,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }?.getOrNull() ?: return@launch
                     _detailStack.value = _detailStack.value.map { page ->
                         if (page.browseId == browseId) {
+                            val resolvedArtwork = full.thumbnailUrl ?: page.thumbnailUrl ?: thumbnailUrl
                             page.copy(
                                 songs = if (full.songs.isNotEmpty()) {
-                                    UiState.Success(full.songs.withArtwork(thumbnailUrl ?: full.thumbnailUrl ?: page.thumbnailUrl))
+                                    UiState.Success(full.songs.withArtwork(resolvedArtwork))
                                 } else {
                                     page.songs
                                 },
                                 sections = if (full.sections.isNotEmpty()) full.sections else page.sections,
+                                thumbnailUrl = resolvedArtwork,
+                                title = full.name?.ifBlank { null } ?: page.title,
+                                description = full.description ?: page.description,
+                                subscriberCountText = full.subscriberCountText ?: page.subscriberCountText,
+                                monthlyListenerCount = full.monthlyListenerCount ?: page.monthlyListenerCount,
+                                subscription = full.subscription ?: page.subscription,
+                                radio = full.radio ?: page.radio,
+                                shuffle = full.shuffle ?: page.shuffle,
                             )
                         } else {
                             page

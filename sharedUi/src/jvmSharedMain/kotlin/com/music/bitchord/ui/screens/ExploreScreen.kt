@@ -53,7 +53,10 @@ import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.PullToRefresh
 import com.music.bitchord.ui.components.ShimmerBox
+import com.music.bitchord.ui.components.expressive.expressiveClickable
 import com.music.bitchord.ui.components.feedSkeleton
+import com.music.bitchord.ui.theme.currentUiStyleMode
+import com.music.bitchord.ui.theme.rememberHushModeTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -151,12 +154,20 @@ private fun MoodGenreCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val uiMode = currentUiStyleMode()
+    val tokens = rememberHushModeTokens(uiMode)
+    val cardShape = if (uiMode.isMaterial) tokens.cardInnerShape else MOOD_CARD_SHAPE
+    val clickModifier = if (uiMode.isMaterial) {
+        Modifier.expressiveClickable(onClick = onClick)
+    } else {
+        Modifier.clickable(onClick = onClick)
+    }
     MoodGenreSleeve(
         item = item,
         modifier = modifier
             .aspectRatio(MOOD_CARD_ASPECT)
-            .clip(MOOD_CARD_SHAPE)
-            .clickable(onClick = onClick),
+            .clip(cardShape)
+            .then(clickModifier),
     )
 }
 
@@ -202,30 +213,19 @@ fun MoodGenreSleeve(
                     ),
                 ),
         )
-        Row(
+        Text(
+            text = item.title,
+            style = titleStyle.copy(
+                shadow = Shadow(Color.Black.copy(alpha = .35f), offset = Offset(0f, 1f), blurRadius = 6f),
+            ),
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(Color.White.copy(alpha = 0.90f)),
-            )
-            Text(
-                text = item.title,
-                style = titleStyle.copy(
-                    shadow = Shadow(Color.Black.copy(alpha = .35f), offset = Offset(0f, 1f), blurRadius = 6f),
-                ),
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        )
     }
 }
 

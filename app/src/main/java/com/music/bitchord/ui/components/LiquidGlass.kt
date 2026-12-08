@@ -2,20 +2,17 @@
  * The glass rendering itself is Kyant0/backdrop (Apache-2.0), vendored at
  * [com.music.bitchord.ui.components.backdrop] — see that package for the
  * upstream attribution. This file is the integration glue, adapted from
- * EchoMusicApp/Echo-Music's GlassEffectConfig/Modifier.liquidGlass
- * (GPL-3.0), cut down from Echo's full per-component/vibrancy-slider config
- * to the single on/off switch BitChord exposes in Settings. It is used by the
- * floating nav bar and, while enabled, the app-wide floating top controls.
+ * EchoMusicApp/Echo-Music's GlassEffectConfig/Modifier.liquidGlass (GPL-3.0).
  */
 package com.music.bitchord.ui.components
 
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +25,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.backdrop.Backdrop
@@ -40,7 +38,6 @@ import com.music.bitchord.ui.components.backdrop.highlight.Highlight
 import com.music.bitchord.ui.components.backdrop.highlight.HighlightElement
 import com.music.bitchord.ui.components.backdrop.internal.ShapeProvider
 import com.music.bitchord.ui.components.backdrop.shadow.Shadow
-import androidx.compose.ui.unit.dp
 
 /** Whether the liquid glass nav bar is turned on — see [AppSettings.liquidGlass]. */
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
@@ -49,11 +46,109 @@ val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
 
 /**
+ * Consolidated snapshot of all Liquid Glass optical settings so every surface reads one
+ * [CompositionLocal] instead of registering 12 independent [StateFlow] collectors per modifier.
+ */
+@Immutable
+data class LiquidGlassConfig(
+    val reduceDynamicBlur: Boolean = false,
+    val progressiveBlur: Boolean = false,
+    val frostedGlass: Boolean = false,
+    val glassPerformance: Boolean = false,
+    val depthEffect: Float = 0.85f,
+    val transparency: Float = 0.65f,
+    val refraction: Float = 0.75f,
+    val blurPercentage: Float = 0.70f,
+    val vibrancy: Float = 0.85f,
+    val lensRefractionHeight: Float = 0.60f,
+    val lensRefractionAmount: Float = 0.75f,
+    val chromaticAberration: Boolean = true,
+    val highlightOpacity: Float = 0.55f,
+    val adaptiveContrast: Boolean = true,
+) {
+    /** Normalized optical fill alpha: stays genuinely translucent in both light and dark modes. */
+    fun surfaceFillAlpha(): Float = (0.10f + 0.54f * transparency).coerceIn(0.10f, 0.72f)
+
+    /** Hardware blur radius in dp scaled from [blurPercentage] and [glassPerformance]. */
+    fun blurRadiusDp(): Float = when {
+        reduceDynamicBlur -> 0f
+        glassPerformance -> (28f * blurPercentage).coerceIn(4f, 28f)
+        else -> (30f * blurPercentage).coerceIn(0f, 30f)
+    }
+
+    /** Effective lens refraction factor; 0 disables lens distortion cleanly. */
+    fun effectiveLensAmountDp(maxDp: Float = LENS_MAX_DP): Float =
+        if (glassPerformance || refraction <= 0.02f) {
+            0f
+        } else {
+            (maxDp * lensRefractionAmount * refraction.coerceIn(0f, 1f)).coerceIn(0f, maxDp)
+        }
+
+    fun effectiveLensHeightDp(maxDp: Float = LENS_MAX_DP): Float =
+        if (glassPerformance || refraction <= 0.02f) {
+            0f
+        } else {
+            (maxDp * lensRefractionHeight).coerceIn(0f, maxDp)
+        }
+}
+
+val LocalLiquidGlassConfig = staticCompositionLocalOf { LiquidGlassConfig() }
+
+@Composable
+fun rememberLiquidGlassConfig(): LiquidGlassConfig {
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
+    val frostedGlass by AppSettings.frostedGlass.collectAsStateWithLifecycle()
+    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val depthEffect by AppSettings.glassDepthEffect.collectAsStateWithLifecycle()
+    val transparency by AppSettings.glassTransparency.collectAsStateWithLifecycle()
+    val refraction by AppSettings.glassRefraction.collectAsStateWithLifecycle()
+    val blurPercentage by AppSettings.glassBlurPercentage.collectAsStateWithLifecycle()
+    val vibrancy by AppSettings.glassVibrancy.collectAsStateWithLifecycle()
+    val lensRefractionHeight by AppSettings.glassLensRefractionHeight.collectAsStateWithLifecycle()
+    val lensRefractionAmount by AppSettings.glassLensRefractionAmount.collectAsStateWithLifecycle()
+    val chromaticAberration by AppSettings.glassChromaticAberration.collectAsStateWithLifecycle()
+    val highlightOpacity by AppSettings.glassHighlightOpacity.collectAsStateWithLifecycle()
+    val adaptiveContrast by AppSettings.glassAdaptiveContrast.collectAsStateWithLifecycle()
+    return remember(
+        reduceDynamicBlur,
+        progressiveBlur,
+        frostedGlass,
+        glassPerformance,
+        depthEffect,
+        transparency,
+        refraction,
+        blurPercentage,
+        vibrancy,
+        lensRefractionHeight,
+        lensRefractionAmount,
+        chromaticAberration,
+        highlightOpacity,
+        adaptiveContrast,
+    ) {
+        LiquidGlassConfig(
+            reduceDynamicBlur = reduceDynamicBlur,
+            progressiveBlur = progressiveBlur,
+            frostedGlass = frostedGlass,
+            glassPerformance = glassPerformance,
+            depthEffect = depthEffect,
+            transparency = transparency,
+            refraction = refraction,
+            blurPercentage = blurPercentage,
+            vibrancy = vibrancy,
+            lensRefractionHeight = lensRefractionHeight,
+            lensRefractionAmount = lensRefractionAmount,
+            chromaticAberration = chromaticAberration,
+            highlightOpacity = highlightOpacity,
+            adaptiveContrast = adaptiveContrast,
+        )
+    }
+}
+
+/**
  * Where a [liquidGlass] surface composed under it also records the glass it
  * draws — the sampled, blurred and tinted backdrop, without its rim or shadow —
  * so a lens above it can refract that surface rather than the page behind it.
- * The tab bar's travelling selection pill is the one reader; see
- * [com.music.bitchord.ui.components.floatingtabbar.GlassSelectionPill].
  */
 internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
 
@@ -63,85 +158,35 @@ internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
  */
 fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.S
 
-/** Apple-matched defaults (Echo's GlassEffectConfig()), fixed rather than user sliders. */
-private const val VIBRANCY = 1f
-private const val BLUR_RADIUS_DP = 8f
-private const val LENS_HEIGHT = 0.5f
-private const val LENS_AMOUNT = 0.5f
-private const val LENS_MAX_DP = 48f
-private const val SURFACE_OPACITY = 0.4f
-
-/**
- * Resolution fraction the glass surface records and processes its backdrop at.
- *
- * A third, which is what Echo's `glassResolutionScale` comes to at this blur
- * radius. It was briefly raised to a half while the sharp-text bug was being
- * chased — wrongly, as it turned out: the cause was a transparent backdrop, not
- * the resample (see MainActivity's `paintBackdrop`). A third is nine times fewer
- * pixels than full resolution through the colour matrix, the blur and the lens
- * shader, on as many as six surfaces at once in the middle of a fold, and the
- * blur is what hides the upscale.
- */
+private const val LENS_MAX_DP = 44f
 private const val GLASS_RESOLUTION_SCALE = 0.33f
-
-/**
- * The blur and resolution under [AppSettings.glassPerformance]. With no lens to
- * bend what is behind it, the frost alone has to break up a page's text, so it
- * is twice the radius — and that wider blur hides a smaller recording, which
- * takes the surface from about 11% of its pixels to about 6%.
- */
-private const val FROST_BLUR_RADIUS_DP = 16f
 private const val FROST_RESOLUTION_SCALE = 0.25f
 
-/**
- * The hairline along a bar's edge, and what stands in for the glass rim
- * wherever the glass itself is not drawn.
- *
- * A surface filled with the theme's own `surface` colour has no edge of its own
- * against a dark page — it is the same near-black the page is. The glass gets
- * its edge from [Highlight], and this is that edge for everything that does not.
- */
 internal val GLASS_EDGE_WIDTH = 0.5.dp
-internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
+internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.12f)
 
 /**
  * Icon and label colour for content sitting on a glass surface.
- *
- * Glass shows whatever is behind it rather than the theme's surface colour, so
- * the usual onSurface greys have nothing dependable to sit against. Pure black
- * or white off the theme's luminance is the only tint that holds against
- * arbitrary artwork, and it is what Echo's own glass nav bar uses.
  */
 @Composable
 fun glassContentColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.Black else Color.White
+    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFF121216) else Color.White
 
 /**
- * Selected-tab indicator colour for a glass surface: white in both themes.
- *
- * In light theme that is the inverse of [glassContentColor], a bright lift
- * behind a dark glyph. In dark theme it is a faint white lift over the bar's
- * dark glass rather than a black scrim pressed into it — the selected tab is
- * raised out of the bar, as on iOS, not sunk.
+ * Selected-tab indicator colour for a glass surface: bright translucent lens in both themes.
  */
 @Composable
 fun glassIndicatorColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color.White.copy(alpha = 0.5f)
+        Color.White.copy(alpha = 0.58f)
     } else {
         Color.White.copy(alpha = DARK_INDICATOR_OPACITY)
     }
 
-/** The selected tab's pill in dark theme, a step whiter than the bar. */
-private const val DARK_INDICATOR_OPACITY = 0.14f
+private const val DARK_INDICATOR_OPACITY = 0.15f
 
 /**
- * A lightweight visual match for liquid glass over a stable background.
- *
- * This keeps the same translucent tint, directional highlight and hairline as
- * [liquidGlass], but intentionally performs no backdrop capture, blur, lens
- * refraction or shadow rendering. When Liquid Glass is disabled or unsupported,
- * [fallbackColor] preserves the control's existing filled appearance.
+ * A lightweight visual match for liquid glass over a stable background without backdrop capture.
  */
 @Composable
 fun Modifier.lightweightLiquidGlass(
@@ -151,35 +196,36 @@ fun Modifier.lightweightLiquidGlass(
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     if (!useGlass) {
+        val edge = if (dark) GLASS_EDGE_COLOR else Color.Black.copy(alpha = 0.08f)
         return clip(shape)
             .background(color = fallbackColor, shape = shape)
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+            .border(GLASS_EDGE_WIDTH, edge, shape)
     }
 
     val fill = Brush.verticalGradient(
         colors = if (dark) {
-            listOf(Color(0xFF242426).copy(alpha = 0.44f), Color(0xFF1C1C1E).copy(alpha = 0.52f))
+            listOf(Color(0xFF28282C).copy(alpha = 0.42f), Color(0xFF1A1A1E).copy(alpha = 0.52f))
         } else {
-            listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.66f))
+            listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.50f))
         },
     )
     val sheen = Brush.linearGradient(
-        0f to Color.White.copy(alpha = if (dark) 0.11f else 0.55f),
-        0.42f to Color.Transparent,
+        0f to Color.White.copy(alpha = if (dark) 0.12f else 0.42f),
+        0.45f to Color.Transparent,
         1f to Color.Transparent,
     )
     val rim = Brush.verticalGradient(
         colors = if (dark) {
-            listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.04f))
+            listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))
         } else {
-            listOf(Color.White.copy(alpha = 0.95f), Color.Black.copy(alpha = 0.05f))
+            listOf(Color.White.copy(alpha = 0.85f), Color.Black.copy(alpha = 0.07f))
         },
     )
 
     return clip(shape)
         .background(fill)
         .background(sheen)
-        .border(width = 1.dp, brush = rim, shape = shape)
+        .border(width = 0.85.dp, brush = rim, shape = shape)
 }
 
 /**
@@ -199,8 +245,7 @@ fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
 }
 
 /**
- * Exact port of ozyern/exhale's [Modifier.liquidGlassSurface] for general composables and cards.
- * Combines dual vertical gradient fill, diagonal specular sheen, and hairline specular rim.
+ * Multi-layered glass surface for general composables and cards without backdrop capture.
  */
 @Composable
 fun Modifier.liquidGlassSurface(
@@ -212,23 +257,23 @@ fun Modifier.liquidGlassSurface(
 
     val fill = Brush.verticalGradient(
         colors = if (dark) {
-            listOf(Color(0xFF242426).copy(alpha = 0.44f), Color(0xFF1C1C1E).copy(alpha = 0.52f))
+            listOf(Color(0xFF26262A).copy(alpha = 0.46f), Color(0xFF1B1B1F).copy(alpha = 0.56f))
         } else {
-            listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.66f))
+            listOf(Color.White.copy(alpha = 0.76f), Color.White.copy(alpha = 0.54f))
         },
     )
 
     val sheen = Brush.linearGradient(
-        0f to Color.White.copy(alpha = if (dark) 0.11f else 0.55f),
-        0.42f to Color.Transparent,
+        0f to Color.White.copy(alpha = if (dark) 0.12f else 0.45f),
+        0.45f to Color.Transparent,
         1f to Color.Transparent,
     )
 
     val rim = Brush.verticalGradient(
         colors = if (dark) {
-            listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.04f))
+            listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))
         } else {
-            listOf(Color.White.copy(alpha = 0.95f), Color.Black.copy(alpha = 0.05f))
+            listOf(Color.White.copy(alpha = 0.88f), Color.Black.copy(alpha = 0.07f))
         },
     )
 
@@ -241,72 +286,53 @@ fun Modifier.liquidGlassSurface(
                 Modifier.background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            tint.copy(alpha = if (dark) 0.14f else 0.16f),
-                            tint.copy(alpha = if (dark) 0.02f else 0.03f),
+                            tint.copy(alpha = if (dark) 0.14f else 0.12f),
+                            tint.copy(alpha = 0.02f),
                         ),
-                    )
+                    ),
                 )
             } else {
                 Modifier
-            }
+            },
         )
         .background(sheen)
-        .border(width = 1.dp, brush = rim, shape = shape)
+        .border(width = 0.85.dp, brush = rim, shape = shape)
 }
 
 /**
- * Renders this composable as a liquid glass surface sampling [LocalAppBackdrop]
- * with ozyern/exhale's full multi-layered glass pipeline:
- * 1. Dual gradient fill for physical depth & specular luminosity
- * 2. Diagonal sheen gradient capturing corner reflection
- * 3. 1.dp top-lit specular rim highlight
- * 4. Vibrancy saturation boost and progressive blur diffusion
- * 5. Hardware lens refraction on Android 13+ (Tiramisu)
- * 6. Authentic hardware fallback on unsupported devices / reduceDynamicBlur
+ * Renders this composable as a real refracting liquid glass surface sampling [backdrop].
+ * Uses hardware RenderEffect blur + lens refraction on Android 12/13+, a single crisp directional
+ * specular highlight (no double-drawn borders), and an authentic fallback when disabled/unsupported.
  */
 @Composable
 fun Modifier.liquidGlass(
     shape: CornerBasedShape,
-    /** Drawn over the glass in place of the theme's default tint, when set. */
     surfaceTint: Color? = null,
+    config: LiquidGlassConfig = LocalLiquidGlassConfig.current,
+    backdrop: Backdrop = LocalAppBackdrop.current,
 ): Modifier {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
-    val frostedGlass by AppSettings.frostedGlass.collectAsStateWithLifecycle()
-    val glassDepthEffect by AppSettings.glassDepthEffect.collectAsStateWithLifecycle()
-    val glassTransparency by AppSettings.glassTransparency.collectAsStateWithLifecycle()
-    val glassRefraction by AppSettings.glassRefraction.collectAsStateWithLifecycle()
-    val glassBlurPercentage by AppSettings.glassBlurPercentage.collectAsStateWithLifecycle()
-    val glassVibrancy by AppSettings.glassVibrancy.collectAsStateWithLifecycle()
-    val glassLensRefractionHeight by AppSettings.glassLensRefractionHeight.collectAsStateWithLifecycle()
-    val glassLensRefractionAmount by AppSettings.glassLensRefractionAmount.collectAsStateWithLifecycle()
-    val glassChromaticAberration by AppSettings.glassChromaticAberration.collectAsStateWithLifecycle()
-    val glassHighlightOpacity by AppSettings.glassHighlightOpacity.collectAsStateWithLifecycle()
-
-    // Surface Opacity (0% -> 100%): fill alpha 0.08f (ultra-clear) -> 0.92f (frosted solid)
-    val fillAlpha = (0.08f + 0.84f * glassTransparency).coerceIn(0.08f, 0.92f)
+    val fillAlpha = config.surfaceFillAlpha()
     val fill = remember(dark, fillAlpha) {
         Brush.verticalGradient(
             colors = if (dark) {
                 listOf(
-                    Color(0xFF242426).copy(alpha = fillAlpha),
-                    Color(0xFF1C1C1E).copy(alpha = (fillAlpha * 1.08f).coerceAtMost(0.96f)),
+                    Color(0xFF28282C).copy(alpha = (fillAlpha * 0.92f).coerceAtLeast(0.08f)),
+                    Color(0xFF1A1A1E).copy(alpha = (fillAlpha * 1.06f).coerceAtMost(0.84f)),
                 )
             } else {
                 listOf(
-                    Color.White.copy(alpha = fillAlpha),
-                    Color.White.copy(alpha = (fillAlpha * 0.82f).coerceAtMost(0.96f)),
+                    Color.White.copy(alpha = (fillAlpha * 1.04f).coerceAtMost(0.76f)),
+                    Color(0xFFF4F5F8).copy(alpha = (fillAlpha * 0.86f).coerceAtLeast(0.10f)),
                 )
             },
         )
     }
 
-    // Depth Effect: sheen reflection angle & physical depth
     val sheenAlpha = if (dark) {
-        (0.04f + 0.35f * glassDepthEffect).coerceIn(0.02f, 0.45f)
+        (0.03f + 0.24f * config.depthEffect).coerceIn(0.02f, 0.30f)
     } else {
-        (0.20f + 0.65f * glassDepthEffect).coerceIn(0.15f, 0.88f)
+        (0.14f + 0.44f * config.depthEffect).coerceIn(0.10f, 0.62f)
     }
     val sheen = remember(sheenAlpha) {
         Brush.linearGradient(
@@ -316,85 +342,84 @@ fun Modifier.liquidGlass(
         )
     }
 
-    // Highlight Opacity (0% -> 100%): specular glass rim stroke alpha 0.0f -> 0.85f
-    val rimTopAlpha = (glassHighlightOpacity * 0.85f).coerceIn(0f, 0.85f)
-    val rimBottomAlpha = (glassHighlightOpacity * 0.22f).coerceIn(0f, 0.25f)
-    val rim = remember(dark, rimTopAlpha, rimBottomAlpha) {
-        Brush.verticalGradient(
-            colors = if (dark) {
-                listOf(Color.White.copy(alpha = rimTopAlpha), Color.White.copy(alpha = rimBottomAlpha))
-            } else {
-                listOf(Color.White.copy(alpha = rimTopAlpha), Color.Black.copy(alpha = rimBottomAlpha))
-            },
-        )
-    }
-
-    // Fallback if hardware RenderEffect is not supported or reduceDynamicBlur is requested:
-    // Render the complete multi-layered glass surface so it looks like genuine glass without shader pass
-    if (!isGlassSupported() || reduceDynamicBlur) {
+    if (!isGlassSupported() || config.reduceDynamicBlur) {
+        val rimTopAlpha = (config.highlightOpacity * 0.72f).coerceIn(0f, 0.72f)
+        val rimBottomAlpha = (config.highlightOpacity * 0.18f).coerceIn(0f, 0.22f)
+        val fallbackRim = remember(dark, rimTopAlpha, rimBottomAlpha) {
+            Brush.verticalGradient(
+                colors = if (dark) {
+                    listOf(Color.White.copy(alpha = rimTopAlpha), Color.White.copy(alpha = rimBottomAlpha))
+                } else {
+                    listOf(Color.White.copy(alpha = rimTopAlpha), Color.Black.copy(alpha = rimBottomAlpha))
+                },
+            )
+        }
         return this
             .clip(shape)
             .background(fill)
             .then(
-                if (frostedGlass) {
-                    Modifier.background(if (dark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.35f))
+                if (config.frostedGlass) {
+                    Modifier.background(if (dark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.24f))
                 } else if (surfaceTint != null) {
                     Modifier.background(surfaceTint)
-                } else Modifier
+                } else {
+                    Modifier
+                },
             )
             .background(sheen)
-            .border(width = 1.dp, brush = rim, shape = shape)
+            .border(width = 0.85.dp, brush = fallbackRim, shape = shape)
     }
 
-    val backdrop = LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
     val density = LocalDensity.current
-    val resolutionScale = GLASS_RESOLUTION_SCALE
-    // Blur Radius (0% -> 100%): 0.dp -> 36.dp
-    val blurRadiusDp = if (reduceDynamicBlur) 0f else (36f * glassBlurPercentage).coerceIn(0f, 36f)
-    val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
+    val resolutionScale = if (config.glassPerformance) FROST_RESOLUTION_SCALE else GLASS_RESOLUTION_SCALE
+    val blurPx = with(density) { config.blurRadiusDp().dp.toPx() } * resolutionScale
+    val lensHeightPx = with(density) { config.effectiveLensHeightDp().dp.toPx() } * resolutionScale
+    val lensAmountPx = with(density) { config.effectiveLensAmountDp().dp.toPx() } * resolutionScale
+    val saturation = (0.75f + 1.15f * config.vibrancy).coerceIn(0.75f, 1.9f)
+    val shouldRefract = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        !config.glassPerformance &&
+        config.refraction > 0.02f &&
+        (lensHeightPx > 0.5f || lensAmountPx > 0.5f)
 
-    // Lens Refraction Height & Amount (0% -> 100%): scales optical edge bend and convex magnification
-    val lensHeightPx = with(density) { (LENS_MAX_DP * glassLensRefractionHeight).dp.toPx() } * resolutionScale
-    val lensAmountPx = with(density) { (LENS_MAX_DP * glassLensRefractionAmount).dp.toPx() } * resolutionScale
-
-    // Vibrancy (0% -> 100%): saturation 0.6f -> 2.0f
-    val saturation = (0.6f + 1.4f * glassVibrancy).coerceIn(0.6f, 2.0f)
-
-    return this
-        .drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                colorControls(saturation = saturation)
-                blur(blurPx)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    lens(
-                        refractionHeight = lensHeightPx,
-                        refractionAmount = lensAmountPx,
-                        depthEffect = glassDepthEffect > 0.05f,
-                        chromaticAberration = glassChromaticAberration,
-                    )
-                }
-            },
-            highlight = { Highlight.Default.copy(alpha = glassHighlightOpacity) },
-            shadow = { Shadow.Default.copy(alpha = (glassDepthEffect * 1.5f).coerceIn(0f, 1f)) },
-            onDrawSurface = {
-                drawRect(fill)
-                if (frostedGlass) {
-                    drawRect(if (dark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.35f))
-                } else if (surfaceTint != null) {
-                    drawRect(surfaceTint)
-                }
-                if (glassVibrancy > 0.05f) {
-                    val bleedAlpha = ((glassVibrancy - 0.05f) * 0.06f).coerceIn(0f, 0.06f)
-                    val liftColor = surfaceTint ?: Color.White
-                    drawRect(liftColor.copy(alpha = bleedAlpha))
-                }
-                drawRect(sheen)
-            },
-            exportedBackdrop = exportedBackdrop,
-            backdropScale = resolutionScale,
-        )
-        .border(width = 1.dp, brush = rim, shape = shape)
+    return this.drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            colorControls(saturation = saturation)
+            if (blurPx > 0.25f) blur(blurPx)
+            if (shouldRefract) {
+                lens(
+                    refractionHeight = lensHeightPx,
+                    refractionAmount = lensAmountPx,
+                    depthEffect = config.depthEffect > 0.05f,
+                    chromaticAberration = config.chromaticAberration,
+                )
+            }
+        },
+        highlight = { Highlight.Default.copy(alpha = config.highlightOpacity.coerceIn(0f, 1f)) },
+        shadow = { Shadow.Default.copy(alpha = (config.depthEffect * 0.9f).coerceIn(0f, 0.9f)) },
+        onDrawSurface = {
+            drawRect(fill)
+            if (config.frostedGlass) {
+                drawRect(if (dark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.18f))
+            }
+            if (surfaceTint != null) {
+                drawRect(surfaceTint)
+            }
+            if (config.adaptiveContrast) {
+                drawRect(
+                    if (dark) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.12f),
+                )
+            }
+            if (config.vibrancy > 0.05f) {
+                val bleedAlpha = ((config.vibrancy - 0.05f) * 0.045f).coerceIn(0f, 0.045f)
+                val liftColor = surfaceTint ?: Color.White
+                drawRect(liftColor.copy(alpha = bleedAlpha))
+            }
+            drawRect(sheen)
+        },
+        exportedBackdrop = exportedBackdrop,
+        backdropScale = resolutionScale,
+    )
 }

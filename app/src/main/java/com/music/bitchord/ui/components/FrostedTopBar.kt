@@ -37,12 +37,15 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.music.bitchord.ui.theme.UiStyleMode
+import com.music.bitchord.ui.theme.currentUiStyleMode
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -353,13 +356,12 @@ private fun ArtworkPageBackButton(
     hazeState: HazeState?,
     modifier: Modifier = Modifier,
 ) {
-    val shape = CircleShape
+    val uiMode = currentUiStyleMode()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val contentColor = if (useLiquidGlass && !reduceDynamicBlur) {
-        glassContentColor()
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    val useLiquidGlass = uiMode.isGlass && LocalLiquidGlassEnabled.current && isGlassSupported()
+    val contentColor = when {
+        useLiquidGlass && !reduceDynamicBlur -> glassContentColor()
+        else -> MaterialTheme.colorScheme.onSurface
     }
 
     IconButton(
@@ -383,27 +385,29 @@ private fun ArtworkPageActions(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val uiMode = currentUiStyleMode()
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val useLiquidGlass = uiMode.isGlass && LocalLiquidGlassEnabled.current && isGlassSupported()
+    val contentColor = if (useLiquidGlass && !reduceDynamicBlur) {
+        glassContentColor()
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
     ActionsRow(
         modifier = modifier
             .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
-            // Keep the right edge fixed while a new action opens room to its
-            // left. The surface itself therefore grows instead of jumping to
-            // its new width in a single frame.
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow,
                 ),
             )
-            // One profile target with no inset is a true circle, the back
-            // button's size. Once another action exists, Apple's inset opens at
-            // both ends. This is layout padding inside the surface, not an
-            // outer margin, so BAR_GUTTER remains unchanged.
             .artworkActionEdgePadding(),
     ) {
-        // Apple's pill is as tall as its back button, 44pt, where the actions'
-        // own 48dp touch targets stood it 4dp taller than the circle beside it.
-        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides TOP_CONTROL_SIZE) {
+        CompositionLocalProvider(
+            LocalMinimumInteractiveComponentSize provides TOP_CONTROL_SIZE,
+            LocalContentColor provides contentColor,
+        ) {
             content()
         }
     }
@@ -490,26 +494,40 @@ private fun artworkPageSurface(
     shape: CornerBasedShape,
     hazeState: HazeState?,
 ): Modifier {
+    val uiMode = currentUiStyleMode()
     val container = MaterialTheme.colorScheme.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val useLiquidGlass = uiMode.isGlass && LocalLiquidGlassEnabled.current && isGlassSupported()
 
-    return Modifier
-        .clip(shape)
-        .then(
-            when {
-                useLiquidGlass -> Modifier.liquidGlass(shape)
-                reduceDynamicBlur || hazeState == null -> Modifier.background(container)
-                else -> Modifier.optimizedHazeEffect(
-                    state = hazeState,
-                    style = HazeMaterials.regular(container),
-                )
-            },
-        )
-        // Keep the same explicit hairline as FloatingBottomBar. Liquid glass
-        // also has its refractive highlight, but the navbar retains this edge
-        // so these surfaces do as well.
-        .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+    if (useLiquidGlass) {
+        // Hardware liquidGlass renders its own Highlight rim; adding an extra
+        // border creates a double-rim artifact.
+        return Modifier.liquidGlass(shape)
+    }
+
+    return when (uiMode) {
+        UiStyleMode.RETRO_HARDWARE -> Modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), shape)
+        UiStyleMode.MATERIAL_EXPRESSIVE -> Modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), shape)
+        UiStyleMode.LIQUID_GLASS -> Modifier
+            .clip(shape)
+            .then(
+                if (reduceDynamicBlur || hazeState == null) {
+                    Modifier.background(container)
+                } else {
+                    Modifier.optimizedHazeEffect(
+                        state = hazeState,
+                        style = HazeMaterials.regular(container),
+                    )
+                },
+            )
+            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+    }
 }
 
 /**

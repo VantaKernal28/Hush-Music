@@ -37,7 +37,12 @@ import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.components.contextClick
+import com.music.bitchord.ui.components.expressive.expressiveClickable
 import com.music.bitchord.ui.components.longPressMenuClickable
+import com.music.bitchord.ui.components.thumbnailBorder
+import com.music.bitchord.ui.theme.currentUiStyleMode
+import com.music.bitchord.ui.theme.hushSurfaceCard
+import com.music.bitchord.ui.theme.rememberHushModeTokens
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import com.music.bitchord.ui.components.ShelfRow
@@ -134,6 +139,7 @@ fun LibraryScreen(
     showTitle: Boolean = true,
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
+    val uiMode = currentUiStyleMode()
     val onDevice = stringResource(Res.string.on_device)
     PullToRefresh(
         refreshing = refreshing,
@@ -159,7 +165,9 @@ fun LibraryScreen(
                             style = MaterialTheme.typography.displayLarge,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
-                        RetroLibraryCassetteBanner()
+                        if (uiMode.isRetro) {
+                            RetroLibraryCassetteBanner()
+                        }
                     }
                 }
             }
@@ -399,7 +407,7 @@ internal fun LibraryGridShelf(
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
             items(visibleItems) { item ->
-                CassetteShelfCard(
+                LibraryShelfCard(
                     item = item,
                     onClick = { onItemClick(item) },
                     onLongPress = { onItemLongPress(item) },
@@ -456,7 +464,7 @@ fun LibraryGridPage(
                 }
             }
             items(sortedShelf.items, key = { it.browseId ?: it.title }) { item ->
-                CassetteShelfCard(
+                LibraryShelfCard(
                     item = item,
                     onClick = { onItemClick(item) },
                     onLongPress = { onItemLongPress(item) },
@@ -495,6 +503,121 @@ private fun HomeShelf.sortedForLibrary(sort: LibrarySort): HomeShelf = when (sor
     LibrarySort.TITLE_DESC -> copy(
         items = items.sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.title }),
     )
+}
+
+/**
+ * Mode-aware Library card:
+ * - Retro Hardware Mode renders the physical cassette card ([CassetteShelfCard]).
+ * - Material Expressive uses sculptural tonal containers and spring squish touch feedback.
+ * - Liquid Glass renders edge-to-edge sleeve art with crisp subtle chrome.
+ */
+@Composable
+private fun LibraryShelfCard(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+    modifier: Modifier = Modifier.width(SHELF_CARD_WIDTH),
+    isPinned: Boolean = false,
+) {
+    val uiMode = currentUiStyleMode()
+    if (uiMode.isRetro) {
+        CassetteShelfCard(
+            item = item,
+            onClick = onClick,
+            onLongPress = onLongPress,
+            modifier = modifier,
+            isPinned = isPinned,
+        )
+        return
+    }
+    val tokens = rememberHushModeTokens(uiMode)
+    val interactionModifier = if (uiMode.isMaterial) {
+        modifier
+            .expressiveClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress)
+    } else {
+        modifier
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress)
+    }
+
+    Column(
+        modifier = interactionModifier.then(
+            if (uiMode.isMaterial) {
+                Modifier
+                    .hushSurfaceCard(
+                        tokens = tokens,
+                        shape = tokens.cardOuterShape,
+                        fillColor = tokens.containerColor.copy(alpha = 0.65f),
+                    )
+                    .padding(8.dp)
+            } else {
+                Modifier
+            },
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(tokens.cardInnerShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .then(
+                    if (uiMode.isGlass) Modifier.thumbnailBorder(tokens.cardInnerShape)
+                    else Modifier.border(tokens.borderWidth, tokens.borderBrush, tokens.cardInnerShape),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (item.thumbnailUrl.isNullOrBlank()) {
+                Icon(
+                    imageVector = Icons.Rounded.LibraryMusic,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.size(30.dp),
+                )
+            } else {
+                AsyncImage(
+                    model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (isPinned) {
+                Text(
+                    text = stringResource(Res.string.pinned),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(7.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(if (uiMode.isMaterial) 9.dp else 8.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        item.subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+            Text(
+                text = sub,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 /**

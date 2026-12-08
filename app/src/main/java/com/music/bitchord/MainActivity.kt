@@ -85,7 +85,9 @@ import com.music.bitchord.ui.LocalMaterialUiMode
 import com.music.bitchord.ui.LocalRetroMode
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.components.LocalAppBackdrop
+import com.music.bitchord.ui.components.LocalLiquidGlassConfig
 import com.music.bitchord.ui.components.LocalLiquidGlassEnabled
+import com.music.bitchord.ui.components.rememberLiquidGlassConfig
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.bitchord.ui.components.handleDacVolumeKey
@@ -168,9 +170,11 @@ class MainActivity : AppCompatActivity() {
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                 val materialUiMode by AppSettings.materialUiMode.collectAsStateWithLifecycle()
                 val retroMode by AppSettings.retroMode.collectAsStateWithLifecycle()
+                val glassConfig = rememberLiquidGlassConfig()
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides (liquidGlassEnabled && !materialUiMode && !retroMode),
+                    LocalLiquidGlassConfig provides glassConfig,
                     LocalAppBackdrop provides appBackdrop,
                     LocalMaterialUiMode provides (materialUiMode && !retroMode),
                     LocalRetroMode provides retroMode,

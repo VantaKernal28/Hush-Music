@@ -122,51 +122,46 @@ fun GlassNavBar(
     val contentColor = glassContentColor()
     val primaryAccent = MaterialTheme.colorScheme.primary
     val selectedColor = primaryAccent
-    val unselectedColor = if (isDark) Color.White.copy(alpha = 0.72f) else Color(0xFF1A1A1E).copy(alpha = 0.65f)
-    val indicatorTint = primaryAccent.copy(alpha = if (isDark) 0.28f else 0.18f)
+    val unselectedColor = contentColor.copy(alpha = if (isDark) 0.70f else 0.68f)
+    val indicatorTint = glassIndicatorColor()
     val haptics = rememberHaptics()
 
-    // The tab content lambdas below are captured once per contentKey and held
-    // until it changes, so a click handler that reached back to this call's
-    // `onTabSelected` would go stale the moment anything it closes over moved.
-    // Held through a state that is always current instead, which also keeps the
-    // handler out of the key.
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
-
-    // Search is the odd one out in the iOS 26 layout: a circle of its own beside
-    // the pill rather than a quarter of it. It is the last tab in BitChord's
-    // order, which is where the shape wants it anyway.
     val standaloneIndex = tabs.lastIndex
 
+    val liquidGlassActive = LocalLiquidGlassEnabled.current && isGlassSupported()
     val glassNavBarEnabled by AppSettings.glassNavBarEnabled.collectAsStateWithLifecycle()
     val glassMiniPlayerEnabled by AppSettings.glassMiniPlayerEnabled.collectAsStateWithLifecycle()
 
-    // Dynamic surfaces responding to Liquid Glass PER COMPONENT settings
+    val fallbackBg = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+    val fallbackEdge = if (isDark) GLASS_EDGE_COLOR else Color.Black.copy(alpha = 0.08f)
+
+    // Dynamic surfaces responding cleanly to Liquid Glass & Light/Dark contrast
     val navBarSurface: @Composable () -> Modifier = {
-        if (glassNavBarEnabled) {
+        if (liquidGlassActive && glassNavBarEnabled) {
             Modifier.liquidGlass(
                 shape = pillShape,
-                surfaceTint = if (isDark) primaryAccent.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.72f),
+                surfaceTint = if (isDark) primaryAccent.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.12f),
             )
         } else {
             Modifier
                 .clip(pillShape)
-                .background(MaterialTheme.colorScheme.surface)
-                .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, pillShape)
+                .background(fallbackBg)
+                .border(GLASS_EDGE_WIDTH, fallbackEdge, pillShape)
         }
     }
 
     val miniPlayerSurface: @Composable () -> Modifier = {
-        if (glassMiniPlayerEnabled) {
+        if (liquidGlassActive && glassMiniPlayerEnabled) {
             Modifier.liquidGlass(
                 shape = pillShape,
-                surfaceTint = if (isDark) primaryAccent.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.72f),
+                surfaceTint = if (isDark) primaryAccent.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.12f),
             )
         } else {
             Modifier
                 .clip(pillShape)
-                .background(MaterialTheme.colorScheme.surface)
-                .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, pillShape)
+                .background(fallbackBg)
+                .border(GLASS_EDGE_WIDTH, fallbackEdge, pillShape)
         }
     }
 

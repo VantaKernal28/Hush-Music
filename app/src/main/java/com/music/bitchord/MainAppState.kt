@@ -148,6 +148,7 @@ internal class MainChromeState(
     var progressiveBlur by mutableStateOf(false)
     var expressiveUiEnabled by mutableStateOf(true)
     var materialUiMode by mutableStateOf(false)
+    var retroMode by mutableStateOf(false)
     var modeMorphScale by mutableStateOf(1f)
     var modeMorphBlur by mutableStateOf(0.dp)
     var modeMorphAlpha by mutableStateOf(1f)
@@ -176,17 +177,22 @@ internal fun rememberMainChromeState(appBackdrop: LayerBackdrop): MainChromeStat
         )
     }
 
-    val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val expressiveUiEnabled by AppSettings.expressiveUiEnabled.collectAsStateWithLifecycle()
-    val materialUiMode by AppSettings.materialUiMode.collectAsStateWithLifecycle()
+    val rawMaterialUiMode by AppSettings.materialUiMode.collectAsStateWithLifecycle()
+    val retroMode by AppSettings.retroMode.collectAsStateWithLifecycle()
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val uiMode = com.music.bitchord.ui.theme.UiStyleMode.resolve(rawMaterialUiMode, retroMode)
+    val glassActive = LocalLiquidGlassEnabled.current && uiMode.isGlass && isGlassSupported()
 
     var isFirstModeCheck by remember { mutableStateOf(true) }
     var modeMorphing by remember { mutableStateOf(false) }
-    LaunchedEffect(materialUiMode) {
+    LaunchedEffect(uiMode, reduceAnimation) {
         if (isFirstModeCheck) {
             isFirstModeCheck = false
+        } else if (reduceAnimation) {
+            modeMorphing = false
         } else {
             modeMorphing = true
             delay(280)
@@ -194,17 +200,17 @@ internal fun rememberMainChromeState(appBackdrop: LayerBackdrop): MainChromeStat
         }
     }
     val modeMorphScale by animateFloatAsState(
-        targetValue = if (modeMorphing) 0.97f else 1f,
+        targetValue = if (modeMorphing && !reduceAnimation) 0.97f else 1f,
         animationSpec = spring(dampingRatio = 0.80f, stiffness = 380f),
         label = "ModeMorphScale",
     )
     val modeMorphBlur by animateDpAsState(
-        targetValue = if (modeMorphing) 10.dp else 0.dp,
+        targetValue = if (modeMorphing && !reduceAnimation) 10.dp else 0.dp,
         animationSpec = tween(durationMillis = 220),
         label = "ModeMorphBlur",
     )
     val modeMorphAlpha by animateFloatAsState(
-        targetValue = if (modeMorphing) 0.84f else 1f,
+        targetValue = if (modeMorphing && !reduceAnimation) 0.84f else 1f,
         animationSpec = tween(durationMillis = 220),
         label = "ModeMorphAlpha",
     )
@@ -213,7 +219,8 @@ internal fun rememberMainChromeState(appBackdrop: LayerBackdrop): MainChromeStat
     state.reduceDynamicBlur = reduceDynamicBlur
     state.progressiveBlur = progressiveBlur
     state.expressiveUiEnabled = expressiveUiEnabled
-    state.materialUiMode = materialUiMode
+    state.materialUiMode = uiMode.isMaterial
+    state.retroMode = uiMode.isRetro
     state.modeMorphScale = modeMorphScale
     state.modeMorphBlur = modeMorphBlur
     state.modeMorphAlpha = modeMorphAlpha

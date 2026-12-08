@@ -67,7 +67,6 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.ContinuousCornerShape
 import com.music.bitchord.ui.components.HushCenteredCard
 import com.music.bitchord.ui.components.expressive.expressiveClickable
-import com.music.bitchord.ui.components.expressive.m3eSquish
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -203,8 +202,7 @@ fun AiPlaylistMakerSheet(
                                 if (customPrompt.isNotBlank()) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.surfaceVariant,
                             )
-                            .m3eSquish()
-                            .clickable(enabled = customPrompt.isNotBlank() && !isGenerating) {
+                            .expressiveClickable(enabled = customPrompt.isNotBlank() && !isGenerating) {
                                 shuffleSeed = 0
                                 generatePlaylist(customPrompt)
                             },

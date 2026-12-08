@@ -3,14 +3,15 @@ package com.music.bitchord.ui.screens
 import com.music.bitchord.ui.components.trackArtSize
 import com.music.bitchord.ui.components.contextClick
 import com.music.bitchord.ui.AppUi
-import com.music.bitchord.ui.LocalMaterialUiMode
-import com.music.bitchord.ui.LocalRetroMode
 import com.music.bitchord.ui.components.expressive.M3EShapes
 import com.music.bitchord.ui.components.expressive.m3eRotating
 import com.music.bitchord.ui.components.expressive.m3eBreathing
 import com.music.bitchord.ui.components.expressive.expressiveClickable
-import com.music.bitchord.ui.components.expressive.m3eSquish
 import com.music.bitchord.ui.components.expressive.AnimatedEqualizerIndicator
+import com.music.bitchord.ui.theme.UiStyleMode
+import com.music.bitchord.ui.theme.currentUiStyleMode
+import com.music.bitchord.ui.theme.hushSurfaceCard
+import com.music.bitchord.ui.theme.rememberHushModeTokens
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -88,10 +89,10 @@ import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.rounded.Storage
 import com.music.bitchord.ui.icons.BitChordIcons
 import coil3.compose.AsyncImage
@@ -127,6 +128,33 @@ private val HOME_TITLE_LIFT = 28.dp
 
 private const val RECENTS_TITLE = "Recents"
 private const val RECENT_TRACKS_PER_COLUMN = 4
+
+internal enum class HomeFeedCategory(val label: String) {
+    ALL("All"),
+    SONGS("Songs"),
+    MIXES("Albums & Mixes"),
+    VIDEOS("Videos"),
+}
+
+internal fun HomeShelf.matchesCategory(category: HomeFeedCategory): Boolean = when (category) {
+    HomeFeedCategory.ALL -> true
+    HomeFeedCategory.SONGS -> layout == ShelfLayout.LIST || items.any { it.videoId != null && !it.isVideo }
+    HomeFeedCategory.MIXES -> items.any { it.browseId != null }
+    HomeFeedCategory.VIDEOS -> items.any { it.isVideo }
+}
+
+internal fun List<HomeShelf>.availableCategories(): List<HomeFeedCategory> {
+    if (isEmpty()) return listOf(HomeFeedCategory.ALL)
+    return buildList {
+        add(HomeFeedCategory.ALL)
+        if (any { it.matchesCategory(HomeFeedCategory.SONGS) }) add(HomeFeedCategory.SONGS)
+        if (any { it.matchesCategory(HomeFeedCategory.MIXES) }) add(HomeFeedCategory.MIXES)
+        if (any { it.matchesCategory(HomeFeedCategory.VIDEOS) }) add(HomeFeedCategory.VIDEOS)
+    }
+}
+
+internal fun List<HomeShelf>.filterByCategory(category: HomeFeedCategory): List<HomeShelf> =
+    if (category == HomeFeedCategory.ALL) this else filter { it.matchesCategory(category) }
 
 private fun List<ShelfItem>.playingItemMatcher(song: Song?): (ShelfItem) -> Boolean {
     song ?: return { false }
@@ -210,7 +238,13 @@ fun HomeScreen(
         state = pullState,
         modifier = modifier,
     ) {
-        val isM3E = LocalMaterialUiMode.current
+        val uiMode = currentUiStyleMode()
+        val isM3E = uiMode.isMaterial
+        val categories = remember(state) {
+            (state as? UiState.Success)?.data?.availableCategories() ?: listOf(HomeFeedCategory.ALL)
+        }
+        var selectedCategory by remember { mutableStateOf(HomeFeedCategory.ALL) }
+        if (selectedCategory !in categories) selectedCategory = HomeFeedCategory.ALL
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -245,6 +279,9 @@ fun HomeScreen(
                         heroArtworkUri = heroArt,
                         onShuffleMix = onShuffleMix,
                         onHeroMixClick = onHeroMixClick,
+                        categories = categories,
+                        selectedCategory = selectedCategory,
+                        onCategorySelected = { selectedCategory = it },
                     )
                 }
             }
@@ -286,8 +323,11 @@ fun HomeScreen(
                     if (recentlyPlayedLoading) {
                         recentlyPlayedSkeleton()
                     }
+                    val visibleShelves = remember(state.data, selectedCategory) {
+                        state.data.filterByCategory(selectedCategory)
+                    }
                     itemsIndexedShelves(
-                        shelves = state.data,
+                        shelves = visibleShelves,
                         onMoodClick = onMoodClick,
                         onMoodsShowAll = onMoodsShowAll,
                         onItemClick = onItemClick,
@@ -350,6 +390,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
                     RecentQuickGrid(
                         items = shelf.items,
                         onItemClick = openItem,
+                        onItemLongPress = onItemLongPress,
                         currentSong = currentSong,
                         isPlaying = isPlaying,
                     )
@@ -473,12 +514,14 @@ fun CompactTrackRow(
     /** A music video: its thumbnail at 16:9 rather than squared off. */
     isVideo: Boolean = false,
 ) {
-    val isM3E = LocalMaterialUiMode.current
-    val isRetro = LocalRetroMode.current
-    val trackShape = when {
-        isRetro -> RoundedCornerShape(8.dp)
-        isM3E -> RoundedCornerShape(16.dp)
-        else -> RoundedCornerShape(10.dp)
+    val uiMode = currentUiStyleMode()
+    val tokens = rememberHushModeTokens(uiMode)
+    val isM3E = uiMode.isMaterial
+    val isRetro = uiMode.isRetro
+    val trackShape = when (uiMode) {
+        UiStyleMode.RETRO_HARDWARE -> tokens.cardInnerShape
+        UiStyleMode.MATERIAL_EXPRESSIVE -> RoundedCornerShape(16.dp)
+        UiStyleMode.LIQUID_GLASS -> RoundedCornerShape(10.dp)
     }
 
     Row(
@@ -576,11 +619,15 @@ fun CompactTrackRow(
 private fun RecentQuickGrid(
     items: List<ShelfItem>,
     onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)? = null,
     currentSong: Song?,
     isPlaying: Boolean,
 ) {
     val quickItems = items.take(6)
     if (quickItems.isEmpty()) return
+    val uiMode = currentUiStyleMode()
+    val tokens = rememberHushModeTokens(uiMode)
+    val isM3E = uiMode.isMaterial
 
     Column(
         modifier = Modifier
@@ -596,16 +643,33 @@ private fun RecentQuickGrid(
             ) {
                 pair.forEach { item ->
                     val isCurrent = item.videoId != null && item.videoId == currentSong?.videoId
-                    val isM3E = LocalMaterialUiMode.current
+                    val tileHeight = if (isM3E) 62.dp else 56.dp
+                    val tileShape = tokens.quickTileShape
+                    val interactionMod = if (isM3E) {
+                        Modifier.expressiveClickable(
+                            onClick = { onItemClick(item) },
+                            onLongClick = onItemLongPress?.let { { it(item) } },
+                        )
+                    } else {
+                        Modifier.longPressMenuClickable(
+                            onClick = { onItemClick(item) },
+                            onLongClick = onItemLongPress?.let { { it(item) } },
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(if (isM3E) 62.dp else 56.dp)
-                            .clip(if (isM3E) RoundedCornerShape(18.dp) else RoundedCornerShape(6.dp))
-                            .background(if (isM3E) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceVariant)
-                            .then(
-                                if (isM3E) Modifier.expressiveClickable { onItemClick(item) }
-                                else Modifier.clickable { onItemClick(item) }
+                            .height(tileHeight)
+                            .then(interactionMod)
+                            .contextClick(onItemLongPress?.let { { it(item) } })
+                            .hushSurfaceCard(
+                                tokens = tokens,
+                                shape = tileShape,
+                                fillColor = when (uiMode) {
+                                    UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                    UiStyleMode.RETRO_HARDWARE -> MaterialTheme.colorScheme.surfaceContainer
+                                    UiStyleMode.LIQUID_GLASS -> tokens.containerColor
+                                },
                             ),
                     ) {
                         Row(
@@ -617,8 +681,8 @@ private fun RecentQuickGrid(
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(if (isM3E) 62.dp else 56.dp)
-                                    .clip(if (isM3E) RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp) else RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp)),
+                                    .size(tileHeight)
+                                    .clip(tileShape),
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(
@@ -651,7 +715,7 @@ private fun RecentQuickGrid(
 }
 
 /**
- * Spotify-inspired personalized greeting header with Hush branding & category pills.
+ * Personalized greeting / M3E hero mix header with dynamic category filter pills.
  */
 @Composable
 private fun HomeTitle(
@@ -663,6 +727,9 @@ private fun HomeTitle(
     heroArtworkUri: String? = null,
     onShuffleMix: (() -> Unit)? = null,
     onHeroMixClick: (() -> Unit)? = null,
+    categories: List<HomeFeedCategory> = listOf(HomeFeedCategory.ALL),
+    selectedCategory: HomeFeedCategory = HomeFeedCategory.ALL,
+    onCategorySelected: (HomeFeedCategory) -> Unit = {},
 ) {
     val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
     val name = listenerName?.takeIf { it.isNotBlank() && it != "Listener" }
@@ -692,19 +759,17 @@ private fun HomeTitle(
         val seed = (System.currentTimeMillis() / (1000 * 60 * 30)).toInt()
         prompts[kotlin.math.abs(seed) % prompts.size]
     }
-    var selectedFilter by remember { mutableStateOf("All") }
 
-    val isM3E = LocalMaterialUiMode.current
+    val uiMode = currentUiStyleMode()
+    val reduceAnimation by com.music.bitchord.ui.player.PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
-    if (isM3E) {
+    if (uiMode.isMaterial) {
         Column(
-            modifier = modifier
-                .statusBarsPadding()
-                .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+            modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(6.dp))
 
-            // Hero Mix Bento Block: Asymmetric M3E Bento card featuring stacked "Your Mix", large circular/scalloped Shuffle button, and rotating M3E shape framing mix artwork
+            // Hero Mix Bento Block: "Your Mix", scalloped Shuffle action, and rotating artwork container
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -749,14 +814,12 @@ private fun HomeTitle(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(16.dp))
-                        // Large Expressive Circular/Scalloped Shuffle Action Button
                         Box(
                             modifier = Modifier
                                 .size(56.dp)
                                 .clip(M3EShapes.Scallop12)
                                 .background(MaterialTheme.colorScheme.primary)
-                                .m3eSquish()
-                                .clickable { (onShuffleMix ?: onHeroMixClick)?.invoke() },
+                                .expressiveClickable { (onShuffleMix ?: onHeroMixClick)?.invoke() },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -770,43 +833,48 @@ private fun HomeTitle(
 
                     Spacer(Modifier.width(16.dp))
 
-                    // Vibrant rotating M3E geometric shape framing active mix artwork (zero overlapping notes)
                     val heroArtShapeName by com.music.bitchord.ui.player.PlayerSettings.expressiveAlbumArtShape.collectAsStateWithLifecycle()
-                    val heroArtShape = com.music.bitchord.ui.components.expressive.M3EShapes.fromName(heroArtShapeName)
-                    val heroTransition = rememberInfiniteTransition(label = "heroArtSpin")
-                    val heroRotation by heroTransition.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 360f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 24000, easing = LinearEasing),
-                            repeatMode = RepeatMode.Restart,
-                        ),
-                        label = "heroArtRotation",
-                    )
+                    val heroArtShape = M3EShapes.fromName(heroArtShapeName)
+                    val shouldSpin = !reduceAnimation
+                    val heroRotation = if (shouldSpin) {
+                        val heroTransition = rememberInfiniteTransition(label = "heroArtSpin")
+                        val deg by heroTransition.animateFloat(
+                            initialValue = 0f,
+                            targetValue = 360f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(durationMillis = 24000, easing = LinearEasing),
+                                repeatMode = RepeatMode.Restart,
+                            ),
+                            label = "heroArtRotation",
+                        )
+                        deg
+                    } else {
+                        0f
+                    }
 
                     Box(
                         modifier = Modifier
                             .size(110.dp)
-                            .m3eSquish()
                             .graphicsLayer { rotationZ = heroRotation }
                             .clip(heroArtShape)
                             .background(MaterialTheme.colorScheme.primaryContainer)
                             .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), heroArtShape)
-                            .clickable { onHeroMixClick?.invoke() },
+                            .expressiveClickable { onHeroMixClick?.invoke() },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (!heroArtworkUri.isNullOrBlank()) {
                             AsyncImage(
                                 model = heroArtworkUri,
                                 contentDescription = "Mix Artwork",
-                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                contentScale = ContentScale.Crop,
                                 alignment = Alignment.Center,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
                                         rotationZ = -heroRotation
-                                        scaleX = 1.42f
-                                        scaleY = 1.42f
+                                        val s = if (shouldSpin) 1.06f else 1f
+                                        scaleX = s
+                                        scaleY = s
                                     },
                             )
                         } else {
@@ -821,55 +889,53 @@ private fun HomeTitle(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
-
-            // Expressive Filter & Mood Pills with leading icons and spring selection states (17638.jpg / 17640.jpg / 21755.jpg)
-            val filters = listOf(
-                Pair("All", Icons.Rounded.Folder),
-                Pair("Music", Icons.Rounded.LibraryMusic),
-                Pair("Podcasts", Icons.Rounded.GraphicEq),
-                Pair("Made For You", Icons.Rounded.Favorite),
-            )
-
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(filters) { (label, icon) ->
-                    val active = selectedFilter == label
-                    val pillBg = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-                    val pillFg = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                    Box(
-                        modifier = Modifier
-                            .wrapContentWidth()
-                            .clip(CircleShape)
-                            .background(pillBg)
-                            .m3eSquish()
-                            .clickable { selectedFilter = label }
-                            .padding(horizontal = 16.dp, vertical = 9.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Row(
-                            modifier = Modifier.wrapContentWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            if (categories.size > 1) {
+                Spacer(Modifier.height(14.dp))
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(categories) { category ->
+                        val active = selectedCategory == category
+                        val pillBg = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                        val pillFg = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        val icon = when (category) {
+                            HomeFeedCategory.ALL -> Icons.Rounded.Folder
+                            HomeFeedCategory.SONGS -> Icons.Rounded.LibraryMusic
+                            HomeFeedCategory.MIXES -> Icons.Rounded.GraphicEq
+                            HomeFeedCategory.VIDEOS -> Icons.Rounded.PlayArrow
+                        }
+                        Box(
+                            modifier = Modifier
+                                .wrapContentWidth()
+                                .clip(CircleShape)
+                                .background(pillBg)
+                                .expressiveClickable { onCategorySelected(category) }
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = pillFg,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                color = pillFg,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
+                            Row(
+                                modifier = Modifier.wrapContentWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = pillFg,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = category.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = pillFg,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
@@ -877,12 +943,10 @@ private fun HomeTitle(
         }
     } else {
         Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp)) {
-            // Clean spacing so top-left AI pill button never overlaps greeting in Classic mode
-            Spacer(Modifier.height(52.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
+                    .padding(bottom = if (categories.size > 1) 12.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -893,32 +957,34 @@ private fun HomeTitle(
                 )
             }
 
-            val filters = listOf("All", "Music", "Podcasts", "Made For You")
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                filters.forEach { filter ->
-                    val active = selectedFilter == filter
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(
-                                if (active) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceVariant
+            if (categories.size > 1) {
+                val filterShape = if (uiMode.isRetro) RoundedCornerShape(10.dp) else CircleShape
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(categories) { category ->
+                        val active = selectedCategory == category
+                        Box(
+                            modifier = Modifier
+                                .clip(filterShape)
+                                .background(
+                                    if (active) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                )
+                                .clickable { onCategorySelected(category) }
+                                .padding(horizontal = 16.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = category.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            .clickable { selectedFilter = filter }
-                            .padding(horizontal = 16.dp, vertical = 7.dp),
-                    ) {
-                        Text(
-                            text = filter,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            color = if (active) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        }
                     }
                 }
             }
@@ -1215,14 +1281,16 @@ fun VideoShelfCard(
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
-    val isM3E = LocalMaterialUiMode.current
-    val videoShape = if (isM3E) RoundedCornerShape(22.dp) else RoundedCornerShape(12.dp)
+    val uiMode = currentUiStyleMode()
+    val tokens = rememberHushModeTokens(uiMode)
+    val isM3E = uiMode.isMaterial
+    val videoShape = tokens.videoShape
 
     Column(
         modifier = modifier
             .then(
                 if (isM3E) {
-                    Modifier.expressiveClickable(onClick = onClick)
+                    Modifier.expressiveClickable(onClick = onClick, onLongClick = onLongPress)
                 } else {
                     Modifier.longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
                 }
@@ -1397,53 +1465,40 @@ internal fun ShelfCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
-    val isM3E = LocalMaterialUiMode.current
-    val isRetro = LocalRetroMode.current
-    val expressiveUiEnabled by com.music.bitchord.ui.player.PlayerSettings.expressiveUiEnabled.collectAsStateWithLifecycle()
+    val uiMode = currentUiStyleMode()
+    val tokens = rememberHushModeTokens(uiMode)
+    val isM3E = uiMode.isMaterial
 
-    // Separate visual card architecture for Liquid Glass, Material UI (M3E), and Retro Hardware
-    val outerShape = when {
-        isRetro -> RoundedCornerShape(12.dp)
-        isM3E -> RoundedCornerShape(24.dp)
-        else -> RoundedCornerShape(20.dp)
-    }
-    val cardShape = when {
-        isRetro -> RoundedCornerShape(8.dp)
-        isM3E -> RoundedCornerShape(18.dp)
-        else -> RoundedCornerShape(16.dp)
-    }
-    val glassRim = remember {
-        Brush.linearGradient(
-            listOf(
-                Color.White.copy(alpha = 0.24f),
-                Color.White.copy(alpha = 0.05f),
-                Color.White.copy(alpha = 0.14f),
-            ),
-        )
-    }
-    val cardContainerModifier = when {
-        isRetro -> Modifier
-            .clip(outerShape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), outerShape)
+    val outerShape = tokens.cardOuterShape
+    val cardShape = tokens.cardInnerShape
+    val cardContainerModifier = when (uiMode) {
+        UiStyleMode.RETRO_HARDWARE -> Modifier
+            .hushSurfaceCard(
+                tokens = tokens,
+                shape = outerShape,
+                fillColor = MaterialTheme.colorScheme.surfaceContainer,
+            )
             .padding(8.dp)
-        isM3E -> Modifier
-            .clip(outerShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f), outerShape)
+        UiStyleMode.MATERIAL_EXPRESSIVE -> Modifier
+            .hushSurfaceCard(
+                tokens = tokens,
+                shape = outerShape,
+                fillColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            )
             .padding(8.dp)
-        else -> Modifier
-            .clip(outerShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
-            .border(1.dp, glassRim, outerShape)
-            .padding(7.dp)
+        UiStyleMode.LIQUID_GLASS -> Modifier
+    }
+    val clickModifier = if (isM3E) {
+        Modifier.expressiveClickable(onClick = onClick, onLongClick = onLongPress)
+    } else {
+        Modifier.longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
     }
 
     Column(
         modifier = modifier
-            .then(cardContainerModifier)
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-            .contextClick(onLongPress),
+            .then(clickModifier)
+            .contextClick(onLongPress)
+            .then(cardContainerModifier),
     ) {
         when (item.browseId) {
             "local:downloads" -> {

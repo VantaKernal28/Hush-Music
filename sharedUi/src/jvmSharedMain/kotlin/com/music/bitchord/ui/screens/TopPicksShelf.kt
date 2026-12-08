@@ -1,19 +1,14 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.ui.LocalMaterialUiMode
-import com.music.bitchord.ui.components.expressive.ExpressiveMotion
 import com.music.bitchord.ui.components.expressive.SquircleShape
 import com.music.bitchord.ui.components.expressive.expressiveClickable
+import com.music.bitchord.ui.theme.UiStyleMode
+import com.music.bitchord.ui.theme.currentUiStyleMode
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -290,28 +285,24 @@ private fun TopPickCard(
 ) {
     val text = cardText(pick, listenerName)
     val longPress = onLongPress?.let { { it(pick) } }
-    val isM3E = LocalMaterialUiMode.current
-    val actualShape = if (isM3E) SquircleShape(28.dp) else TopPickShape
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1.0f,
-        animationSpec = if (isM3E) ExpressiveMotion.TactilePressSpring else spring(stiffness = Spring.StiffnessMediumLow),
-        label = "topPickCardPressScale",
-    )
+    val uiMode = currentUiStyleMode()
+    val actualShape = when (uiMode) {
+        UiStyleMode.MATERIAL_EXPRESSIVE -> SquircleShape(28.dp)
+        UiStyleMode.RETRO_HARDWARE -> RoundedCornerShape(12.dp)
+        UiStyleMode.LIQUID_GLASS -> TopPickShape
+    }
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
             .aspectRatio(TOP_PICK_RATIO)
             .clip(actualShape)
             .thumbnailBorder(actualShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .then(
-                if (isM3E) {
-                    Modifier.expressiveClickable(onClick = { onClick(pick, text.title) })
+                if (uiMode.isMaterial) {
+                    Modifier.expressiveClickable(
+                        onLongClick = longPress,
+                        onClick = { onClick(pick, text.title) },
+                    )
                 } else {
                     Modifier.longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
                 }

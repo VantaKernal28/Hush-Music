@@ -49,9 +49,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -128,7 +129,7 @@ fun MaterialMenuBarSettingsSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (isDark) Color(0xFF0F0F12) else MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Column(
             modifier = Modifier
@@ -153,7 +154,11 @@ fun MaterialMenuBarSettingsSheet(
                             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                             CircleShape,
                         )
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            CircleShape,
+                        ),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -173,7 +178,21 @@ fun MaterialMenuBarSettingsSheet(
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            MaterialMenuBarLivePreview(
+                shapeName = navBarShape,
+                cornerRadius = navBarCornerRadius,
+                barWidth = navBarWidth,
+                barHeight = navBarHeight,
+                bottomPadding = navBarPadding,
+                transparency = navBarTransparency,
+                frostedBlur = navBarFrostedBlur,
+                visibleTabIds = visibleTabIds,
+                tabMeta = tabMeta,
+                showLabels = showLabels,
+                isDark = isDark,
+            )
+
+            Spacer(Modifier.height(16.dp))
 
             // Section 0: TABS, ORDER & LABELS
             Row(
@@ -498,7 +517,191 @@ fun MaterialMenuBarSettingsSheet(
                 }
             }
 
-            Spacer(Modifier.navigationBarsPadding().height(120.dp))
+            Spacer(Modifier.navigationBarsPadding().height(24.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalHazeMaterialsApi::class)
+@Composable
+private fun MaterialMenuBarLivePreview(
+    shapeName: String,
+    cornerRadius: Float,
+    barWidth: Float,
+    barHeight: Float,
+    bottomPadding: Float,
+    transparency: Float,
+    frostedBlur: Float,
+    visibleTabIds: List<String>,
+    tabMeta: Map<String, Pair<String, ImageVector>>,
+    showLabels: Boolean,
+    isDark: Boolean,
+) {
+    var selectedId by remember(visibleTabIds) { mutableStateOf(visibleTabIds.firstOrNull() ?: "home") }
+    val previewHaze = remember { HazeState() }
+    val previewShape = RoundedCornerShape(24.dp)
+    val barShape = remember(shapeName, cornerRadius) {
+        when (shapeName) {
+            "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
+            "Squircle Dock" -> RoundedCornerShape(cornerRadius.dp)
+            "Expressive Clover-Edge" -> M3EShapes.WavyOctagon8
+            else -> RoundedCornerShape(cornerRadius.dp)
+        }
+    }
+    val surfaceAlpha = (0.15f + transparency * 0.85f).coerceIn(0.15f, 1.0f)
+    val containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = surfaceAlpha)
+    val hasDetachedSearch = visibleTabIds.contains("search") && visibleTabIds.size > 1
+    val coreIds = visibleTabIds.filterNot { hasDetachedSearch && it == "search" }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(148.dp)
+            .clip(previewShape)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                previewShape,
+            ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(previewHaze)
+                .background(
+                    Brush.linearGradient(
+                        if (isDark) {
+                            listOf(Color(0xFF1F2433), Color(0xFF2D1E36), Color(0xFF1A2F2C))
+                        } else {
+                            listOf(Color(0xFFE9E2FF), Color(0xFFD6F1EB), Color(0xFFFFE4D6))
+                        },
+                    ),
+                )
+                .padding(16.dp),
+        ) {
+            Text(
+                text = "EXPRESSIVE MENU DOCK PREVIEW",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f),
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(barWidth.coerceIn(0.70f, 1f))
+                .padding(horizontal = 12.dp)
+                .padding(bottom = bottomPadding.dp.coerceIn(4.dp, 20.dp)),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(barHeight.dp.coerceIn(48.dp, 80.dp))
+                    .clip(barShape)
+                    .then(
+                        if (frostedBlur > 0.02f) {
+                            Modifier
+                                .hazeEffect(
+                                    state = previewHaze,
+                                    style = HazeMaterials.regular(containerColor).copy(
+                                        blurRadius = (frostedBlur * 32f).coerceIn(4f, 32f).dp,
+                                    ),
+                                )
+                                .background(containerColor)
+                        } else {
+                            Modifier.background(containerColor)
+                        },
+                    )
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        barShape,
+                    )
+                    .padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                coreIds.forEach { id ->
+                    val meta = tabMeta[id] ?: return@forEach
+                    val selected = id == selectedId
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .then(
+                                if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
+                                else Modifier,
+                            )
+                            .clickable { selectedId = id }
+                            .padding(horizontal = if (selected) 12.dp else 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = meta.second,
+                            contentDescription = meta.first,
+                            tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        if (selected && showLabels) {
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = meta.first,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (hasDetachedSearch) {
+                val searchMeta = tabMeta["search"]
+                val searchSelected = selectedId == "search"
+                val searchSize = barHeight.dp.coerceIn(48.dp, 80.dp)
+                if (searchMeta != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(searchSize)
+                            .clip(CircleShape)
+                            .then(
+                                if (searchSelected) {
+                                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
+                                } else if (frostedBlur > 0.02f) {
+                                    Modifier
+                                        .hazeEffect(
+                                            state = previewHaze,
+                                            style = HazeMaterials.regular(containerColor).copy(
+                                                blurRadius = (frostedBlur * 32f).coerceIn(4f, 32f).dp,
+                                            ),
+                                        )
+                                        .background(containerColor)
+                                } else {
+                                    Modifier.background(containerColor)
+                                },
+                            )
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                CircleShape,
+                            )
+                            .clickable { selectedId = "search" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = searchMeta.second,
+                            contentDescription = searchMeta.first,
+                            tint = if (searchSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }

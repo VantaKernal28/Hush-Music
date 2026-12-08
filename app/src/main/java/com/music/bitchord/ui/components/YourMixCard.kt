@@ -60,7 +60,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.expressive.M3EShapes
 import com.music.bitchord.ui.components.expressive.ScallopedFlowerShape
-import com.music.bitchord.ui.components.expressive.m3eSquish
+import com.music.bitchord.ui.components.expressive.expressiveClickable
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 
@@ -262,11 +262,10 @@ fun YourMixCard(
                     Box(
                         modifier = Modifier
                             .size(72.dp)
-                            .m3eSquish()
                             .clip(leaf8Shape)
                             .background(saveButtonBg)
                             .border(1.dp, accent.copy(alpha = 0.28f), leaf8Shape)
-                            .clickable(enabled = !savingPlaylist && !savedPlaylist) {
+                            .expressiveClickable(enabled = !savingPlaylist && !savedPlaylist) {
                                 savingPlaylist = true
                                 scope.launch {
                                     val songsToSave = mixSongs.ifEmpty { onResolveMixSongs() }
@@ -309,11 +308,10 @@ fun YourMixCard(
                     Box(
                         modifier = Modifier
                             .size(72.dp)
-                            .m3eSquish()
                             .clip(leaf8Shape)
                             .background(playButtonBg)
                             .border(1.dp, Color.White.copy(alpha = 0.14f), leaf8Shape)
-                            .clickable(enabled = !resolving) {
+                            .expressiveClickable(enabled = !resolving) {
                                 scope.launch {
                                     val songsToPlay = mixSongs.ifEmpty { onResolveMixSongs() }
                                     if (songsToPlay.isNotEmpty()) {

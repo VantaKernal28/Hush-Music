@@ -45,9 +45,10 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.rememberArtworkColors
-import com.music.bitchord.ui.LocalMaterialUiMode
 import com.music.bitchord.ui.components.expressive.SquircleShape
 import com.music.bitchord.ui.components.expressive.expressiveClickable
+import com.music.bitchord.ui.theme.UiStyleMode
+import com.music.bitchord.ui.theme.currentUiStyleMode
 import java.util.Locale
 
 /**
@@ -108,22 +109,35 @@ fun ReplayCreditCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = rememberArtworkColors(artworkUrl)
-    val accentColor = MaterialTheme.colorScheme.primary
-    val isM3E = LocalMaterialUiMode.current
-    val actualCardShape = if (isM3E) SquircleShape(28.dp) else CardShape
-    val cardBg = if (isM3E) MaterialTheme.colorScheme.surfaceContainerHigh else Color(0xFF14151A)
-    val titleTint = if (isM3E) MaterialTheme.colorScheme.onSurface else Color.White
-    val subtitleTint = if (isM3E) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.68f)
+    val uiMode = currentUiStyleMode()
+    val isM3E = uiMode.isMaterial
+    val isRetro = uiMode.isRetro
+    val actualCardShape = when (uiMode) {
+        UiStyleMode.MATERIAL_EXPRESSIVE -> SquircleShape(28.dp)
+        UiStyleMode.RETRO_HARDWARE -> RoundedCornerShape(14.dp)
+        UiStyleMode.LIQUID_GLASS -> CardShape
+    }
+    val cardBg = when (uiMode) {
+        UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.surfaceContainerHigh
+        UiStyleMode.RETRO_HARDWARE -> MaterialTheme.colorScheme.surfaceContainer
+        UiStyleMode.LIQUID_GLASS -> Color(0xFF14151A)
+    }
+    val titleTint = if (isM3E || isRetro) MaterialTheme.colorScheme.onSurface else Color.White
+    val subtitleTint = if (isM3E || isRetro) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.68f)
 
     Box(
         modifier = modifier
             .aspectRatio(CARD_RATIO)
-            .shadow(if (isM3E) 4.dp else 12.dp, actualCardShape, clip = false)
+            .shadow(if (isM3E) 4.dp else if (isRetro) 2.dp else 12.dp, actualCardShape, clip = false)
             .clip(actualCardShape)
             .background(cardBg)
             .border(
-                width = 0.5.dp,
-                color = if (isM3E) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.16f),
+                width = if (isRetro) 1.dp else 0.5.dp,
+                color = when (uiMode) {
+                    UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    UiStyleMode.RETRO_HARDWARE -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                    UiStyleMode.LIQUID_GLASS -> Color.White.copy(alpha = 0.18f)
+                },
                 shape = actualCardShape,
             )
             .then(
@@ -131,7 +145,7 @@ fun ReplayCreditCard(
                 else Modifier.clickable(onClick = onClick)
             ),
     ) {
-        if (!isM3E) {
+        if (!isM3E && !isRetro) {
             MeshGradientBackground(
                 palette = palette,
                 trackKey = artworkUrl ?: label,
@@ -158,18 +172,27 @@ fun ReplayCreditCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .clip(CircleShape)
+                        .clip(if (isRetro) RoundedCornerShape(6.dp) else CircleShape)
                         .background(
-                            if (isM3E) MaterialTheme.colorScheme.primaryContainer
-                            else Color.White.copy(alpha = 0.14f)
+                            when (uiMode) {
+                                UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.primaryContainer
+                                UiStyleMode.RETRO_HARDWARE -> MaterialTheme.colorScheme.primary
+                                UiStyleMode.LIQUID_GLASS -> Color.White.copy(alpha = 0.14f)
+                            }
                         )
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text(
                         text = stringResource(Res.string.your_listening_experience),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.let {
+                            if (isRetro) it.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold) else it
+                        },
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isM3E) MaterialTheme.colorScheme.onPrimaryContainer else Color.White.copy(alpha = 0.90f),
+                        color = when (uiMode) {
+                            UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.onPrimaryContainer
+                            UiStyleMode.RETRO_HARDWARE -> MaterialTheme.colorScheme.onPrimary
+                            UiStyleMode.LIQUID_GLASS -> Color.White.copy(alpha = 0.90f)
+                        },
                     )
                 }
                 Spacer(Modifier.width(10.dp))

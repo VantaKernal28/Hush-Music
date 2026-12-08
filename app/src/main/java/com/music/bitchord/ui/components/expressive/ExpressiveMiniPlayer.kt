@@ -41,7 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -130,19 +131,25 @@ fun ExpressiveMiniPlayer(
     val miniPlayerProgressLine by AppSettings.miniPlayerProgressLine.collectAsStateWithLifecycle()
     val rotatingScallopPlay by AppSettings.rotatingScallopPlay.collectAsStateWithLifecycle()
     val frostedGlass by AppSettings.frostedGlass.collectAsStateWithLifecycle()
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
 
-    // Rotating scalloped Play/Pause button for Material UI Mode
-    val infiniteTransition = rememberInfiniteTransition(label = "m3ePlaySpin")
-    val animatedRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 15000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "playRotation",
-    )
-    val playRotation = if (materialUi && isPlaying && rotatingScallopPlay) animatedRotation else 0f
+    // Rotating scalloped Play/Pause button for Material UI Mode (only allocate clock when actually spinning)
+    val shouldSpin = materialUi && isPlaying && rotatingScallopPlay && !reduceAnimation
+    val playRotation = if (shouldSpin) {
+        val infiniteTransition = rememberInfiniteTransition(label = "m3ePlaySpin")
+        val animatedRotation by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 15000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "playRotation",
+        )
+        animatedRotation
+    } else {
+        0f
+    }
     val playButtonShape = remember(materialUi, controlsShapeName, expressiveUiEnabled) {
         if (materialUi && expressiveUiEnabled) {
             com.music.bitchord.ui.components.expressive.M3EShapes.fromName(controlsShapeName)
@@ -155,7 +162,7 @@ fun ExpressiveMiniPlayer(
 
     // Breathing artwork scale during playback
     val artworkScale by animateFloatAsState(
-        targetValue = if (isPlaying) 1.0f else 0.94f,
+        targetValue = if (isPlaying || reduceAnimation) 1.0f else 0.94f,
         animationSpec = ExpressiveMotion.SpatialSpring,
         label = "miniArtScale",
     )
@@ -176,7 +183,6 @@ fun ExpressiveMiniPlayer(
                 locked = controlsLocked,
                 onBlocked = onBlockedControl,
             )
-            .shadow(elevation = 12.dp, shape = shape, ambientColor = Color.Black.copy(alpha = 0.25f))
             .clip(shape)
             .then(
                 if (materialUi) {
@@ -216,25 +222,23 @@ fun ExpressiveMiniPlayer(
             )
             .clickable(onClick = onExpand),
     ) {
-        // Thin top progress line for Rhythm Material UI Mode
+        // Thin top progress line drawn in draw phase to avoid per-tick recomposition
         if (materialUi && miniPlayerProgressLine) {
+            val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+            val fillColor = MaterialTheme.colorScheme.primary
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(2.5.dp)
                     .align(Alignment.TopCenter)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
-            ) {
-                val progress = progressProvider?.invoke()?.coerceIn(0f, 1f) ?: 0f
-                if (progress > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(fraction = progress)
-                            .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.primary),
-                    )
-                }
-            }
+                    .drawBehind {
+                        drawRect(trackColor)
+                        val progress = progressProvider?.invoke()?.coerceIn(0f, 1f) ?: 0f
+                        if (progress > 0f) {
+                            drawRect(fillColor, size = Size(size.width * progress, size.height))
+                        }
+                    },
+            )
         }
 
         Row(

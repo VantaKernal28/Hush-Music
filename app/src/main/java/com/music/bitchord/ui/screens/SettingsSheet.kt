@@ -1827,6 +1827,7 @@ fun SettingsScreen(
                         selected = retroMode,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
+                            AppSettings.setMaterialUiMode(false)
                             AppSettings.setRetroMode(true)
                             com.music.bitchord.wear.WearBridge.syncTheme(context)
                         },

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,35 +40,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.IosSwitch
+import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
+import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.music.bitchord.ui.components.liquidGlass
+import com.music.bitchord.ui.components.rememberLiquidGlassConfig
 import com.music.bitchord.ui.icons.SfIcons
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.math.roundToInt
 
 /**
- * Dedicated Liquid Glass Customization Screen (video_2.mp4 00:00–00:04):
+ * Dedicated Liquid Glass Customization Screen:
  * - Live interactive glass preview banner at top reflecting optical controls in real time
  * - Optical Effects: Vibrancy, Blur Radius, Lens Refraction Height, Lens Refraction Amount,
  *   Chromatic Aberration, Depth Effect
  * - Appearance: Surface Tint, Surface Opacity, Highlight Opacity, Adaptive Contrast
  * - Per Component: Glass Mini Player, Glass Navigation Bar
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun LiquidGlassSettingsSheet(
     onBack: () -> Unit,
@@ -86,15 +82,14 @@ fun LiquidGlassSettingsSheet(
     val glassDepthEffect by AppSettings.glassDepthEffect.collectAsStateWithLifecycle()
     val glassMiniPlayerEnabled by AppSettings.glassMiniPlayerEnabled.collectAsStateWithLifecycle()
     val glassNavBarEnabled by AppSettings.glassNavBarEnabled.collectAsStateWithLifecycle()
-
-    val isDark = MaterialTheme.colorScheme.surface.let {
-        (0.299f * it.red + 0.587f * it.green + 0.114f * it.blue) < 0.5f
-    }
+    val glassConfig = rememberLiquidGlassConfig()
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val isDark = (0.299f * surfaceColor.red + 0.587f * surfaceColor.green + 0.114f * surfaceColor.blue) < 0.5f
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (isDark) Color(0xFF0F0F12) else MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Column(
             modifier = Modifier
@@ -119,7 +114,11 @@ fun LiquidGlassSettingsSheet(
                             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                             CircleShape,
                         )
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            CircleShape,
+                        ),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -139,7 +138,15 @@ fun LiquidGlassSettingsSheet(
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            // Live Interactive Preview
+            LiquidGlassLivePreview(
+                config = glassConfig,
+                isDark = isDark,
+                showMiniPlayer = glassMiniPlayerEnabled,
+                showNavBar = glassNavBarEnabled,
+            )
+
+            Spacer(Modifier.height(16.dp))
 
             // Section 1: EFFECTS
             Text(
@@ -334,7 +341,196 @@ fun LiquidGlassSettingsSheet(
                 }
             }
 
-            Spacer(Modifier.navigationBarsPadding().height(120.dp))
+            Spacer(Modifier.navigationBarsPadding().height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun LiquidGlassLivePreview(
+    config: com.music.bitchord.ui.components.LiquidGlassConfig,
+    isDark: Boolean,
+    showMiniPlayer: Boolean,
+    showNavBar: Boolean,
+) {
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val previewBackdrop = rememberLayerBackdrop()
+    val previewShape = RoundedCornerShape(24.dp)
+    val inkColor = MaterialTheme.colorScheme.onSurface
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(176.dp)
+            .clip(previewShape)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                shape = previewShape,
+            ),
+    ) {
+        // High-contrast vibrant artwork swatch layer for optical refraction & blur preview
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(previewBackdrop)
+                .background(
+                    Brush.linearGradient(
+                        colors = if (isDark) {
+                            listOf(
+                                Color(0xFF1A1E3D),
+                                Color(0xFF5D2148),
+                                Color(0xFF0E4D64),
+                            )
+                        } else {
+                            listOf(
+                                Color(0xFFFFD6C4),
+                                Color(0xFFBFD9FF),
+                                Color(0xFFFFEBA8),
+                            )
+                        },
+                    ),
+                )
+                .padding(16.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            Brush.radialGradient(
+                                listOf(Color(0xFFFF5E5B), Color(0xFF8B5CF6)),
+                            ),
+                        ),
+                )
+                Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(
+                        text = "MIDNIGHT SYNTH",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp,
+                        ),
+                        color = if (isDark) Color.White.copy(alpha = 0.9f) else Color(0xFF1A1A24),
+                    )
+                    Text(
+                        text = "Optical preview behind live lenses",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isDark) Color.White.copy(alpha = 0.65f) else Color(0xFF3A3A48),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF10B981).copy(alpha = 0.85f)),
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (showMiniPlayer) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .then(
+                            Modifier.liquidGlass(
+                                shape = CircleShape,
+                                config = config,
+                                backdrop = previewBackdrop,
+                            ),
+                        )
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)),
+                    )
+                    Text(
+                        text = "Resonance — Analog Mix",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = inkColor,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 10.dp),
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = inkColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            if (showNavBar) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .then(
+                            Modifier.liquidGlass(
+                                shape = CircleShape,
+                                config = config,
+                                backdrop = previewBackdrop,
+                            ),
+                        )
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val items = listOf(
+                        Icons.Rounded.Home to "Home",
+                        Icons.Rounded.Search to "Search",
+                        Icons.Rounded.LibraryMusic to "Library",
+                    )
+                    items.forEachIndexed { idx, (icon, label) ->
+                        val active = idx == selectedTab
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(34.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (active) inkColor.copy(alpha = if (isDark) 0.14f else 0.10f)
+                                    else Color.Transparent,
+                                )
+                                .clickable { selectedTab = idx }
+                                .padding(horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = label,
+                                tint = if (active) inkColor else inkColor.copy(alpha = 0.65f),
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (active) inkColor else inkColor.copy(alpha = 0.65f),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

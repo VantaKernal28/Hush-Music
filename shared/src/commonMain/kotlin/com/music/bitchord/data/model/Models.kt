@@ -682,6 +682,9 @@ data class DetailPage(
      * fetched with a session; see [SubscriptionState].
      */
     val subscription: SubscriptionState? = null,
+    /** Optional radio / shuffle watch targets from the artist header. */
+    val radio: WatchTarget? = null,
+    val shuffle: WatchTarget? = null,
 )
 
 /**

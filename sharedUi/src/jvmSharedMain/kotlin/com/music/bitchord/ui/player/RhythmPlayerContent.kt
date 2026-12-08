@@ -277,11 +277,12 @@ fun RhythmPlayerContent(
         if (expressiveUiEnabled) M3EShapes.fromName(controlsShapeName) else CircleShape
     }
     val isRotationalShape = expressiveUiEnabled && M3EShapes.isRotationalName(playerArtShapeName)
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
     // Frame-paced smooth rotation that holds angle cleanly on pause
     var artRotationDeg by remember(song.videoId) { mutableFloatStateOf(0f) }
-    LaunchedEffect(isPlaying, isRotationalShape) {
-        if (!isPlaying || !isRotationalShape) return@LaunchedEffect
+    LaunchedEffect(isPlaying, isRotationalShape, reduceAnimation) {
+        if (!isPlaying || !isRotationalShape || reduceAnimation) return@LaunchedEffect
         var lastNanos = withFrameNanos { it }
         while (true) {
             val now = withFrameNanos { it }
@@ -296,7 +297,11 @@ fun RhythmPlayerContent(
     val beatEnergy by AudioBeatDetector.beatEnergy.collectAsStateWithLifecycle()
     val beatAnim = remember { Animatable(1.0f) }
 
-    LaunchedEffect(beatTimestamp) {
+    LaunchedEffect(beatTimestamp, reduceAnimation) {
+        if (reduceAnimation) {
+            beatAnim.snapTo(1f)
+            return@LaunchedEffect
+        }
         if (beatTimestamp > 0L && isPlaying && beatImpulseEnabled) {
             // Compensate for ExoPlayer -> AudioTrack hardware buffer latency (~105ms)
             // so the visual pulse locks onto the audible kick rather than firing early.
@@ -319,7 +324,7 @@ fun RhythmPlayerContent(
         }
     }
 
-    val effectiveArtScale = if (isPlaying && beatImpulseEnabled) beatAnim.value else 1.0f
+    val effectiveArtScale = if (isPlaying && beatImpulseEnabled && !reduceAnimation) beatAnim.value else 1.0f
 
     // Modal sheet visibility states
     val playerHaze = remember { HazeState() }

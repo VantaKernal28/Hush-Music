@@ -3,7 +3,6 @@ package com.music.bitchord
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -28,11 +27,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
@@ -46,6 +45,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,15 +100,16 @@ import com.music.bitchord.sharedui.resources.search_hint
 import com.music.bitchord.sharedui.resources.search_library_hint
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.SearchSource
-import com.music.bitchord.ui.components.AiPlaylistPillButton
 import com.music.bitchord.ui.components.BottomFadeScrim
 import com.music.bitchord.ui.components.BrowseTarget
 import com.music.bitchord.ui.components.DownloadManagerPage
 import com.music.bitchord.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.music.bitchord.ui.components.FloatingBarsTapGuard
+import com.music.bitchord.ui.components.FloatingBottomBar
 import com.music.bitchord.ui.components.FrostedTopBar
 import com.music.bitchord.ui.components.GlassNavBar
 import com.music.bitchord.ui.components.LocalPlayingBarsMotion
+import com.music.bitchord.ui.components.MiniPlayer
 import com.music.bitchord.ui.components.QueueActionNoticeHost
 import com.music.bitchord.ui.components.ReorderPlaylistPage
 import com.music.bitchord.ui.components.SearchField
@@ -119,6 +120,10 @@ import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.music.bitchord.ui.components.expressive.ExpressiveMiniPlayer
 import com.music.bitchord.ui.components.expressive.ExpressiveNavBar
+import com.music.bitchord.ui.components.retro.RetroMiniPlayer
+import com.music.bitchord.ui.components.retro.RetroNavBar
+import com.music.bitchord.ui.theme.UiStyleMode
+import com.music.bitchord.ui.theme.currentUiStyleMode
 import com.music.bitchord.ui.components.menuAnchor
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.navigation.AppDestination
@@ -284,7 +289,7 @@ private fun MainAnimatedDestination(
                 (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
             val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
                 (target.isShowAll() && initial == libraryTab)
-            if (tabSwap && AppSettings.materialUiMode.value) {
+            if (tabSwap && chrome.materialUiMode && !AppSettings.reduceAnimation.value) {
                 val forward = (target as AppDestination.Tab).index > (initial as AppDestination.Tab).index
                 val slideOffset = 80
                 (slideInHorizontally(spring(stiffness = 380f, dampingRatio = 0.82f)) { if (forward) slideOffset else -slideOffset } +
@@ -822,6 +827,9 @@ private fun DetailDestinationPage(
         songSort = nav.songSort,
         folder = folder,
         contentPadding = scroll.listPadding,
+        onPlayTarget = { target ->
+            playback.playWatchTarget(target, QueueSource(page.title, PlaybackSourceType.BROWSE, page.browseId))
+        },
         reorder = if (reordering != null) {
             { palette ->
                 ReorderPlaylistPage(
@@ -868,7 +876,7 @@ private fun HomeDestinationTab(
         listState = scroll.homeListState,
         currentSong = player.song,
         isPlaying = player.isPlaying,
-        title = if (AppSettings.materialUiMode.collectAsStateWithLifecycle().value) {
+        title = if (currentUiStyleMode().isMaterial) {
             "Discover"
         } else {
             stringResource(R.string.listen_now)
@@ -1424,6 +1432,13 @@ private fun MainTopBarActions(
         ListenTogetherPingIndicator(feeds.partyServerStatus)
     }
     if (route == null && detail == null && overlays.selectedTab == TAB_HOME) {
+        IconButton(onClick = { overlays.showAiPlaylistMaker = true }) {
+            Icon(
+                Icons.Rounded.AutoAwesome,
+                contentDescription = "AI Playlist Maker",
+                tint = LocalContentColor.current,
+            )
+        }
         feeds.updateNotice?.let { update ->
             IconButton(onClick = { overlays.showUpdateDialog = true }) {
                 Icon(
@@ -1445,7 +1460,7 @@ private fun MainTopBarActions(
                 Icon(
                     Icons.Rounded.History,
                     contentDescription = stringResource(R.string.listening_history),
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = LocalContentColor.current,
                 )
             }
         }
@@ -1455,7 +1470,7 @@ private fun MainTopBarActions(
                     Icon(
                         Icons.Rounded.Sort,
                         contentDescription = stringResource(R.string.sort_library),
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = LocalContentColor.current,
                     )
                 }
                 DropdownMenu(
@@ -1479,31 +1494,35 @@ private fun MainTopBarActions(
                 }
             }
         }
-        if ((nav.isReleaseDetail || nav.isLocalDetail) && detail != null) {
+        if (detail != null && (nav.isReleaseDetail || nav.isLocalDetail || (detail.type == BrowseType.ARTIST && nav.detailActiveShelf == null))) {
             val releaseSongs = (detail.songs as? UiState.Success)?.data.orEmpty()
-            if (releaseSongs.isNotEmpty()) {
+            val hasSearchableContent = releaseSongs.isNotEmpty() ||
+                (detail.type == BrowseType.ARTIST && detail.sections.any { it.items.isNotEmpty() })
+            if (hasSearchableContent) {
                 IconButton(onClick = { nav.detailSearching = !nav.detailSearching }) {
                     Icon(
                         if (nav.detailSearching) Icons.Rounded.Close else BitChordIcons.Search,
                         contentDescription = stringResource(
                             if (nav.detailSearching) R.string.close_search else R.string.search_this_list,
                         ),
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = LocalContentColor.current,
                     )
                 }
             }
-            IconButton(
-                onClick = {
-                    if (nav.isLocalDetail) overlays.folderMenuOpen = true else overlays.songSortMenuOpen = true
-                },
-            ) {
-                Icon(
-                    Icons.Rounded.Sort,
-                    contentDescription = stringResource(
-                        if (nav.isLocalDetail) R.string.sort_music else R.string.sort_songs,
-                    ),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
+            if (nav.isReleaseDetail || nav.isLocalDetail) {
+                IconButton(
+                    onClick = {
+                        if (nav.isLocalDetail) overlays.folderMenuOpen = true else overlays.songSortMenuOpen = true
+                    },
+                ) {
+                    Icon(
+                        Icons.Rounded.Sort,
+                        contentDescription = stringResource(
+                            if (nav.isLocalDetail) R.string.sort_music else R.string.sort_songs,
+                        ),
+                        tint = LocalContentColor.current,
+                    )
+                }
             }
             if (nav.isReleaseDetail && releaseSongs.isNotEmpty()) {
                 IconButton(
@@ -1532,7 +1551,7 @@ private fun MainTopBarActions(
                     Icon(
                         Icons.Rounded.MoreHoriz,
                         contentDescription = stringResource(R.string.more),
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = LocalContentColor.current,
                     )
                 }
             }
@@ -1555,7 +1574,7 @@ private fun MainTopBarActions(
                 Icon(
                     Icons.Rounded.IosShare,
                     contentDescription = stringResource(R.string.share),
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = LocalContentColor.current,
                 )
             }
         }
@@ -1655,7 +1674,7 @@ private fun BoxScope.MainBottomChrome(
     } else {
         MaterialTheme.colorScheme.background
     }
-    if (chrome.materialUiMode) {
+    if (chrome.materialUiMode || chrome.retroMode) {
         BottomFadeScrim(
             withMiniPlayer = player.song != null,
             pageColor = chromePageColor,
@@ -1679,21 +1698,9 @@ private fun BoxScope.MainBottomChrome(
         }
     }
 
-    AnimatedVisibility(
-        visible = nav.route == null && nav.detail == null &&
-            feeds.selectedMoodGenre == null && overlays.selectedTab != TAB_SEARCH,
-        enter = fadeIn(tween(240)),
-        exit = fadeOut(tween(200)),
-        modifier = Modifier
-            .align(Alignment.TopStart)
-            .statusBarsPadding()
-            .padding(start = 16.dp, top = 12.dp),
-    ) {
-        AiPlaylistPillButton(onClick = { overlays.showAiPlaylistMaker = true })
-    }
-
+    val resolvedMode = UiStyleMode.resolve(chrome.materialUiMode, chrome.retroMode)
     AnimatedContent(
-        targetState = chrome.materialUiMode,
+        targetState = resolvedMode,
         transitionSpec = {
             (fadeIn(tween(340)) + scaleIn(
                 initialScale = 0.94f,
@@ -1706,7 +1713,7 @@ private fun BoxScope.MainBottomChrome(
             .widthIn(max = FLOATING_BAR_MAX_WIDTH)
             .fillMaxWidth(),
         label = "bottomBarModeTransition",
-    ) { isMaterial ->
+    ) { mode ->
         val controller = playback.controller
         val onExpand: () -> Unit = if (playerDock.reducePlayerMotion) {
             { overlays.showNowPlaying = true }
@@ -1714,34 +1721,45 @@ private fun BoxScope.MainBottomChrome(
             playerDock.playerSheetMotion::open
         }
         val pull = playerDock.playerSheetMotion.takeIf { !playerDock.reducePlayerMotion }
-        if (!isMaterial) {
-            Column(
+        when (mode) {
+            UiStyleMode.RETRO_HARDWARE -> Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onSizeChanged { floatingBarsHeight.intValue = it.height },
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 QueueActionNoticeHost(overlays.queueNotice)
-                GlassNavBar(
+                player.song?.let { song ->
+                    RetroMiniPlayer(
+                        song = song,
+                        isPlaying = player.isPlaying,
+                        isLoading = playback.playPauseBusy,
+                        onPlayPause = { playback.togglePlayPause() },
+                        onNext = { controller?.seekToNextMediaItem() },
+                        onPrevious = { controller?.seekToPrevious() },
+                        onExpand = onExpand,
+                        controlsLocked = playback.controlsLocked,
+                        onBlockedControl = playback.showHostOnlyNotice,
+                        dock = playerDock.activeDock,
+                        pull = pull,
+                        progressProvider = {
+                            if (player.durationMs > 0L) {
+                                player.position.positionMs.toFloat() / player.durationMs.toFloat()
+                            } else {
+                                0f
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                RetroNavBar(
                     tabs = scroll.tabs,
                     selectedIndex = overlays.selectedTab,
                     onTabSelected = onTabSelected,
-                    scrollConnection = chrome.navBarScroll,
-                    song = player.song,
-                    isPlaying = player.isPlaying,
-                    isLoading = playback.playPauseBusy,
-                    onPlayPause = { playback.togglePlayPause() },
-                    onNext = { controller?.seekToNextMediaItem() },
-                    onPrevious = { controller?.seekToPrevious() },
-                    onExpand = onExpand,
-                    controlsLocked = playback.controlsLocked,
-                    onBlockedControl = playback.showHostOnlyNotice,
-                    dock = playerDock.activeDock,
-                    pull = pull,
-                    modifier = Modifier.fillMaxWidth(),
                 )
             }
-        } else {
-            Column(
+            UiStyleMode.MATERIAL_EXPRESSIVE -> Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onSizeChanged { floatingBarsHeight.intValue = it.height },
@@ -1779,6 +1797,58 @@ private fun BoxScope.MainBottomChrome(
                     hazeState = chrome.hazeState,
                     onTabSelected = onTabSelected,
                 )
+            }
+            UiStyleMode.LIQUID_GLASS -> Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { floatingBarsHeight.intValue = it.height },
+            ) {
+                QueueActionNoticeHost(overlays.queueNotice)
+                if (chrome.glassActive && chrome.glassSamplesBackdrop) {
+                    GlassNavBar(
+                        tabs = scroll.tabs,
+                        selectedIndex = overlays.selectedTab,
+                        onTabSelected = onTabSelected,
+                        scrollConnection = chrome.navBarScroll,
+                        song = player.song,
+                        isPlaying = player.isPlaying,
+                        isLoading = playback.playPauseBusy,
+                        onPlayPause = { playback.togglePlayPause() },
+                        onNext = { controller?.seekToNextMediaItem() },
+                        onPrevious = { controller?.seekToPrevious() },
+                        onExpand = onExpand,
+                        controlsLocked = playback.controlsLocked,
+                        onBlockedControl = playback.showHostOnlyNotice,
+                        dock = playerDock.activeDock,
+                        pull = pull,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    player.song?.let { song ->
+                        MiniPlayer(
+                            song = song,
+                            isPlaying = player.isPlaying,
+                            isLoading = playback.playPauseBusy,
+                            hazeState = chrome.hazeState,
+                            onPlayPause = { playback.togglePlayPause() },
+                            onNext = { controller?.seekToNextMediaItem() },
+                            onPrevious = { controller?.seekToPrevious() },
+                            onExpand = onExpand,
+                            controlsLocked = playback.controlsLocked,
+                            onBlockedControl = playback.showHostOnlyNotice,
+                            dock = playerDock.activeDock,
+                            pull = pull,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    FloatingBottomBar(
+                        tabs = scroll.tabs,
+                        selectedIndex = overlays.selectedTab,
+                        onTabSelected = onTabSelected,
+                        hazeState = chrome.hazeState,
+                    )
+                }
             }
         }
     }

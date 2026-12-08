@@ -1,6 +1,5 @@
 package com.music.bitchord.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
@@ -8,10 +7,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -20,9 +15,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -35,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -199,125 +190,6 @@ fun FloatingBottomBar(
 ) {
     val pillShape = RoundedCornerShape(percent = 50)
     val container = MaterialTheme.colorScheme.surface
-    val materialUiMode by AppSettings.materialUiMode.collectAsStateWithLifecycle()
-
-    if (materialUiMode) {
-        val navBarShapeName by AppSettings.m3eNavBarShape.collectAsStateWithLifecycle()
-        val navBarCornerRadius by AppSettings.m3eNavBarCornerRadius.collectAsStateWithLifecycle()
-        val navBarWidth by AppSettings.m3eNavBarWidth.collectAsStateWithLifecycle()
-        val navBarHeight by AppSettings.m3eNavBarHeight.collectAsStateWithLifecycle()
-        val navBarPadding by AppSettings.m3eNavBarPadding.collectAsStateWithLifecycle()
-        val navBarTransparency by AppSettings.m3eNavBarTransparency.collectAsStateWithLifecycle()
-        val navBarFrostedBlur by AppSettings.m3eNavBarFrostedBlur.collectAsStateWithLifecycle()
-
-        val m3Shape = when (navBarShapeName) {
-            "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
-            "Squircle Dock" -> RoundedCornerShape(navBarCornerRadius.dp)
-            "Expressive Clover-Edge" -> com.music.bitchord.ui.components.expressive.M3EShapes.WavyOctagon8
-            else -> RoundedCornerShape(navBarCornerRadius.dp)
-        }
-
-        val surfaceAlpha = (0.15f + navBarTransparency * 0.85f).coerceIn(0.15f, 1.0f)
-        val m3Container = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = surfaceAlpha)
-        val m3Border = Color.White.copy(alpha = 0.08f)
-        val haptics = rememberHaptics()
-        val isFrosted = navBarFrostedBlur > 0.02f
-        Box(
-            modifier = modifier
-                .windowInsetsPadding(floatingBarInsets)
-                .padding(bottom = navBarPadding.dp)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(navBarWidth)
-                    .height(navBarHeight.dp)
-                    .clip(m3Shape)
-                    .then(
-                        if (isFrosted) {
-                            Modifier
-                                .optimizedHazeEffect(
-                                    state = hazeState,
-                                    style = HazeMaterials.regular(m3Container).copy(
-                                        blurRadius = (navBarFrostedBlur * 32f).coerceIn(4f, 32f).dp,
-                                    ),
-                                )
-                                .background(m3Container)
-                        } else {
-                            Modifier.background(m3Container)
-                        }
-                    )
-                    .border(1.dp, m3Border, m3Shape)
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                tabs.forEachIndexed { index, tab ->
-                    val selected = index == selectedIndex
-                    val activeContainer = MaterialTheme.colorScheme.primary
-                    val onActiveContainer = if (activeContainer.luminance() > 0.5f) Color.Black else Color.White
-                    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-                    Row(
-                        modifier = Modifier
-                            .clip(pillShape)
-                            .then(
-                                if (selected) Modifier.background(activeContainer) else Modifier
-                            )
-                            .combinedClickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    if (!selected) haptics.play(Haptic.Select)
-                                    onTabSelected(index)
-                                },
-                                onLongClick = {
-                                    haptics.play(Haptic.Expand)
-                                    onTabLongClick?.invoke(index)
-                                },
-                            )
-                            .padding(
-                                horizontal = if (selected) 16.dp else 12.dp,
-                                vertical = 10.dp,
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = if (selected) onActiveContainer else inactiveColor,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        AnimatedVisibility(
-                            visible = selected,
-                            enter = fadeIn(tween(180)) + expandHorizontally(spring(dampingRatio = 0.72f, stiffness = 320f)),
-                            exit = fadeOut(tween(120)) + shrinkHorizontally(spring(dampingRatio = 0.72f, stiffness = 320f)),
-                        ) {
-                            Row {
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = tab.label,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                    ),
-                                    color = onActiveContainer,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-        return
-    }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()

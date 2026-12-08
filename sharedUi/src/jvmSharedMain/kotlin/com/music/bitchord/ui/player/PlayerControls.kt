@@ -493,21 +493,28 @@ internal fun TransportRow(
     compact: Boolean = false,
 ) {
     val materialUi by PlayerSettings.materialUiMode.collectAsStateWithLifecycle()
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
     if (materialUi) {
         val qsCorner by animateDpAsState(
             targetValue = if (isPlaying) 26.dp else 36.dp,
-            animationSpec = spring<Dp>(dampingRatio = 0.60f, stiffness = 420f),
+            animationSpec = if (reduceAnimation) snap() else spring<Dp>(dampingRatio = 0.60f, stiffness = 420f),
             label = "qsCorner",
         )
         val qsScale by animateFloatAsState(
-            targetValue = if (isPlaying) 1.0f else 0.94f,
-            animationSpec = spring(dampingRatio = 0.50f, stiffness = 450f),
+            targetValue = if (reduceAnimation || isPlaying) 1.0f else 0.94f,
+            animationSpec = if (reduceAnimation) snap() else spring(dampingRatio = 0.50f, stiffness = 450f),
             label = "qsScale",
         )
         val qsShape = RoundedCornerShape(qsCorner)
         val qsPillShape = RoundedCornerShape(22.dp)
-        val sideContainerColor = Color.White.copy(alpha = 0.12f)
+        val useLightInk = LocalPlayerChrome.current || MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val sideContainerColor = if (useLightInk) {
+            Color.White.copy(alpha = 0.14f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        }
+        val sideInk = if (useLightInk) Color.White else MaterialTheme.colorScheme.onSurface
         val primaryPlayColor = MaterialTheme.colorScheme.primary
 
         Row(
@@ -527,7 +534,7 @@ internal fun TransportRow(
                 Icon(
                     painter = painterResource(Res.drawable.ic_player_previous),
                     contentDescription = stringResource(Res.string.widget_previous),
-                    tint = Color.White,
+                    tint = sideInk.copy(alpha = if (previousEnabled) 1f else 0.35f),
                     modifier = Modifier.size(28.dp),
                 )
             }
@@ -573,7 +580,7 @@ internal fun TransportRow(
                 Icon(
                     painter = painterResource(Res.drawable.ic_player_next),
                     contentDescription = stringResource(Res.string.widget_next),
-                    tint = Color.White,
+                    tint = sideInk.copy(alpha = if (nextEnabled) 1f else 0.35f),
                     modifier = Modifier.size(28.dp),
                 )
             }
@@ -783,6 +790,9 @@ internal fun PlayerActionRow(
     val materialUi by PlayerSettings.materialUiMode.collectAsStateWithLifecycle()
     if (materialUi) {
         val outputGlyph = rememberOutputGlyph()
+        val useLightInk = LocalPlayerChrome.current || MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val dockBg = if (useLightInk) Color.White.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHighest
+        val dockInk = if (useLightInk) Color.White else MaterialTheme.colorScheme.onSurface
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -791,7 +801,7 @@ internal fun PlayerActionRow(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Color.White.copy(alpha = 0.14f))
+                    .background(dockBg)
                     .clickable(onClick = onOpenOutput)
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
@@ -799,7 +809,7 @@ internal fun PlayerActionRow(
                     Icon(
                         imageVector = outputGlyph.icon,
                         contentDescription = "Output",
-                        tint = Color.White,
+                        tint = dockInk,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -807,7 +817,7 @@ internal fun PlayerActionRow(
                         text = "Audio output",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium,
-                        color = Color.White,
+                        color = dockInk,
                     )
                 }
             }
@@ -815,7 +825,7 @@ internal fun PlayerActionRow(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(20.dp))
-                    .background(if (queueOpen) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.14f))
+                    .background(if (queueOpen) MaterialTheme.colorScheme.primary else dockBg)
                     .clickable(onClick = onToggleQueue)
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
@@ -823,7 +833,7 @@ internal fun PlayerActionRow(
                     Icon(
                         imageVector = BitChordIcons.Queue,
                         contentDescription = "Queue",
-                        tint = if (queueOpen) MaterialTheme.colorScheme.onPrimary else Color.White,
+                        tint = if (queueOpen) MaterialTheme.colorScheme.onPrimary else dockInk,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -831,7 +841,7 @@ internal fun PlayerActionRow(
                         text = "Queue",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium,
-                        color = if (queueOpen) MaterialTheme.colorScheme.onPrimary else Color.White,
+                        color = if (queueOpen) MaterialTheme.colorScheme.onPrimary else dockInk,
                     )
                 }
             }

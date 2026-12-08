@@ -682,6 +682,32 @@ internal class MainPlaybackActions(
         )
     }
 
+    fun playWatchTarget(target: com.music.bitchord.data.model.WatchTarget, source: QueueSource) {
+        if (controller == null || refusedByHost()) return
+        val request = ++versions.playRequestGeneration
+        scope.launch {
+            val songs = YtMusicRepository.watchQueue(target).getOrNull().orEmpty()
+            if (request != versions.playRequestGeneration) return@launch
+            val activeController = controller ?: return@launch
+            if (songs.isEmpty()) {
+                Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val station = songs.map {
+                it.copy(
+                    radioName = source.title,
+                    playbackSource = source.title,
+                    playbackSourceType = source.type,
+                    playbackSourceId = source.id,
+                )
+            }
+            versions.activeRadioSeed = null
+            activeController.beginRadioQueue()
+            activeController.playSongs(station, 0)
+            activeController.commitRadioQueue()
+        }
+    }
+
     private fun enqueueTrack(song: Song, next: Boolean) {
         scope.launch {
             if (refusedByHost()) return@launch
