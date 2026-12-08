@@ -763,9 +763,7 @@ suspend fun prefetchAutoMixArtwork(
     stillArmed: (Long) -> Boolean = { true },
 ) {
     if (!stillArmed(generation)) return
-    if (prepareCover(generation) || prepareMiniCover(generation)) {
-        prefetchArtworkMeshPalette(url, context)
-    }
+    // Mesh palette is extracted on demand when the cover becomes active.
 }
 
 fun discardBlockedAutoMixAmbient(allowed: (Long) -> Boolean) {
