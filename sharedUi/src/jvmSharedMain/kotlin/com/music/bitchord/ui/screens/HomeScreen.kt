@@ -144,12 +144,13 @@ internal fun HomeShelf.matchesCategory(category: HomeFeedCategory): Boolean = wh
 }
 
 internal fun List<HomeShelf>.availableCategories(): List<HomeFeedCategory> {
-    if (isEmpty()) return listOf(HomeFeedCategory.ALL)
+    val shelves = this
+    if (shelves.isEmpty()) return listOf(HomeFeedCategory.ALL)
     return buildList {
         add(HomeFeedCategory.ALL)
-        if (any { it.matchesCategory(HomeFeedCategory.SONGS) }) add(HomeFeedCategory.SONGS)
-        if (any { it.matchesCategory(HomeFeedCategory.MIXES) }) add(HomeFeedCategory.MIXES)
-        if (any { it.matchesCategory(HomeFeedCategory.VIDEOS) }) add(HomeFeedCategory.VIDEOS)
+        if (shelves.any { it.matchesCategory(HomeFeedCategory.SONGS) }) add(HomeFeedCategory.SONGS)
+        if (shelves.any { it.matchesCategory(HomeFeedCategory.MIXES) }) add(HomeFeedCategory.MIXES)
+        if (shelves.any { it.matchesCategory(HomeFeedCategory.VIDEOS) }) add(HomeFeedCategory.VIDEOS)
     }
 }
 
@@ -245,6 +246,9 @@ fun HomeScreen(
         }
         var selectedCategory by remember { mutableStateOf(HomeFeedCategory.ALL) }
         if (selectedCategory !in categories) selectedCategory = HomeFeedCategory.ALL
+        val visibleShelves = remember(state, selectedCategory) {
+            (state as? UiState.Success)?.data?.filterByCategory(selectedCategory).orEmpty()
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -322,9 +326,6 @@ fun HomeScreen(
                 is UiState.Success -> {
                     if (recentlyPlayedLoading) {
                         recentlyPlayedSkeleton()
-                    }
-                    val visibleShelves = remember(state.data, selectedCategory) {
-                        state.data.filterByCategory(selectedCategory)
                     }
                     itemsIndexedShelves(
                         shelves = visibleShelves,

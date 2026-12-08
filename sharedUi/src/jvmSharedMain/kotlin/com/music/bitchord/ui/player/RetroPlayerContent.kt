@@ -89,9 +89,7 @@ import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.PLAYER_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
-import com.music.bitchord.data.settings.PlayerSettings
 import com.music.bitchord.playback.PlaybackPosition
-import com.music.bitchord.ui.theme.rememberArtworkColors
 import kotlin.math.cos
 import kotlin.math.sin
 
