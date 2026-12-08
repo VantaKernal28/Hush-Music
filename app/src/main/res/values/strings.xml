@@ -1416,4 +1416,11 @@
     <string name="settings_reset_onboarding_summary" translatable="false">Re-triggers the dynamic welcome, personalization and theme flow on next launch.</string>
     <string name="onboarding_reset_toast" translatable="false">Onboarding reset! Launching tour…</string>
 
+    <plurals name="queue_removed_count" translatable="false">
+        <item quantity="one">Removed %1$d song</item>
+        <item quantity="other">Removed %1$d songs</item>
+    </plurals>
+    <string name="queue_removed_song" translatable="false">Removed %1$s</string>
+    <string name="queue_cleared" translatable="false">Queue cleared</string>
+
 </resources>
