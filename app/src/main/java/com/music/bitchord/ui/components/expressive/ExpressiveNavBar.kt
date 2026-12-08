@@ -365,9 +365,8 @@ fun ExpressiveNavBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth(navBarWidth)
-                .padding(horizontal = (NAV_BAR_GUTTER * (1f - (1f - navBarWidth))).coerceAtLeast(0.dp))
+                .padding(horizontal = if (navBarWidth > 0.96f) NAV_BAR_GUTTER else 8.dp)
                 .height(navBarHeight.dp)
-                .shadow(elevation = 12.dp, shape = currentShape, ambientColor = Color.Black.copy(alpha = 0.25f))
                 .clip(currentShape)
                 .then(
                     if (isFrosted && hazeState != null) {

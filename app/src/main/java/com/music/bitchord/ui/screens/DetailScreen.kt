@@ -147,6 +147,7 @@ import com.music.bitchord.ui.graphics.smootherStep
 import com.music.bitchord.ui.player.CanvasArtworkPlayer
 import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 private const val MAX_ARTIST_SONGS = 20
@@ -553,8 +554,10 @@ fun DetailScreen(
             val fallbackPlayItem = page.sections.asSequence()
                 .flatMap { it.items.asSequence() }
                 .firstOrNull { !it.browseId.isNullOrBlank() || !it.videoId.isNullOrBlank() }
+            val radioTarget = page.radio
+            val shuffleTarget = page.shuffle
             val hasPlayableArtistAction = songs.isNotEmpty() ||
-                (onPlayTarget != null && (page.radio != null || page.shuffle != null)) ||
+                (onPlayTarget != null && (radioTarget != null || shuffleTarget != null)) ||
                 fallbackPlayItem != null
 
             if (isArtist && (hasPlayableArtistAction || page.subscription != null)) {
@@ -563,16 +566,16 @@ fun DetailScreen(
                         onPlay = {
                             when {
                                 songs.isNotEmpty() -> onSongClick(songs, 0)
-                                onPlayTarget != null && page.radio != null -> onPlayTarget(page.radio)
-                                onPlayTarget != null && page.shuffle != null -> onPlayTarget(page.shuffle)
+                                onPlayTarget != null && radioTarget != null -> onPlayTarget(radioTarget)
+                                onPlayTarget != null && shuffleTarget != null -> onPlayTarget(shuffleTarget)
                                 fallbackPlayItem != null -> onSectionItemClick(fallbackPlayItem)
                             }
                         },
                         onShuffle = {
                             when {
                                 songs.isNotEmpty() -> onShuffle(songs)
-                                onPlayTarget != null && page.shuffle != null -> onPlayTarget(page.shuffle)
-                                onPlayTarget != null && page.radio != null -> onPlayTarget(page.radio)
+                                onPlayTarget != null && shuffleTarget != null -> onPlayTarget(shuffleTarget)
+                                onPlayTarget != null && radioTarget != null -> onPlayTarget(radioTarget)
                                 fallbackPlayItem != null -> onSectionItemClick(fallbackPlayItem)
                             }
                         },
@@ -676,9 +679,7 @@ fun DetailScreen(
                         onSongSwipe = onSongSwipe,
                     )
                 } else if (isArtist) {
-                    val filteredSongs = remember(state.data, query) {
-                        if (query.isBlank()) state.data else state.data.matching(query).map { it.value }
-                    }
+                    val filteredSongs = queue
                     if (query.isNotBlank() && filteredSongs.isEmpty() && artistSections.isEmpty()) {
                         item(key = "artist-no-matches") {
                             MessageState(stringResource(R.string.nothing_matches, query))

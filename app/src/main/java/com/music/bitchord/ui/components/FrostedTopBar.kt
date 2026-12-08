@@ -368,7 +368,7 @@ private fun ArtworkPageBackButton(
         onClick = onClick,
         modifier = modifier
             .size(TOP_CONTROL_SIZE)
-            .then(artworkPageSurface(shape = shape, hazeState = hazeState)),
+            .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState)),
     ) {
         Icon(
             SfIcons.ArrowBack,

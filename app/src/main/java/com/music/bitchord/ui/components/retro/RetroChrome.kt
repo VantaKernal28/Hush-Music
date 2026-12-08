@@ -61,11 +61,11 @@ import com.music.bitchord.ui.components.NAV_BAR_GUTTER
 import com.music.bitchord.ui.components.NAV_BAR_LIFT
 import com.music.bitchord.ui.components.floatingBarInsets
 import com.music.bitchord.ui.components.miniPlayerGestures
+import com.music.bitchord.ui.components.playerDockArt
 import com.music.bitchord.ui.components.rememberRemoteArtworkUrl
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.player.PlayerDock
-import com.music.bitchord.ui.player.playerDockArt
 
 private val RetroAccent = Color(0xFFD95B26)
 

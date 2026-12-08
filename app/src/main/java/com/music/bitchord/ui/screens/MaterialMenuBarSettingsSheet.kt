@@ -526,10 +526,10 @@ fun MaterialMenuBarSettingsSheet(
 @Composable
 private fun MaterialMenuBarLivePreview(
     shapeName: String,
-    cornerRadius: Float,
+    cornerRadius: Int,
     barWidth: Float,
-    barHeight: Float,
-    bottomPadding: Float,
+    barHeight: Int,
+    bottomPadding: Int,
     transparency: Float,
     frostedBlur: Float,
     visibleTabIds: List<String>,
