@@ -84,7 +84,8 @@ import com.music.bitchord.data.model.PLAYER_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.playback.PlaybackPosition
-import com.music.bitchord.playback.REPEAT_ONE
+
+private const val REPEAT_ONE_MODE = 2
 
 private enum class RetroDeckTab { DECK, LYRICS, QUEUE }
 
@@ -345,7 +346,7 @@ fun RetroPlayerContent(
                 Spacer(Modifier.width(10.dp))
                 IconButton(onClick = onCycleRepeat) {
                     Icon(
-                        imageVector = if (repeatMode == REPEAT_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        imageVector = if (repeatMode == REPEAT_ONE_MODE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                         contentDescription = "Repeat",
                         tint = if (repeatMode != 0) accent else subInk,
                         modifier = Modifier.size(20.dp),
@@ -527,7 +528,7 @@ private fun RetroCassetteWindow(
 
         // Bottom label strip
         Text(
-            text = song.album?.takeIf { it.isNotBlank() } ?: "ANALOG PLAYBACK",
+            text = song.artist.takeIf { it.isNotBlank() } ?: "ANALOG PLAYBACK",
             style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
             color = ink.copy(alpha = 0.7f),
             maxLines = 1,

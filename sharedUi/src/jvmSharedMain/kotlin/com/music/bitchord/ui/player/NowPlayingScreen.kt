@@ -2400,7 +2400,7 @@ fun NowPlayingScreen(
                     },
                     onDismiss = onDismissPlayer,
                     lyrics = lyrics,
-                    lyricsChecked = lyricsChecked,
+                    lyricsChecked = lyricsUnavailable,
                 )
             }
         } else if (materialUi) {
@@ -2968,39 +2968,7 @@ fun NowPlayingScreen(
                                         change.consume()
                                     }
                                     if (drag != null) {
-                                        if (retroMode) {
-                        RetroPlayerContent(
-                            song = song,
-                            isPlaying = isPlaying,
-                            isLoading = isLoading || audioVersionSwitching,
-                            position = position,
-                            durationMs = durationMs,
-                            likeStatus = likeStatus,
-                            onToggleLike = onToggleLike,
-                            onPlayPause = onPlayPause,
-                            onNext = onNext,
-                            onPrevious = onPrevious,
-                            onSeekFraction = onSeekFraction,
-                            queue = queue,
-                            queueIndex = queueIndex,
-                            repeatMode = repeatMode,
-                            shuffleEnabled = shuffleEnabled,
-                            onToggleShuffle = onToggleShuffle,
-                            onCycleRepeat = onCycleRepeat,
-                            onJumpTo = onJumpTo,
-                            onOpenMenu = onOpenMenu,
-                            onOpenArtist = {
-                                val resolvedArtistId = song.artists.firstOrNull { !it.browseId.isNullOrBlank() }?.browseId
-                                    ?: song.artistId?.takeIf { it.isNotBlank() }
-                                val resolvedArtistName = song.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() }
-                                    ?: song.artist
-                                onOpenArtist(resolvedArtistId, resolvedArtistName)
-                            },
-                            onDismiss = onDismissPlayer,
-                            lyrics = lyrics,
-                            lyricsChecked = lyricsChecked,
-                        )
-                    } else if (materialUi) {
+                                        if (materialUi || retroMode) {
                                             var totalDownDrag = 0f
                                             verticalDrag(drag.id) { change ->
                                                 change.consume()
@@ -3048,7 +3016,7 @@ fun NowPlayingScreen(
                             },
                             onDismiss = onDismissPlayer,
                             lyrics = lyrics,
-                            lyricsChecked = lyricsChecked,
+                            lyricsChecked = lyricsUnavailable,
                         )
                     } else if (materialUi) {
                         RhythmPlayerContent(
