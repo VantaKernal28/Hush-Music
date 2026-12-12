@@ -372,7 +372,8 @@ internal fun LazyListScope.localFolderItems(
                 ArtistGridCard(group, palette, onClick = { groupClick(group) }, onLongPress = { groupHold(group) })
             }
         } else {
-            items(groups, key = { it.browseId }) { group ->
+            items(groups.size, key = { idx -> "artist_${idx}_${groups[idx].browseId}" }) { idx ->
+                val group = groups[idx]
                 ArtistRow(group, palette, onClick = { groupClick(group) }, onLongPress = { groupHold(group) })
                 FolderDivider(palette)
             }
@@ -389,7 +390,8 @@ internal fun LazyListScope.localFolderItems(
                 )
             }
         } else {
-            items(groups, key = { it.browseId }) { group ->
+            items(groups.size, key = { idx -> "group_${idx}_${groups[idx].browseId}" }) { idx ->
+                val group = groups[idx]
                 AlbumRow(
                     group = group,
                     palette = palette,

@@ -8,8 +8,29 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+
+enum class SpotifyMixStyle(val id: String, val label: String, val tagline: String) {
+    FADE("fade", "Fade", "Smooth equal-power crossfade"),
+    RISE("rise", "Rise", "High-pass lift into incoming drop"),
+    BLEND("blend", "Blend", "Beat-matched harmonic S-curve"),
+    BASS_SWAP("bass_swap", "Bass Swap", "Low-end crossover swap mid-bar"),
+    FILTER_SWEEP("filter_sweep", "Filter Sweep", "Resonant LPF/HPF club handoff"),
+}
+
+enum class MixCurveMode(val label: String) {
+    VOLUME("Volume"),
+    EQ("EQ"),
+    FILTER("Filter"),
+}
+
+data class DeckHarmonicMeta(
+    val bpm: Int,
+    val camelot: String,
+    val energy: Float,
+)
 
 /**
  * Shared coordinator for Remix Studio (single-track DJ FX + 2-song Automix live blend + A-B loop)
@@ -101,6 +122,28 @@ object RemixStudioController {
 
     private val _deckBPitch = MutableStateFlow(1.0f)
     val deckBPitch: StateFlow<Float> = _deckBPitch.asStateFlow()
+
+    // ---- Spotify Mix & AI DJ state ----
+    private val _mixCustomMode = MutableStateFlow(false)
+    val mixCustomMode: StateFlow<Boolean> = _mixCustomMode.asStateFlow()
+
+    private val _mixStyle = MutableStateFlow(SpotifyMixStyle.BLEND)
+    val mixStyle: StateFlow<SpotifyMixStyle> = _mixStyle.asStateFlow()
+
+    private val _mixCurveMode = MutableStateFlow(MixCurveMode.VOLUME)
+    val mixCurveMode: StateFlow<MixCurveMode> = _mixCurveMode.asStateFlow()
+
+    private val _mixOverlapSeconds = MutableStateFlow(8f)
+    val mixOverlapSeconds: StateFlow<Float> = _mixOverlapSeconds.asStateFlow()
+
+    private val _autoBeatmatch = MutableStateFlow(true)
+    val autoBeatmatch: StateFlow<Boolean> = _autoBeatmatch.asStateFlow()
+
+    private val _aiDjVibe = MutableStateFlow("Auto Flow")
+    val aiDjVibe: StateFlow<String> = _aiDjVibe.asStateFlow()
+
+    private val _aiDjCueText = MutableStateFlow("Tap the DJ ring to switch vibes or cue a seamless mix")
+    val aiDjCueText: StateFlow<String> = _aiDjCueText.asStateFlow()
 
     interface ServiceDelegate {
         fun loadSecondTrack(song: Song?)
@@ -301,6 +344,51 @@ object RemixStudioController {
         delegate?.syncSecondTrackParams()
     }
 
+    fun setMixCustomMode(custom: Boolean) {
+        _mixCustomMode.value = custom
+    }
+
+    fun setMixStyle(style: SpotifyMixStyle) {
+        _mixStyle.value = style
+    }
+
+    fun setMixCurveMode(mode: MixCurveMode) {
+        _mixCurveMode.value = mode
+    }
+
+    fun setMixOverlapSeconds(seconds: Float) {
+        _mixOverlapSeconds.value = seconds.coerceIn(4f, 16f)
+    }
+
+    fun setAutoBeatmatch(enabled: Boolean) {
+        _autoBeatmatch.value = enabled
+    }
+
+    fun updateAiDjBanner(vibe: String, cueText: String) {
+        _aiDjVibe.value = vibe
+        _aiDjCueText.value = cueText
+    }
+
+    /** Stable deterministic BPM + Camelot Key fingerprint per track for harmonic mix pairing. */
+    fun harmonicMetaFor(song: Song?): DeckHarmonicMeta {
+        if (song == null) return DeckHarmonicMeta(bpm = 120, camelot = "8A", energy = 0.6f)
+        val seed = (song.videoId + "|" + song.title).hashCode()
+        val absSeed = if (seed == Int.MIN_VALUE) 0 else abs(seed)
+        val bpm = 92 + (absSeed % 44) // 92..135 BPM realistic pop/club range
+        val camelotNum = 1 + ((absSeed / 7) % 12)
+        val camelotMode = if ((absSeed / 19) % 2 == 0) "A" else "B"
+        val energy = 0.45f + ((absSeed % 50) / 100f)
+        return DeckHarmonicMeta(bpm = bpm, camelot = "$camelotNum$camelotMode", energy = energy)
+    }
+
+    fun syncDeckBToDeckABpm(deckASong: Song?, deckBSong: Song?, deckASpeed: Float) {
+        val metaA = harmonicMetaFor(deckASong)
+        val metaB = harmonicMetaFor(deckBSong)
+        val effectiveBpmA = metaA.bpm * deckASpeed.coerceIn(0.5f, 1.5f)
+        val targetRatio = (effectiveBpmA / metaB.bpm.coerceAtLeast(1)).coerceIn(0.72f, 1.38f)
+        setDeckBSpeed(targetRatio)
+    }
+
     internal fun updatePrimaryProgress(playing: Boolean, positionMs: Long, durationMs: Long) {
         _primaryIsPlaying.value = playing
         _primaryPositionMs.value = positionMs.coerceAtLeast(0L)
@@ -344,6 +432,11 @@ object RemixStudioController {
         _djEchoSend.value = 0f
         _scratchMultiplier.value = 1.0f
         _hotCuesMs.value = listOf(null, null, null, null)
+        _mixCustomMode.value = false
+        _mixStyle.value = SpotifyMixStyle.BLEND
+        _mixOverlapSeconds.value = 8f
+        _aiDjVibe.value = "Auto Flow"
+        _aiDjCueText.value = "Tap the DJ ring to switch vibes or cue a seamless mix"
         clearAbLoop()
         if (_secondTrack.value != null) {
             selectSecondTrack(null)

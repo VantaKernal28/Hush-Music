@@ -604,7 +604,7 @@ private fun LazyListScope.searchSuggestions(
     // Skip the echo of the typed text (element 0) — it's already visible in
     // the search field itself — and cap at N so the list stays compact above
     // the playable-media cards.
-    itemsIndexed(suggestions.drop(1).take(3), key = { _, term -> "suggest:$term" }) { _, term ->
+    itemsIndexed(suggestions.drop(1).take(3), key = { idx, term -> "suggest:$idx:$term" }) { _, term ->
         SuggestionRow(
             term = term,
             isQueryAction = false,
@@ -705,13 +705,13 @@ private fun LazyListScope.searchTypeaheadDropdown(
             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
         )
     }
-    items(typeaheadResults, key = { result ->
+    itemsIndexed(typeaheadResults, key = { idx, result ->
         when (result) {
-            is SearchResult.Track -> "ta:track:${result.song.videoId}"
-            is SearchResult.Browse -> "ta:browse:${result.item.browseId}"
-            is SearchResult.TopTrack -> "ta:top:${result.song.videoId}"
+            is SearchResult.Track -> "ta:track:$idx:${result.song.videoId}"
+            is SearchResult.Browse -> "ta:browse:$idx:${result.item.browseId ?: result.item.title}"
+            is SearchResult.TopTrack -> "ta:top:$idx:${result.song.videoId}"
         }
-    }) { result ->
+    }) { _, result ->
         when (result) {
             is SearchResult.Track -> TypeaheadSongRow(
                 song = result.song,

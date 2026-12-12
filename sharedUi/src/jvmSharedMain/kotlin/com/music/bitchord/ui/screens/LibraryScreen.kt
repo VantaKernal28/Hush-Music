@@ -463,7 +463,8 @@ fun LibraryGridPage(
                     )
                 }
             }
-            items(sortedShelf.items, key = { it.browseId ?: it.title }) { item ->
+            items(sortedShelf.items.size, key = { idx -> val it = sortedShelf.items[idx]; "lib_${idx}_${it.browseId ?: it.title}" }) { idx ->
+                val item = sortedShelf.items[idx]
                 LibraryShelfCard(
                     item = item,
                     onClick = { onItemClick(item) },

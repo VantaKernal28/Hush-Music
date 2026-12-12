@@ -98,6 +98,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.request.transformations
 import com.music.bitchord.R
 import com.music.bitchord.data.DebugLog as Log
@@ -280,16 +281,24 @@ internal fun ArtistHeader(
             val context = LocalPlatformContext.current
             val isSignatureSvg = logoUrl == null && signature?.format == "svg"
             val isSignatureScan = logoUrl == null && signature != null && !isSignatureSvg
-            val aspect = (if (logoUrl != null) appleArt?.logoAspect else signature?.aspect)
-                ?.coerceIn(0.4f, 6f) ?: 1f
-            val request = remember(imageUrl, attempt) {
+            val rawAspect = if (logoUrl != null) appleArt?.logoAspect else signature?.aspect
+            val aspect = rawAspect?.takeIf { it.isFinite() && it > 0f }?.coerceIn(0.4f, 6f) ?: 1f
+            val targetDecodeHeight = (SVG_DECODE_WIDTH / aspect)
+                .takeIf { it.isFinite() }
+                ?.roundToInt()
+                ?.coerceIn(64, 2400)
+                ?: SVG_DECODE_WIDTH
+            val request = remember(imageUrl, attempt, targetDecodeHeight, isSignatureSvg, isSignatureScan) {
                 ImageRequest.Builder(context).data(imageUrl).apply {
-                    if (isSignatureSvg) {
-                        size(SVG_DECODE_WIDTH, (SVG_DECODE_WIDTH / aspect).roundToInt())
-                    } else {
-                        size(coil3.size.Size.ORIGINAL)
+                    when {
+                        isSignatureSvg -> size(SVG_DECODE_WIDTH, targetDecodeHeight)
+                        isSignatureScan -> {
+                            size(SVG_DECODE_WIDTH, targetDecodeHeight)
+                            allowHardware(false)
+                            transformations(SignatureInkTransformation)
+                        }
+                        else -> size(coil3.size.Size.ORIGINAL)
                     }
-                    if (isSignatureScan) transformations(SignatureInkTransformation)
                 }.build()
             }
             LaunchedEffect(failed, attempt) {
@@ -410,7 +419,10 @@ internal fun ArtistPageBackground(
             Modifier
                 .fillMaxWidth()
                 .height(artHeight)
-                .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) },
+                .offset {
+                    val topPx = listState.headerTop(artHeight.toPx())
+                    IntOffset(0, if (topPx.isFinite()) topPx.roundToInt() else 0)
+                },
         ) {
             AsyncImage(
                 model = art,
@@ -713,13 +725,19 @@ internal fun AboutSignature(
 ) {
     val context = LocalPlatformContext.current
     val isSvg = signature.format == "svg"
-    val aspect = signature.aspect.coerceIn(0.4f, 6f)
-    val request = remember(signature.imageUrl) {
+    val aspect = signature.aspect.takeIf { it.isFinite() && it > 0f }?.coerceIn(0.4f, 6f) ?: 1f
+    val targetDecodeHeight = (SVG_DECODE_WIDTH / aspect)
+        .takeIf { it.isFinite() }
+        ?.roundToInt()
+        ?.coerceIn(64, 2400)
+        ?: SVG_DECODE_WIDTH
+    val request = remember(signature.imageUrl, targetDecodeHeight, isSvg) {
         ImageRequest.Builder(context).data(signature.imageUrl).apply {
             if (isSvg) {
-                size(SVG_DECODE_WIDTH, (SVG_DECODE_WIDTH / aspect).roundToInt())
+                size(SVG_DECODE_WIDTH, targetDecodeHeight)
             } else {
-                size(coil3.size.Size.ORIGINAL)
+                size(SVG_DECODE_WIDTH, targetDecodeHeight)
+                allowHardware(false)
                 transformations(SignatureInkTransformation)
             }
         }.build()

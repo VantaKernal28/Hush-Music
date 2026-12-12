@@ -27,19 +27,24 @@ object SignatureInkTransformation : Transformation() {
     /** Share of paper pixels required before treating the image as a scan. */
     private const val SCAN_WHITE_FRACTION = 0.55f
 
-    override suspend fun transform(input: Bitmap, size: Size): Bitmap {
-        val width = input.width
-        val height = input.height
-        if (width <= 0 || height <= 0) return input
+    override suspend fun transform(input: Bitmap, size: Size): Bitmap = runCatching {
+        val soft = if (input.config == Bitmap.Config.ARGB_8888) {
+            input
+        } else {
+            input.copy(Bitmap.Config.ARGB_8888, false) ?: return@runCatching input
+        }
+        val width = soft.width
+        val height = soft.height
+        if (width <= 0 || height <= 0 || width.toLong() * height > 4_000_000L) return@runCatching soft
 
         val pixels = IntArray(width * height)
-        input.getPixels(pixels, 0, width, 0, 0, width, height)
+        soft.getPixels(pixels, 0, width, 0, 0, width, height)
 
         var paper = 0
         for (pixel in pixels) {
             if (luminance(pixel) >= PAPER_LUMINANCE) paper++
         }
-        if (paper.toFloat() / pixels.size < SCAN_WHITE_FRACTION) return input
+        if (paper.toFloat() / pixels.size < SCAN_WHITE_FRACTION) return@runCatching soft
 
         for (i in pixels.indices) {
             val pixel = pixels[i]
@@ -53,10 +58,10 @@ object SignatureInkTransformation : Transformation() {
             val outAlpha = (darkness * inAlpha * 255f).roundToInt().coerceIn(0, 255)
             pixels[i] = (outAlpha shl 24) or 0x00FFFFFF
         }
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
             it.setPixels(pixels, 0, width, 0, 0, width, height)
         }
-    }
+    }.getOrElse { input }
 
     private fun luminance(pixel: Int): Float {
         val r = ((pixel ushr 16) and 0xFF) / 255f

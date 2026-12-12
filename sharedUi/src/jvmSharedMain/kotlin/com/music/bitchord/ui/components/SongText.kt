@@ -118,18 +118,26 @@ fun FadingLine(text: String, style: TextStyle, color: Color, modifier: Modifier 
  */
 @Composable
 fun FadingText(text: String, style: TextStyle, color: Color, maxLines: Int, modifier: Modifier = Modifier) {
+    if (text.isEmpty() || maxLines <= 0) return
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val maxWidth = constraints.maxWidth
+        if (maxWidth <= 0) {
+            Text(text = text, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+            return@BoxWithConstraints
+        }
         val layout = remember(text, style, maxWidth) {
             measurer.measure(text, style, constraints = Constraints(maxWidth = maxWidth))
         }
         if (layout.lineCount <= maxLines) {
             Text(text = text, style = style, color = color)
         } else {
-            val lastStart = layout.getLineStart(maxLines - 1)
+            val lineIdx = (maxLines - 1).coerceIn(0, (layout.lineCount - 1).coerceAtLeast(0))
+            val lastStart = layout.getLineStart(lineIdx).coerceIn(0, text.length)
             Column {
-                Text(text = text.substring(0, lastStart).trimEnd(), style = style, color = color, maxLines = maxLines - 1)
+                if (maxLines > 1 && lastStart > 0) {
+                    Text(text = text.substring(0, lastStart).trimEnd(), style = style, color = color, maxLines = maxLines - 1)
+                }
                 FadingLine(text = text.substring(lastStart), style = style, color = color)
             }
         }

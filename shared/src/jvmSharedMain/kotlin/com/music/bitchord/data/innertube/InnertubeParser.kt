@@ -418,7 +418,9 @@ object InnertubeParser {
         return WatchTarget(
             playlistId = playlistId,
             videoId = endpoint.s("videoId"),
-            params = endpoint.s("params")?.let { java.net.URLDecoder.decode(it, "UTF-8") },
+            params = endpoint.s("params")?.let { raw ->
+                runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
+            },
         )
     }
 

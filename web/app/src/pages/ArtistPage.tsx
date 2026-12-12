@@ -13,6 +13,7 @@ import { usePageTint } from '@/lib/usePageTint';
 import { ArtistSkeleton } from '@/skeletons/PageSkeletons';
 
 function luminance(color: string): number {
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return 0;
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
@@ -58,7 +59,14 @@ function ArtistName({ name, apple }: { name: string; apple: AppleArtistArt | nul
  * colour behind the whole page, and its colour on the Play button.
  */
 export default function ArtistPage() {
-  const id = decodeURIComponent(useParams().id ?? '');
+  const rawId = useParams().id ?? '';
+  const id = useMemo(() => {
+    try {
+      return decodeURIComponent(rawId);
+    } catch {
+      return rawId;
+    }
+  }, [rawId]);
   const { missing } = useYouTubeReady();
   const artist = useArtist(id);
   const apple = useAppleArtistArt(artist.data?.name);

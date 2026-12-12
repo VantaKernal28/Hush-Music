@@ -13,6 +13,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.sources.SourceResolver
 import com.music.bitchord.playback.AudioCache
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -34,9 +35,10 @@ object LocalFileSaver {
 
     fun mimeForExtension(ext: String): String = when (ext.lowercase(Locale.ROOT).trim('.')) {
         "flac" -> "audio/flac"
-        "wav", "wave" -> "audio/x-wav"
+        "wav", "wave" -> "audio/wav"
         "mp3" -> "audio/mpeg"
         "ogg", "opus" -> "audio/ogg"
+        "webm" -> "audio/webm"
         "aac" -> "audio/aac"
         else -> "audio/mp4"
     }
@@ -105,6 +107,7 @@ object LocalFileSaver {
     suspend fun materializeAudioToTempFile(
         context: Context,
         song: Song,
+        allowWebm: Boolean = false,
         onProgress: (written: Long, total: Long) -> Unit = { _, _ -> },
     ): TempAudio = withContext(Dispatchers.IO) {
         val tempDir = File(context.cacheDir, "local_export_tmp").apply { mkdirs() }
@@ -113,7 +116,7 @@ object LocalFileSaver {
         val existingUri = song.localUri?.takeIf { it.isNotBlank() }?.let(Uri::parse)
             ?: Downloads.savedUri(context, song.videoId)
         if (existingUri != null) {
-            copyUriToTemp(context, existingUri, tempDir, song.videoId)?.let { return@withContext it }
+            copyUriToTemp(context, existingUri, tempDir, song.videoId, allowWebm)?.let { return@withContext it }
         }
 
         // 2. Complete cached copy in ExoPlayer cache
@@ -153,19 +156,64 @@ object LocalFileSaver {
             }
         }
 
-        // 4. YouTube Music download stream (m4a preferred for MediaStore/AudioExtractor compatibility)
+        // 4. YouTube Music download stream: prefer m4a, fall back to Opus/WebM when caller decodes locally (e.g. RemixExporter).
         val quality = AppSettings.downloadQuality.value
-        val stream = StreamResolver.resolveForDownload(song.videoId, quality.maxKbps, requireM4a = true)
-        val outFile = File(tempDir, "yt_${song.videoId}_${System.nanoTime()}.${stream.downloadExtension}")
-        try {
-            outFile.outputStream().use { out ->
-                Downloader.fetch(song.videoId, stream, quality.maxKbps, requireM4a = true, out, onProgress)
+        var lastError: Throwable? = null
+        val m4aModes = if (allowWebm) listOf(true, false) else listOf(true)
+        for (requireM4a in m4aModes) {
+            try {
+                val stream = StreamResolver.resolveForDownload(song.videoId, quality.maxKbps, requireM4a = requireM4a)
+                val outFile = File(tempDir, "yt_${song.videoId}_${System.nanoTime()}.${stream.downloadExtension}")
+                try {
+                    outFile.outputStream().use { out ->
+                        Downloader.fetch(song.videoId, stream, quality.maxKbps, requireM4a = requireM4a, out, onProgress)
+                    }
+                    if (outFile.length() > 0L) {
+                        return@withContext TempAudio(outFile, stream.downloadExtension, stream.downloadMimeType)
+                    }
+                    outFile.delete()
+                } catch (e: CancellationException) {
+                    outFile.delete()
+                    throw e
+                } catch (e: Throwable) {
+                    outFile.delete()
+                    lastError = e
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                lastError = e
             }
-            TempAudio(outFile, stream.downloadExtension, stream.downloadMimeType)
-        } catch (e: Throwable) {
-            outFile.delete()
-            throw e
         }
+        // 5. Last-resort playback stream fallback for local DSP remix decoding when download ladder is unavailable.
+        if (allowWebm) {
+            try {
+                val playUrl = StreamResolver.resolve(song.videoId)
+                val mime = if ("mime=audio%2Fmp4" in playUrl || "mime=audio/mp4" in playUrl) "audio/mp4" else "audio/webm"
+                val ext = if (mime == "audio/mp4") "m4a" else "webm"
+                val playStream = StreamResolver.Stream(playUrl, quality.maxKbps, mime)
+                val outFile = File(tempDir, "play_${song.videoId}_${System.nanoTime()}.$ext")
+                try {
+                    outFile.outputStream().use { out ->
+                        Downloader.fetch(song.videoId, playStream, quality.maxKbps, requireM4a = false, out, onProgress)
+                    }
+                    if (outFile.length() > 0L) {
+                        return@withContext TempAudio(outFile, ext, mime)
+                    }
+                    outFile.delete()
+                } catch (e: CancellationException) {
+                    outFile.delete()
+                    throw e
+                } catch (_: Throwable) {
+                    outFile.delete()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (lastError == null) lastError = e
+            }
+        }
+        throw lastError ?: IllegalStateException("Could not resolve audio stream for ${song.title}")
     }
 
     private fun copyUriToTemp(
@@ -173,6 +221,7 @@ object LocalFileSaver {
         uri: Uri,
         tempDir: File,
         videoId: String,
+        allowWebm: Boolean = false,
     ): TempAudio? = runCatching {
         val mime = context.contentResolver.getType(uri)
         val extFromUri = uri.lastPathSegment
@@ -180,7 +229,7 @@ object LocalFileSaver {
             ?.takeIf { it.length in 2..5 }
             ?.lowercase(Locale.ROOT)
         val ext = extFromUri ?: extensionFromMime(mime)
-        if (ext == "m3u8" || ext == "webm") return null
+        if (ext == "m3u8" || (!allowWebm && ext == "webm")) return null
 
         val outFile = File(tempDir, "local_${videoId.hashCode()}_${System.nanoTime()}.$ext")
         val input: InputStream = if (uri.scheme == "file") {
@@ -208,41 +257,100 @@ object LocalFileSaver {
         subfolder: String = DownloadStore.FOLDER,
     ): Uri {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val relPath = "${Environment.DIRECTORY_MUSIC}/$subfolder"
-            val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
-                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, relPath)
-                put(MediaStore.Audio.Media.IS_MUSIC, 1)
-                put(MediaStore.MediaColumns.IS_PENDING, 1)
-            }
             val resolver = context.contentResolver
-            val itemUri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
-                ?: error("Could not create MediaStore entry for $displayName")
-            try {
-                resolver.openOutputStream(itemUri)?.use { out ->
-                    sourceFile.inputStream().use { src -> src.copyTo(out) }
-                } ?: error("Could not open MediaStore stream for $displayName")
-                values.clear()
-                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                resolver.update(itemUri, values, null, null)
-                return itemUri
-            } catch (e: Throwable) {
-                resolver.delete(itemUri, null, null)
-                throw e
+            val uniqueName = nextUniquePublicName(displayName)
+            val mimeCandidates = if (mimeType == "audio/wav" || mimeType == "audio/x-wav") {
+                listOf("audio/wav", "audio/x-wav", "application/octet-stream")
+            } else {
+                listOf(mimeType)
             }
+            // Try Music collection first, then Downloads collection if MediaProvider rejects audio MIME/folder.
+            val targets = mimeCandidates.map { candidateMime ->
+                Triple(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    "${Environment.DIRECTORY_MUSIC}/$subfolder",
+                    candidateMime to true,
+                )
+            } + listOf(
+                Triple(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    "${Environment.DIRECTORY_DOWNLOADS}/$subfolder",
+                    mimeType to false,
+                ),
+            )
+            var lastErr: Throwable? = null
+            for ((collection, relPath, mimeAndAudio) in targets) {
+                val (candidateMime, isAudio) = mimeAndAudio
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, candidateMime)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, relPath)
+                    if (isAudio) put(MediaStore.Audio.Media.IS_MUSIC, 1)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val itemUri = runCatching { resolver.insert(collection, values) }
+                    .onFailure { lastErr = it }
+                    .getOrNull() ?: continue
+                try {
+                    resolver.openOutputStream(itemUri)?.use { out ->
+                        sourceFile.inputStream().use { src -> src.copyTo(out) }
+                    } ?: error("Could not open MediaStore stream for $uniqueName")
+                    values.clear()
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    resolver.update(itemUri, values, null, null)
+                    return itemUri
+                } catch (e: Throwable) {
+                    runCatching { resolver.delete(itemUri, null, null) }
+                    lastErr = e
+                }
+            }
+            throw lastErr ?: IllegalStateException("Could not save $displayName to Music or Downloads")
         } else {
-            @Suppress("DEPRECATION")
-            val dir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
+            val publicRoot = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+            val publicTarget = runCatching {
+                @Suppress("DEPRECATION")
+                val dir = File(publicRoot, subfolder).apply { mkdirs() }
+                val target = uniqueFileInDir(dir, displayName)
+                sourceFile.inputStream().use { src ->
+                    target.outputStream().use { out -> src.copyTo(out) }
+                }
+                MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf(mimeType), null)
+                Uri.fromFile(target)
+            }
+            if (publicTarget.isSuccess) return publicTarget.getOrThrow()
+
+            // Fallback to app external Music dir when legacy runtime storage permission is missing.
+            val appDir = File(
+                context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir,
                 subfolder,
             ).apply { mkdirs() }
-            val target = File(dir, displayName)
+            val fallback = uniqueFileInDir(appDir, displayName)
             sourceFile.inputStream().use { src ->
-                target.outputStream().use { out -> src.copyTo(out) }
+                fallback.outputStream().use { out -> src.copyTo(out) }
             }
-            MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf(mimeType), null)
-            return Uri.fromFile(target)
+            return Uri.fromFile(fallback)
+        }
+    }
+
+    private fun nextUniquePublicName(displayName: String): String {
+        val dot = displayName.lastIndexOf('.')
+        val stem = if (dot > 0) displayName.substring(0, dot) else displayName
+        val ext = if (dot > 0) displayName.substring(dot) else ""
+        val stamp = (System.currentTimeMillis() / 1000L) % 100_000L
+        return if (stem.contains("(Hush Remix)")) "${stem}_$stamp$ext" else displayName
+    }
+
+    private fun uniqueFileInDir(dir: File, displayName: String): File {
+        val initial = File(dir, displayName)
+        if (!initial.exists()) return initial
+        val dot = displayName.lastIndexOf('.')
+        val stem = if (dot > 0) displayName.substring(0, dot) else displayName
+        val ext = if (dot > 0) displayName.substring(dot) else ""
+        var n = 2
+        while (true) {
+            val candidate = File(dir, "$stem ($n)$ext")
+            if (!candidate.exists()) return candidate
+            n++
         }
     }
 }

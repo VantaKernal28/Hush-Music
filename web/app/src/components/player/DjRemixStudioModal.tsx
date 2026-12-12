@@ -12,7 +12,8 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { searchSongs } from '@/data/music/api';
 import type { Track } from '@/data/music/types';
-import { DJ_PRESETS, exportRecentBufferWav, useDjStudio } from '@/playback/djDsp';
+import { DJ_PRESETS, exportRemixWav, useDjStudio } from '@/playback/djDsp';
+import { SpotifyAiDjCard, SpotifyMixTimelinePanel } from './SpotifyMixPanel';
 import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 
@@ -42,15 +43,85 @@ export function DjRemixStudioModal() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Track[]>([]);
   const [searching, setSearching] = useState(false);
+  const [aiDjPrompt, setAiDjPrompt] = useState('');
+  const [aiDjLoading, setAiDjLoading] = useState(false);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const rafRef = useRef<number | null>(null);
+  const transitionRafRef = useRef<number | null>(null);
+
+  const runSpotifyTransition = (startVal = dj.crossfader) => {
+    if (transitionRafRef.current != null) cancelAnimationFrame(transitionRafRef.current);
+    const target = startVal < 0.5 ? 1 : 0;
+    const durationMs = Math.max(2500, dj.mixOverlapSec * 1000);
+    const baseFilter = dj.filter;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / durationMs);
+      const smooth = k * k * (3 - 2 * k);
+      dj.setCrossfader(startVal + (target - startVal) * smooth);
+      if (dj.mixStyle === 'rise') dj.setFilter(0.55 * Math.sin(k * Math.PI));
+      else if (dj.mixStyle === 'filter_sweep') dj.setFilter(-0.52 * Math.sin(k * Math.PI));
+      else if (dj.mixStyle === 'bass_swap') dj.setFilter(k >= 0.35 && k <= 0.65 ? 0.28 : 0);
+      if (k < 1) {
+        transitionRafRef.current = requestAnimationFrame(step);
+      } else {
+        dj.setFilter(baseFilter);
+        transitionRafRef.current = null;
+      }
+    };
+    transitionRafRef.current = requestAnimationFrame(step);
+  };
+
+  const triggerAiDj = async (requestedVibe: string) => {
+    if (aiDjLoading || !nowPlaying) return;
+    setAiDjLoading(true);
+    const nextVibe =
+      requestedVibe === 'Surprise Mix'
+        ? (['Club Energy', 'Late Night R&B', 'Chill Flow', 'Slowed Dream'].find((v) => v !== dj.aiDjVibe) ?? 'Club Energy')
+        : requestedVibe;
+    dj.updateAiDjBanner(nextVibe, `Scanning harmonic matches for "${nextVibe}"…`);
+    try {
+      const list = await searchSongs(nextVibe);
+      const pick = list.find((t) => t.videoId !== nowPlaying.videoId && t.videoId !== dj.secondTrack?.videoId);
+      if (pick) {
+        await dj.loadSecondTrack(pick);
+        if (dj.autoBeatmatch) dj.syncDeckBBpmToDeckA(nowPlaying);
+        const lower = nextVibe.toLowerCase();
+        const nextStyle =
+          lower.includes('club') || lower.includes('workout')
+            ? 'bass_swap'
+            : lower.includes('slow') || lower.includes('chill')
+              ? 'filter_sweep'
+              : 'blend';
+        dj.setMixStyle(nextStyle);
+        setTab('mix');
+        dj.updateAiDjBanner(nextVibe, `Mixing in "${pick.title}" cleanly…`);
+        dj.setCrossfader(0.15);
+        runSpotifyTransition(0.15);
+      } else {
+        dj.updateAiDjBanner(nextVibe, `Vibe set to "${nextVibe}" — pick Deck B below`);
+      }
+    } catch {
+      dj.updateAiDjBanner(nextVibe, `Vibe set to "${nextVibe}" — pick Deck B below`);
+    } finally {
+      setAiDjLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
     setBooting(true);
     void dj.initAudio();
     const timer = setTimeout(() => setBooting(false), 1250);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (transitionRafRef.current != null) {
+        cancelAnimationFrame(transitionRafRef.current);
+        transitionRafRef.current = null;
+      }
+    };
   }, [open]);
 
   // Frame-paced vinyl rotation synced cleanly to speed and reverse direction.
@@ -184,6 +255,21 @@ export function DjRemixStudioModal() {
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs">
+            <SpotifyAiDjCard
+              vibe={dj.aiDjVibe}
+              cueText={dj.aiDjCueText}
+              autoBeatmatch={dj.autoBeatmatch}
+              promptText={aiDjPrompt}
+              onPromptChange={setAiDjPrompt}
+              loading={aiDjLoading}
+              onTrigger={(v) => void triggerAiDj(v)}
+              onToggleBeatmatch={() => {
+                const next = !dj.autoBeatmatch;
+                dj.setAutoBeatmatch(next);
+                if (next) dj.syncDeckBBpmToDeckA(nowPlaying);
+              }}
+            />
+
             {/* Mode Switch */}
             <div className="flex gap-1.5 rounded-2xl bg-white/8 p-1">
               <button
@@ -202,7 +288,7 @@ export function DjRemixStudioModal() {
                   tab === 'mix' ? 'bg-[#d0bcff] text-[#381e72]' : 'text-white/70'
                 }`}
               >
-                Spotify 2-Deck Mix
+                Spotify Mix &amp; DJ
               </button>
             </div>
 
@@ -326,22 +412,34 @@ export function DjRemixStudioModal() {
 
             {/* 2-Deck Crossfader & Loader */}
             {tab === 'mix' && (
-              <div className="rounded-2xl bg-white/6 border border-white/10 p-3 space-y-2.5">
+              <>
+                <SpotifyMixTimelinePanel
+                  deckATrack={nowPlaying}
+                  deckBTrack={dj.secondTrack}
+                  deckASpeed={dj.speed}
+                  deckBSpeed={dj.deckBSpeed}
+                  crossfader={dj.crossfader}
+                  mixCustomMode={dj.mixCustomMode}
+                  mixStyle={dj.mixStyle}
+                  mixCurveMode={dj.mixCurveMode}
+                  mixOverlapSec={dj.mixOverlapSec}
+                  onSetCustomMode={dj.setMixCustomMode}
+                  onSetStyle={dj.setMixStyle}
+                  onSetCurveMode={dj.setMixCurveMode}
+                  onCycleOverlap={() => {
+                    const next = dj.mixOverlapSec < 6 ? 8 : dj.mixOverlapSec < 10 ? 12 : dj.mixOverlapSec < 14 ? 16 : 4;
+                    dj.setMixOverlapSec(next);
+                  }}
+                  onSyncBpm={() => dj.syncDeckBBpmToDeckA(nowPlaying)}
+                  onCrossfaderDrag={dj.setCrossfader}
+                  onTriggerTransition={() => runSpotifyTransition(dj.crossfader)}
+                />
+                <div className="rounded-2xl bg-white/6 border border-white/10 p-3 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-white/75">DJ CROSSFADER (A &lt;-&gt; B)</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      const target = dj.crossfader < 0.5 ? 1 : 0;
-                      const start = dj.crossfader;
-                      const t0 = performance.now();
-                      const step = (now: number) => {
-                        const k = Math.min(1, (now - t0) / 3600);
-                        dj.setCrossfader(start + (target - start) * k);
-                        if (k < 1) requestAnimationFrame(step);
-                      };
-                      requestAnimationFrame(step);
-                    }}
+                    onClick={() => runSpotifyTransition(dj.crossfader)}
                     className="rounded-lg bg-[#d0bcff]/20 text-[#d0bcff] px-2.5 py-1 font-bold"
                   >
                     Auto-Mix Fade
@@ -420,6 +518,7 @@ export function DjRemixStudioModal() {
                   </div>
                 )}
               </div>
+              </>
             )}
 
             {/* Filter, Echo & Speed */}
@@ -512,20 +611,41 @@ export function DjRemixStudioModal() {
               </div>
             </div>
 
-            {/* Export WAV Clip */}
-            <button
-              type="button"
-              onClick={() => {
-                const ok = exportRecentBufferWav(`${nowPlaying.title || 'hush'}-dj-remix.wav`);
-                if (!ok) {
-                  void dj.initAudio();
-                }
-              }}
-              className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[#d0bcff] text-[#381e72] hover:bg-[#e8def8] py-3 font-bold"
-            >
-              <Download size={16} />
-              <span>Export Live DJ Buffer (WAV)</span>
-            </button>
+            {/* Export WAV Remix */}
+            <div className="space-y-1.5">
+              {exportStatus && (
+                <p className="text-center text-[11px] font-semibold text-sky-400">{exportStatus}</p>
+              )}
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={() => {
+                  if (exporting) return;
+                  setExporting(true);
+                  setExportStatus('Preparing DJ remix WAV…');
+                  const stem = dj.secondTrack
+                    ? `${nowPlaying.title} x ${dj.secondTrack.title}-dj-remix.wav`
+                    : `${nowPlaying.title || 'hush'}-dj-remix.wav`;
+                  void exportRemixWav(stem, (msg) => setExportStatus(msg))
+                    .then((res) => {
+                      if (res.ok) {
+                        setExportStatus(
+                          res.mode === 'full'
+                            ? `Downloaded full remix: ${res.filename}`
+                            : `Saved live clip: ${res.filename}`,
+                        );
+                      } else {
+                        setExportStatus(res.error);
+                      }
+                    })
+                    .finally(() => setExporting(false));
+                }}
+                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[#d0bcff] text-[#381e72] hover:bg-[#e8def8] disabled:opacity-60 py-3 font-bold"
+              >
+                <Download size={16} />
+                <span>{exporting ? 'Rendering Remix WAV…' : dj.secondTrack ? 'Download 2-Deck Remix (WAV)' : 'Download DJ Remix (WAV)'}</span>
+              </button>
+            </div>
           </div>
         )}
       </div>

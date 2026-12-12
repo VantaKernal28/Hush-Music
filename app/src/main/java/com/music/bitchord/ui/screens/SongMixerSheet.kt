@@ -99,7 +99,9 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.download.RemixExporter
 import com.music.bitchord.playback.EqualizerPreset
+import com.music.bitchord.playback.MixCurveMode
 import com.music.bitchord.playback.RemixStudioController
+import com.music.bitchord.playback.SpotifyMixStyle
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -214,8 +216,17 @@ fun SongMixerSheet(
     val deckBVolume by RemixStudioController.deckBVolume.collectAsStateWithLifecycle()
     val deckBSpeed by RemixStudioController.deckBSpeed.collectAsStateWithLifecycle()
     val deckBPitch by RemixStudioController.deckBPitch.collectAsStateWithLifecycle()
+    val mixCustomMode by RemixStudioController.mixCustomMode.collectAsStateWithLifecycle()
+    val mixStyle by RemixStudioController.mixStyle.collectAsStateWithLifecycle()
+    val mixCurveMode by RemixStudioController.mixCurveMode.collectAsStateWithLifecycle()
+    val mixOverlapSeconds by RemixStudioController.mixOverlapSeconds.collectAsStateWithLifecycle()
+    val autoBeatmatch by RemixStudioController.autoBeatmatch.collectAsStateWithLifecycle()
+    val aiDjVibe by RemixStudioController.aiDjVibe.collectAsStateWithLifecycle()
+    val aiDjCueText by RemixStudioController.aiDjCueText.collectAsStateWithLifecycle()
 
     var studioTab by remember { mutableIntStateOf(if (secondTrack != null) 1 else 0) }
+    var aiDjPrompt by remember { mutableStateOf("") }
+    var aiDjLoading by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var exportProgress by remember { mutableFloatStateOf(0f) }
     var exportStatusMessage by remember { mutableStateOf<String?>(null) }
@@ -223,6 +234,80 @@ fun SongMixerSheet(
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<Song>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
+    var transitionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
+    fun launchSpotifyTransition(style: SpotifyMixStyle, durationSec: Float, startCross: Float) {
+        transitionJob?.cancel()
+        transitionJob = scope.launch {
+            val target = if (startCross < 0.5f) 1f else 0f
+            val totalMs = (durationSec * 1000f).roundToInt().coerceIn(2500, 16_000)
+            val anim = Animatable(startCross)
+            val baseFilter = djFilter
+            anim.animateTo(target, tween(totalMs, easing = FastOutSlowInEasing)) {
+                val p = ((value - startCross) / (target - startCross).takeIf { abs(it) > 0.01f }.let { it ?: 1f }).coerceIn(0f, 1f)
+                RemixStudioController.setCrossfader(value)
+                when (style) {
+                    SpotifyMixStyle.RISE -> RemixStudioController.setDjFilter((0.55f * sin(p * kotlin.math.PI)).toFloat())
+                    SpotifyMixStyle.FILTER_SWEEP -> RemixStudioController.setDjFilter((-0.52f * sin(p * kotlin.math.PI)).toFloat())
+                    SpotifyMixStyle.BASS_SWAP -> RemixStudioController.setDjFilter(if (p in 0.35f..0.65f) 0.28f else 0f)
+                    else -> Unit
+                }
+            }
+            RemixStudioController.setDjFilter(baseFilter)
+        }
+    }
+
+    fun triggerAiDjVibe(requestedVibe: String) {
+        if (aiDjLoading) return
+        aiDjLoading = true
+        scope.launch {
+            val cleanVibe = requestedVibe.trim().ifEmpty { "Surprise Mix" }
+            val queryVibe = when (cleanVibe) {
+                "Surprise Mix" -> listOf("Club Energy", "Late Night R&B", "Chill Flow", "Slowed Dream").firstOrNull { !it.equals(aiDjVibe, ignoreCase = true) } ?: "Club Energy"
+                else -> cleanVibe
+            }
+            RemixStudioController.updateAiDjBanner(queryVibe, "Scanning harmonic matches for \"$queryVibe\"…")
+            val found = YtMusicRepository.search(queryVibe, SearchFilter.SONGS)
+                .getOrDefault(emptyList())
+                .filterIsInstance<SearchResult.Track>()
+                .map { it.song }
+                .filter { it.videoId != song?.videoId && it.videoId != secondTrack?.videoId }
+            val pick = found.firstOrNull()
+                ?: candidateSongs.firstOrNull { it.videoId != song?.videoId && it.videoId != secondTrack?.videoId }
+            if (pick != null) {
+                RemixStudioController.selectSecondTrack(pick)
+                RemixStudioController.setSecondTrackPlaying(true)
+                if (autoBeatmatch) {
+                    RemixStudioController.syncDeckBToDeckABpm(song, pick, currentSpeed)
+                }
+                val styleForVibe = when {
+                    queryVibe.contains("club", true) || queryVibe.contains("workout", true) -> SpotifyMixStyle.BASS_SWAP
+                    queryVibe.contains("slow", true) || queryVibe.contains("chill", true) -> SpotifyMixStyle.FILTER_SWEEP
+                    queryVibe.contains("rise", true) -> SpotifyMixStyle.RISE
+                    else -> SpotifyMixStyle.BLEND
+                }
+                RemixStudioController.setMixStyle(styleForVibe)
+                val presetForVibe = when {
+                    queryVibe.contains("club", true) -> REMIX_PRESETS.firstOrNull { it.id == "automix_club" }
+                    queryVibe.contains("slow", true) -> REMIX_PRESETS.firstOrNull { it.id == "slow_rev" }
+                    queryVibe.contains("workout", true) -> REMIX_PRESETS.firstOrNull { it.id == "bass_boost" }
+                    else -> null
+                }
+                presetForVibe?.let { applyRemixPreset(it, pitchLock) }
+                studioTab = 1
+                val meta = RemixStudioController.harmonicMetaFor(pick)
+                RemixStudioController.updateAiDjBanner(
+                    vibe = queryVibe,
+                    cueText = "Mixing in \"${pick.title}\" · ${meta.bpm} BPM (${meta.camelot})",
+                )
+                RemixStudioController.setCrossfader(0.15f)
+                launchSpotifyTransition(styleForVibe, mixOverlapSeconds, 0.15f)
+            } else {
+                RemixStudioController.updateAiDjBanner(queryVibe, "Vibe locked on \"$queryVibe\" — pick Deck B below")
+            }
+            aiDjLoading = false
+        }
+    }
 
     LaunchedEffect(searchQuery) {
         val q = searchQuery.trim()
@@ -325,6 +410,27 @@ fun SongMixerSheet(
                                 .weight(1f, fill = false),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            item(key = "spotify_ai_dj") {
+                                SpotifyAiDjCard(
+                                    vibe = aiDjVibe,
+                                    cueText = aiDjCueText,
+                                    autoBeatmatch = autoBeatmatch,
+                                    promptText = aiDjPrompt,
+                                    onPromptChange = { aiDjPrompt = it },
+                                    loadingVibe = aiDjLoading,
+                                    onTriggerAiDj = ::triggerAiDjVibe,
+                                    onToggleBeatmatch = {
+                                        val next = !autoBeatmatch
+                                        RemixStudioController.setAutoBeatmatch(next)
+                                        if (next && secondTrack != null) {
+                                            RemixStudioController.syncDeckBToDeckABpm(song, secondTrack, currentSpeed)
+                                        }
+                                    },
+                                    surfaceBox = surfaceBox,
+                                    borderColor = borderColor,
+                                )
+                            }
+
                             item(key = "vinyl_turntables") {
                                 RemixerTurntableRow(
                                     song = song,
@@ -376,6 +482,29 @@ fun SongMixerSheet(
                             }
 
                             if (studioTab == 1) {
+                                item(key = "spotify_mix_timeline") {
+                                    SpotifyMixTimelinePanel(
+                                        deckASong = song,
+                                        deckBSong = secondTrack,
+                                        deckASpeed = currentSpeed,
+                                        deckBSpeed = deckBSpeed,
+                                        crossfader = crossfader,
+                                        mixCustomMode = mixCustomMode,
+                                        mixStyle = mixStyle,
+                                        mixCurveMode = mixCurveMode,
+                                        mixOverlapSeconds = mixOverlapSeconds,
+                                        primaryPosMs = primaryPosMs,
+                                        primaryDurMs = primaryDurMs,
+                                        onCrossfaderDrag = { RemixStudioController.setCrossfader(it) },
+                                        onTriggerTransition = {
+                                            launchSpotifyTransition(mixStyle, mixOverlapSeconds, crossfader)
+                                        },
+                                        primary = primary,
+                                        surfaceBox = surfaceBox,
+                                        borderColor = borderColor,
+                                    )
+                                }
+
                                 item(key = "crossfader_deck_b") {
                                     DjCrossfaderPanel(
                                         crossfader = crossfader,
@@ -397,13 +526,7 @@ fun SongMixerSheet(
                                         searchResults = searchResults,
                                         candidateSongs = candidateSongs,
                                         onAutoCrossfade = {
-                                            scope.launch {
-                                                val target = if (crossfader < 0.5f) 1f else 0f
-                                                val anim = Animatable(crossfader)
-                                                anim.animateTo(target, tween(4500, easing = FastOutSlowInEasing)) {
-                                                    RemixStudioController.setCrossfader(value)
-                                                }
-                                            }
+                                            launchSpotifyTransition(mixStyle, mixOverlapSeconds, crossfader)
                                         },
                                     )
                                 }
@@ -579,7 +702,7 @@ private fun RemixerStudioTabs(
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        listOf("Vinyl Deck & FX" to 0, "Spotify 2-Deck Mix" to 1).forEach { (label, idx) ->
+        listOf("Vinyl Deck & FX" to 0, "Spotify Mix & DJ" to 1).forEach { (label, idx) ->
             val selected = studioTab == idx
             Box(
                 modifier = Modifier
