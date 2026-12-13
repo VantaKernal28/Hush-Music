@@ -47,7 +47,7 @@ class HushDesignPrimitivesTest {
     @Test
     fun `material expressive uses rounded panels with primary accent and no retro monospace`() {
         val m3e = resolveHushModeChrome(
-            mode = UiStyleMode.MATERIAL,
+            mode = UiStyleMode.MATERIAL_EXPRESSIVE,
             isDark = true,
             primary = primary,
             surfaceContainerHigh = darkSurface,
@@ -65,14 +65,14 @@ class HushDesignPrimitivesTest {
     @Test
     fun `retro hardware enforces chamfered panels monospace tags and live orange accent`() {
         val darkRetro = resolveHushModeChrome(
-            mode = UiStyleMode.RETRO,
+            mode = UiStyleMode.RETRO_HARDWARE,
             isDark = true,
             primary = primary,
             surfaceContainerHigh = darkSurface,
             outlineVariant = outline,
         )
         val lightRetro = resolveHushModeChrome(
-            mode = UiStyleMode.RETRO,
+            mode = UiStyleMode.RETRO_HARDWARE,
             isDark = false,
             primary = primary,
             surfaceContainerHigh = lightSurface,
@@ -91,18 +91,18 @@ class HushDesignPrimitivesTest {
     @Test
     fun `every ui mode produces distinct surface and corner geometry`() {
         val glass = resolveHushModeChrome(UiStyleMode.LIQUID_GLASS, true, primary, darkSurface, outline)
-        val m3e = resolveHushModeChrome(UiStyleMode.MATERIAL, true, primary, darkSurface, outline)
-        val retro = resolveHushModeChrome(UiStyleMode.RETRO, true, primary, darkSurface, outline)
+        val m3e = resolveHushModeChrome(UiStyleMode.MATERIAL_EXPRESSIVE, true, primary, darkSurface, outline)
+        val retro = resolveHushModeChrome(UiStyleMode.RETRO_HARDWARE, true, primary, darkSurface, outline)
 
         assertNotEquals(glass.panelShape, m3e.panelShape)
         assertNotEquals(m3e.panelShape, retro.panelShape)
         assertNotEquals(glass.panelFill, retro.panelFill)
-        assertNotEquals(UiStyleMode.LIQUID_GLASS.artworkCornerDp(), UiStyleMode.MATERIAL.artworkCornerDp())
-        assertNotEquals(UiStyleMode.MATERIAL.artworkCornerDp(), UiStyleMode.RETRO.artworkCornerDp())
-        assertNotEquals(UiStyleMode.LIQUID_GLASS.featureCardCornerDp(), UiStyleMode.RETRO.featureCardCornerDp())
+        assertNotEquals(UiStyleMode.LIQUID_GLASS.artworkCornerDp(), UiStyleMode.MATERIAL_EXPRESSIVE.artworkCornerDp())
+        assertNotEquals(UiStyleMode.MATERIAL_EXPRESSIVE.artworkCornerDp(), UiStyleMode.RETRO_HARDWARE.artworkCornerDp())
+        assertNotEquals(UiStyleMode.LIQUID_GLASS.featureCardCornerDp(), UiStyleMode.RETRO_HARDWARE.featureCardCornerDp())
         assertFalse(UiStyleMode.LIQUID_GLASS.usesMachinedHardwareCorners())
-        assertFalse(UiStyleMode.MATERIAL.usesMachinedHardwareCorners())
-        assertTrue(UiStyleMode.RETRO.usesMachinedHardwareCorners())
+        assertFalse(UiStyleMode.MATERIAL_EXPRESSIVE.usesMachinedHardwareCorners())
+        assertTrue(UiStyleMode.RETRO_HARDWARE.usesMachinedHardwareCorners())
     }
 
     @Test

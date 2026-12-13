@@ -119,7 +119,7 @@ fun resolveHushModeChrome(
             )
         }
 
-        UiStyleMode.MATERIAL -> {
+        UiStyleMode.MATERIAL_EXPRESSIVE -> {
             val fill = surfaceContainerHigh
             val elevated = if (isDark) {
                 surfaceContainerHigh.copy(alpha = 0.96f)
@@ -150,7 +150,7 @@ fun resolveHushModeChrome(
             )
         }
 
-        UiStyleMode.RETRO -> {
+        UiStyleMode.RETRO_HARDWARE -> {
             val fill = if (isDark) RetroChassisDark else RetroChassisLight
             val elevated = if (isDark) RetroKeyDark else RetroKeyLight
             val topBevel = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.72f)
@@ -440,13 +440,13 @@ fun HushCompactHeaderRow(
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontWeight = when (uiMode) {
                         UiStyleMode.LIQUID_GLASS -> FontWeight.Bold
-                        UiStyleMode.MATERIAL -> FontWeight.ExtraBold
-                        UiStyleMode.RETRO -> FontWeight.Bold
+                        UiStyleMode.MATERIAL_EXPRESSIVE -> FontWeight.ExtraBold
+                        UiStyleMode.RETRO_HARDWARE -> FontWeight.Bold
                     },
                     letterSpacing = when (uiMode) {
                         UiStyleMode.LIQUID_GLASS -> (-0.6).sp
-                        UiStyleMode.MATERIAL -> (-0.8).sp
-                        UiStyleMode.RETRO -> (-0.3).sp
+                        UiStyleMode.MATERIAL_EXPRESSIVE -> (-0.8).sp
+                        UiStyleMode.RETRO_HARDWARE -> (-0.3).sp
                     },
                 ),
                 color = scheme.onBackground,

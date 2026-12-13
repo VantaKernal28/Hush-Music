@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.ui.components.expressive.SquircleShape
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -25,25 +26,25 @@ class ModeUiTokensContractTest {
             outlineVariant = outline,
         )
         val m3e = resolveHushModeTokens(
-            mode = UiStyleMode.MATERIAL,
+            mode = UiStyleMode.MATERIAL_EXPRESSIVE,
             isDark = true,
             surfaceContainerHigh = materialSurfaceDark,
             outlineVariant = outline,
         )
         val retro = resolveHushModeTokens(
-            mode = UiStyleMode.RETRO,
+            mode = UiStyleMode.RETRO_HARDWARE,
             isDark = true,
             surfaceContainerHigh = materialSurfaceDark,
             outlineVariant = outline,
         )
 
-        assertEquals(RoundedCornerShape(22.dp), glass.cardOuterShape)
-        assertEquals(RoundedCornerShape(24.dp), m3e.cardOuterShape)
+        assertEquals(RoundedCornerShape(14.dp), glass.cardOuterShape)
+        assertEquals(SquircleShape(24.dp), m3e.cardOuterShape)
         assertEquals(RoundedCornerShape(12.dp), retro.cardOuterShape)
 
-        assertEquals(RoundedCornerShape(14.dp), glass.cardInnerShape)
+        assertEquals(RoundedCornerShape(12.dp), glass.cardInnerShape)
         assertEquals(RoundedCornerShape(18.dp), m3e.cardInnerShape)
-        assertEquals(RoundedCornerShape(8.dp), retro.cardInnerShape)
+        assertEquals(RoundedCornerShape(7.dp), retro.cardInnerShape)
 
         assertNotEquals(glass.cardOuterShape, m3e.cardOuterShape)
         assertNotEquals(m3e.cardOuterShape, retro.cardOuterShape)
@@ -53,16 +54,18 @@ class ModeUiTokensContractTest {
     @Test
     fun `retro hardware palette respects dark and light surface contrast`() {
         val darkRetro = resolveHushModeTokens(
-            mode = UiStyleMode.RETRO,
+            mode = UiStyleMode.RETRO_HARDWARE,
             isDark = true,
             surfaceContainerHigh = materialSurfaceDark,
             outlineVariant = outline,
+            surfaceContainer = Color(0xFF141519),
         )
         val lightRetro = resolveHushModeTokens(
-            mode = UiStyleMode.RETRO,
+            mode = UiStyleMode.RETRO_HARDWARE,
             isDark = false,
             surfaceContainerHigh = materialSurfaceLight,
             outlineVariant = outline,
+            surfaceContainer = Color(0xFFECEAE3),
         )
 
         assertTrue(darkRetro.containerColor.luminance() < 0.1f)
@@ -75,14 +78,14 @@ class ModeUiTokensContractTest {
     fun `material mode adopts host dynamic surface container color verbatim`() {
         val customContainer = Color(0xFF282038)
         val m3e = resolveHushModeTokens(
-            mode = UiStyleMode.MATERIAL,
+            mode = UiStyleMode.MATERIAL_EXPRESSIVE,
             isDark = true,
             surfaceContainerHigh = customContainer,
             outlineVariant = outline,
         )
 
         assertEquals(customContainer, m3e.containerColor)
-        assertEquals(0.6.dp, m3e.borderWidth)
+        assertEquals(1.dp, m3e.borderWidth)
     }
 
     @Test
@@ -94,7 +97,7 @@ class ModeUiTokensContractTest {
             outlineVariant = outline,
         )
         val retro = resolveHushModeTokens(
-            mode = UiStyleMode.RETRO,
+            mode = UiStyleMode.RETRO_HARDWARE,
             isDark = false,
             surfaceContainerHigh = materialSurfaceLight,
             outlineVariant = outline,
@@ -113,7 +116,7 @@ class ModeUiTokensContractTest {
         }
         assertTrue(UiStyleMode.LIQUID_GLASS.isGlass)
         assertFalse(UiStyleMode.LIQUID_GLASS.isRetro)
-        assertTrue(UiStyleMode.RETRO.isRetro)
-        assertFalse(UiStyleMode.RETRO.isMaterial)
+        assertTrue(UiStyleMode.RETRO_HARDWARE.isRetro)
+        assertFalse(UiStyleMode.RETRO_HARDWARE.isMaterial)
     }
 }

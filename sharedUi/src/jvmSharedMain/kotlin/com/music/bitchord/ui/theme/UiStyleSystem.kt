@@ -66,67 +66,82 @@ data class HushModeTokens(
     val borderWidth: Dp,
 )
 
+/** Pure factory resolving [HushModeTokens] for any mode and surface scheme. */
+fun resolveHushModeTokens(
+    mode: UiStyleMode,
+    isDark: Boolean,
+    surfaceContainerHigh: Color,
+    outlineVariant: Color,
+    surfaceContainer: Color = surfaceContainerHigh,
+): HushModeTokens = when (mode) {
+    UiStyleMode.RETRO_HARDWARE -> HushModeTokens(
+        mode = mode,
+        isDark = isDark,
+        cardOuterShape = RoundedCornerShape(12.dp),
+        cardInnerShape = RoundedCornerShape(7.dp),
+        quickTileShape = RoundedCornerShape(9.dp),
+        rowShape = RoundedCornerShape(10.dp),
+        videoShape = RoundedCornerShape(10.dp),
+        containerColor = surfaceContainer,
+        borderBrush = Brush.verticalGradient(
+            listOf(
+                if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.14f),
+                if (isDark) Color.Black.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.08f),
+            ),
+        ),
+        borderWidth = 1.dp,
+    )
+    UiStyleMode.MATERIAL_EXPRESSIVE -> HushModeTokens(
+        mode = mode,
+        isDark = isDark,
+        cardOuterShape = SquircleShape(24.dp),
+        cardInnerShape = RoundedCornerShape(18.dp),
+        quickTileShape = RoundedCornerShape(18.dp),
+        rowShape = RoundedCornerShape(18.dp),
+        videoShape = RoundedCornerShape(22.dp),
+        containerColor = surfaceContainerHigh,
+        borderBrush = Brush.verticalGradient(
+            listOf(
+                outlineVariant.copy(alpha = if (isDark) 0.32f else 0.45f),
+                outlineVariant.copy(alpha = if (isDark) 0.18f else 0.25f),
+            ),
+        ),
+        borderWidth = 1.dp,
+    )
+    UiStyleMode.LIQUID_GLASS -> HushModeTokens(
+        mode = mode,
+        isDark = isDark,
+        cardOuterShape = RoundedCornerShape(14.dp),
+        cardInnerShape = RoundedCornerShape(12.dp),
+        quickTileShape = RoundedCornerShape(12.dp),
+        rowShape = RoundedCornerShape(14.dp),
+        videoShape = RoundedCornerShape(12.dp),
+        containerColor = if (isDark) {
+            Color.White.copy(alpha = 0.06f)
+        } else {
+            Color.Black.copy(alpha = 0.04f)
+        },
+        borderBrush = Brush.verticalGradient(
+            listOf(
+                if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.10f),
+                if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f),
+            ),
+        ),
+        borderWidth = 0.75.dp,
+    )
+}
+
 @Composable
 fun rememberHushModeTokens(mode: UiStyleMode = currentUiStyleMode()): HushModeTokens {
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.surface.luminance() < 0.5f
-    return when (mode) {
-        UiStyleMode.RETRO_HARDWARE -> HushModeTokens(
-            mode = mode,
-            isDark = isDark,
-            cardOuterShape = RoundedCornerShape(12.dp),
-            cardInnerShape = RoundedCornerShape(7.dp),
-            quickTileShape = RoundedCornerShape(9.dp),
-            rowShape = RoundedCornerShape(10.dp),
-            videoShape = RoundedCornerShape(10.dp),
-            containerColor = scheme.surfaceContainer,
-            borderBrush = Brush.verticalGradient(
-                listOf(
-                    if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.14f),
-                    if (isDark) Color.Black.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.08f),
-                ),
-            ),
-            borderWidth = 1.dp,
-        )
-        UiStyleMode.MATERIAL_EXPRESSIVE -> HushModeTokens(
-            mode = mode,
-            isDark = isDark,
-            cardOuterShape = SquircleShape(24.dp),
-            cardInnerShape = RoundedCornerShape(18.dp),
-            quickTileShape = RoundedCornerShape(18.dp),
-            rowShape = RoundedCornerShape(18.dp),
-            videoShape = RoundedCornerShape(22.dp),
-            containerColor = scheme.surfaceContainerHigh,
-            borderBrush = Brush.verticalGradient(
-                listOf(
-                    scheme.outlineVariant.copy(alpha = if (isDark) 0.32f else 0.45f),
-                    scheme.outlineVariant.copy(alpha = if (isDark) 0.18f else 0.25f),
-                ),
-            ),
-            borderWidth = 1.dp,
-        )
-        UiStyleMode.LIQUID_GLASS -> HushModeTokens(
-            mode = mode,
-            isDark = isDark,
-            cardOuterShape = RoundedCornerShape(14.dp),
-            cardInnerShape = RoundedCornerShape(12.dp),
-            quickTileShape = RoundedCornerShape(12.dp),
-            rowShape = RoundedCornerShape(14.dp),
-            videoShape = RoundedCornerShape(12.dp),
-            containerColor = if (isDark) {
-                Color.White.copy(alpha = 0.06f)
-            } else {
-                Color.Black.copy(alpha = 0.04f)
-            },
-            borderBrush = Brush.verticalGradient(
-                listOf(
-                    if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.10f),
-                    if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f),
-                ),
-            ),
-            borderWidth = 0.75.dp,
-        )
-    }
+    return resolveHushModeTokens(
+        mode = mode,
+        isDark = isDark,
+        surfaceContainerHigh = scheme.surfaceContainerHigh,
+        outlineVariant = scheme.outlineVariant,
+        surfaceContainer = scheme.surfaceContainer,
+    )
 }
 
 /**
@@ -152,13 +167,13 @@ fun UiStyleMode.usesMachinedHardwareCorners(): Boolean = isRetro
 /** Preferred corner radius in dp for standard album/track sleeves in [this] UI mode. */
 fun UiStyleMode.artworkCornerDp(): Dp = when (this) {
     UiStyleMode.LIQUID_GLASS -> 14.dp
-    UiStyleMode.MATERIAL -> 18.dp
-    UiStyleMode.RETRO -> 8.dp
+    UiStyleMode.MATERIAL_EXPRESSIVE -> 18.dp
+    UiStyleMode.RETRO_HARDWARE -> 8.dp
 }
 
 /** Preferred corner radius in dp for primary feature cards in [this] UI mode. */
 fun UiStyleMode.featureCardCornerDp(): Dp = when (this) {
     UiStyleMode.LIQUID_GLASS -> 22.dp
-    UiStyleMode.MATERIAL -> 26.dp
-    UiStyleMode.RETRO -> 12.dp
+    UiStyleMode.MATERIAL_EXPRESSIVE -> 26.dp
+    UiStyleMode.RETRO_HARDWARE -> 12.dp
 }
