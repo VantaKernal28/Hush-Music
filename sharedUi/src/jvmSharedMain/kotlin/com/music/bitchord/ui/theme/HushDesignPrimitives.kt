@@ -189,27 +189,7 @@ fun Modifier.hushTonalSurface(
     .background(fillColor, shape)
     .border(0.6.dp, outlineColor.copy(alpha = 0.30f), shape)
 
-/** Applies matte chamfered Retro hardware casing with subtle top specular lip and bottom shadow. */
-fun Modifier.hushHardwareSurface(
-    shape: Shape = RoundedCornerShape(12.dp),
-    isDark: Boolean,
-    fillColor: Color? = null,
-): Modifier {
-    val fill = fillColor ?: if (isDark) RetroChassisDark else RetroChassisLight
-    val rim = Brush.verticalGradient(
-        if (isDark) {
-            listOf(Color.White.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.45f))
-        } else {
-            listOf(Color.White.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.16f))
-        },
-    )
-    return this
-        .clip(shape)
-        .background(fill, shape)
-        .border(1.dp, rim, shape)
-}
-
-/** Applies the exact panel chrome matching [chrome] (glass, tonal, or hardware). */
+/** Applies the exact panel chrome matching [chrome] (glass or tonal). */
 fun Modifier.hushAdaptivePanel(
     chrome: HushModeChrome,
     shape: Shape = chrome.panelShape,

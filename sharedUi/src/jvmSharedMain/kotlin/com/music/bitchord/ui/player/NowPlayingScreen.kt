@@ -2347,7 +2347,6 @@ fun NowPlayingScreen(
                 )
             }
         } else {
-            val dockModifier: Modifier = if (heroMode) {
             val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
             val m3eDockHost: Modifier = if (dock != null) {
                 Modifier.onGloballyPositioned { coordinates ->

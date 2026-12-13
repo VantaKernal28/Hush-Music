@@ -4,7 +4,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.ui.components.expressive.SquircleShape
 import com.music.bitchord.ui.theme.HushCompactHeaderRow
@@ -174,12 +173,13 @@ private fun MoodGenreCard(
 
     if (uiMode.isMaterial) {
         val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val surfaceContainerHigh = MaterialTheme.colorScheme.surfaceContainerHigh
         val tone = remember(item.stripeColor, item.title) { moodTone(item) }
-        val tonalSurface = remember(tone.stripe, isDark) {
+        val tonalSurface = remember(tone.stripe, isDark, surfaceContainerHigh) {
             if (isDark) {
-                lerp(MaterialTheme.colorScheme.surfaceContainerHigh, tone.stripe, 0.30f)
+                lerp(surfaceContainerHigh, tone.stripe, 0.30f)
             } else {
-                lerp(MaterialTheme.colorScheme.surfaceContainerHigh, tone.stripe, 0.22f)
+                lerp(surfaceContainerHigh, tone.stripe, 0.22f)
             }
         }
         val titleInk = contrastInkFor(tonalSurface)
