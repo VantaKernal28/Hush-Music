@@ -97,17 +97,13 @@ private const val REPEAT_ONE_MODE = 2
 
 private enum class RetroDeckTab { DECK, LYRICS, QUEUE }
 
-private enum class RetroHardwareDeck(val label: String) {
-    TAPE("TAPE"),
-    VINYL("VINYL"),
-    REEL("REEL"),
-}
-
 /**
- * Retro Hardware Now Playing Deck with switchable physical hardware surfaces:
- * - TAPE: Brushed aluminum Walkman cassette deck with recessed tape window & specular glass sheen
- * - VINYL: Direct-drive turntable with concentric micro-grooves, spinning center art & moving tonearm
- * - REEL: Open-reel analog studio faceplate with dual 3-wing NAB hubs and waveform level ticks
+ * Retro Hardware Now Playing Deck:
+ * A single, unified Vinyl & Open-Reel hardware surface with zero mode switches:
+ * - Song-artwork-reactive tonal gradient backdrop
+ * - Dual open-reel 3-wing NAB tape hubs at the top
+ * - Direct-drive spinning Vinyl turntable with center album label & articulated tonearm
+ * - Precision 0..9 analog ruler scrubber & tactile mechanical transport keys
  */
 @Composable
 fun RetroPlayerContent(
@@ -139,72 +135,59 @@ fun RetroPlayerContent(
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val artPalette = rememberArtworkColors(song.thumbnailUrl)
-    val vinylTint = artPalette.colors.firstOrNull()
+    val artPrimary = artPalette.colors.getOrNull(0)
+    val artSecondary = artPalette.colors.getOrNull(1) ?: artPrimary
 
-    var selectedDeck by remember { mutableStateOf(RetroHardwareDeck.TAPE) }
     var activeTab by remember { mutableStateOf(RetroDeckTab.DECK) }
 
-    val chassisTop = when {
-        selectedDeck == RetroHardwareDeck.REEL -> if (isDark) Color(0xFF282522) else Color(0xFFE7E1D8)
-        selectedDeck == RetroHardwareDeck.VINYL && vinylTint != null ->
-            lerp(if (isDark) Color(0xFF222119) else Color(0xFFECE6D8), vinylTint, 0.24f)
-        isDark -> Color(0xFF292B30)
-        else -> Color(0xFFEAE5DC)
+    val baseTop = if (isDark) Color(0xFF1E1D1B) else Color(0xFFECE6DA)
+    val baseBottom = if (isDark) Color(0xFF101012) else Color(0xFFD8D0C0)
+    val chassisTop = if (artPrimary != null) {
+        lerp(baseTop, artPrimary, if (isDark) 0.42f else 0.24f)
+    } else {
+        baseTop
     }
-    val chassisBottom = when {
-        selectedDeck == RetroHardwareDeck.REEL -> if (isDark) Color(0xFF171513) else Color(0xFFD5CFC7)
-        selectedDeck == RetroHardwareDeck.VINYL && vinylTint != null ->
-            lerp(if (isDark) Color(0xFF12120E) else Color(0xFFD8D0BE), vinylTint, 0.16f)
-        isDark -> Color(0xFF151619)
-        else -> Color(0xFFD7CFC2)
+    val chassisMid = if (artSecondary != null) {
+        lerp(if (isDark) Color(0xFF161514) else Color(0xFFE2DACB), artSecondary, if (isDark) 0.28f else 0.16f)
+    } else {
+        lerp(baseTop, baseBottom, 0.5f)
     }
-    val ink = if (isDark) Color(0xFFF0EBE2) else Color(0xFF1C1E22)
-    val subInk = if (isDark) Color(0xFFA9A49A) else Color(0xFF565960)
-    val accent = Color(0xFFD95B26)
+    val chassisBottom = if (artPrimary != null) {
+        lerp(baseBottom, artPrimary, if (isDark) 0.20f else 0.14f)
+    } else {
+        baseBottom
+    }
+    val ink = if (isDark) Color(0xFFF3EFE6) else Color(0xFF1A1B1E)
+    val subInk = if (isDark) Color(0xFFB8B2A6) else Color(0xFF53565C)
+    val accent = if (artSecondary != null && artSecondary.luminance() > 0.22f) {
+        lerp(Color(0xFFD95B26), artSecondary, 0.35f)
+    } else {
+        Color(0xFFD95B26)
+    }
     val bezel = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.14f)
-    val keyBg = if (isDark) Color(0xFF33353C) else Color(0xFFF5F1E8)
+    val keyBg = if (isDark) Color(0xFF2B2C32).copy(alpha = 0.88f) else Color(0xFFF5F1E8).copy(alpha = 0.92f)
 
     val safeDuration = durationMs.coerceAtLeast(1L)
     val progressFraction = (position.positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
 
-    // Frame-paced continuous angle so pausing stops spindles cleanly where they sit instead of snapping to 0°
+    // Frame-paced continuous angle so pausing stops turntable & reels cleanly where they sit
     var reelAngle by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(isPlaying, selectedDeck, reduceAnimation) {
+    LaunchedEffect(isPlaying, reduceAnimation) {
         if (!isPlaying || reduceAnimation) return@LaunchedEffect
-        val degPerSec = when (selectedDeck) {
-            RetroHardwareDeck.VINYL -> 88f
-            RetroHardwareDeck.TAPE -> 72f
-            RetroHardwareDeck.REEL -> 64f
-        }
         var lastNanos = withFrameNanos { it }
         while (true) {
             val now = withFrameNanos { it }
             val dtSec = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
             lastNanos = now
-            reelAngle = (reelAngle + dtSec * degPerSec) % 360f
+            reelAngle = (reelAngle + dtSec * 72f) % 360f
         }
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(chassisTop, chassisBottom))),
+            .background(Brush.verticalGradient(listOf(chassisTop, chassisMid, chassisBottom))),
     ) {
-        // Brushed anodized aluminum vertical hairline striations + subtle chassis grain
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val lineCount = 48
-            val stepX = size.width / lineCount
-            for (i in 0 until lineCount) {
-                val x = i * stepX
-                drawLine(
-                    color = if ((i and 1) == 0) Color.White.copy(alpha = 0.018f) else Color.Black.copy(alpha = 0.025f),
-                    start = Offset(x, 0f),
-                    end = Offset(x, size.height),
-                    strokeWidth = 1.5f,
-                )
-            }
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -213,7 +196,7 @@ fun RetroPlayerContent(
                 .padding(horizontal = 22.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Top Chassis Bar with Hardware Deck Switcher
+            // Clean Minimal Hardware Header (No mode switcher)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -227,36 +210,16 @@ fun RetroPlayerContent(
                     )
                 }
 
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(keyBg.copy(alpha = 0.72f))
-                        .border(1.dp, bezel, RoundedCornerShape(10.dp))
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    RetroHardwareDeck.entries.forEach { deck ->
-                        val selected = deck == selectedDeck
-                        Text(
-                            text = deck.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 10.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                letterSpacing = 0.8.sp,
-                            ),
-                            color = if (selected) Color.White else subInk,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(if (selected) accent else Color.Transparent)
-                                .clickable {
-                                    selectedDeck = deck
-                                    activeTab = RetroDeckTab.DECK
-                                }
-                                .padding(horizontal = 9.dp, vertical = 4.dp),
-                        )
-                    }
-                }
+                Text(
+                    text = if (isPlaying) "33⅓ RPM · ANALOG" else "STANDBY",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                    ),
+                    color = subInk,
+                )
 
                 IconButton(onClick = onOpenMenu) {
                     Icon(
@@ -267,9 +230,9 @@ fun RetroPlayerContent(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
 
-            // Main Deck / Lyrics / Queue Viewport
+            // Main Vinyl & Reel Viewport / Lyrics / Queue
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -277,39 +240,21 @@ fun RetroPlayerContent(
                 contentAlignment = Alignment.Center,
             ) {
                 AnimatedContent(
-                    targetState = Pair(activeTab, selectedDeck),
+                    targetState = activeTab,
                     transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
                     label = "retroViewport",
-                ) { (tab, deck) ->
+                ) { tab ->
                     when (tab) {
-                        RetroDeckTab.DECK -> when (deck) {
-                            RetroHardwareDeck.TAPE -> RetroCassetteWindow(
-                                song = song,
-                                reelAngle = reelAngle,
-                                accent = accent,
-                                bezel = bezel,
-                                isDark = isDark,
-                                ink = ink,
-                            )
-                            RetroHardwareDeck.VINYL -> RetroVinylTurntableWindow(
-                                song = song,
-                                platterAngle = reelAngle,
-                                isPlaying = isPlaying,
-                                bezel = bezel,
-                                ink = ink,
-                                reduceAnimation = reduceAnimation,
-                            )
-                            RetroHardwareDeck.REEL -> RetroReelDeckWindow(
-                                song = song,
-                                reelAngle = reelAngle,
-                                progressFraction = progressFraction,
-                                accent = accent,
-                                bezel = bezel,
-                                isDark = isDark,
-                                ink = ink,
-                                subInk = subInk,
-                            )
-                        }
+                        RetroDeckTab.DECK -> RetroVinylAndReelStage(
+                            song = song,
+                            reelAngle = reelAngle,
+                            isPlaying = isPlaying,
+                            bezel = bezel,
+                            ink = ink,
+                            subInk = subInk,
+                            isDark = isDark,
+                            reduceAnimation = reduceAnimation,
+                        )
                         RetroDeckTab.LYRICS -> RetroLyricsPanel(
                             lyrics = lyrics,
                             lyricsChecked = lyricsChecked,
@@ -524,118 +469,14 @@ fun RetroPlayerContent(
 }
 
 @Composable
-private fun RetroCassetteWindow(
+private fun RetroVinylAndReelStage(
     song: Song,
     reelAngle: Float,
-    accent: Color,
-    bezel: Color,
-    isDark: Boolean,
-    ink: Color,
-) {
-    val shellBg = if (isDark) Color(0xFF1A1B1E) else Color(0xFFF3EFE6)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth(0.76f)
-            .aspectRatio(0.68f)
-            .clip(RoundedCornerShape(18.dp))
-            .background(shellBg)
-            .border(1.5.dp, bezel, RoundedCornerShape(18.dp)),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(accent)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "SIDE A · C-60",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = Color.White,
-                )
-                Text(
-                    text = "HUSH",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
-                    ),
-                    color = Color.White,
-                )
-            }
-
-            // Recessed tape window with album cover + dual spinning hubs
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF0E0F11))
-                    .border(1.dp, bezel, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                AsyncImage(
-                    model = song.thumbnailUrl.artworkAt(PLAYER_ART_PX),
-                    contentDescription = song.title,
-                    contentScale = ContentScale.Crop,
-                    alpha = 0.52f,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.SpaceEvenly,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    TapeSpool(angle = reelAngle, radiusFraction = 1f)
-                    TapeSpool(angle = reelAngle, radiusFraction = 1f)
-                }
-            }
-
-            Text(
-                text = song.artist.takeIf { it.isNotBlank() } ?: "ANALOG PLAYBACK",
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                color = ink.copy(alpha = 0.72f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        // Specular diagonal glass reflection over the Walkman window
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        0.0f to Color.Transparent,
-                        0.38f to Color.White.copy(alpha = 0.04f),
-                        0.45f to Color.White.copy(alpha = 0.14f),
-                        0.52f to Color.White.copy(alpha = 0.03f),
-                        1.0f to Color.Transparent,
-                    ),
-                ),
-        )
-    }
-}
-
-@Composable
-private fun RetroVinylTurntableWindow(
-    song: Song,
-    platterAngle: Float,
     isPlaying: Boolean,
     bezel: Color,
     ink: Color,
+    subInk: Color,
+    isDark: Boolean,
     reduceAnimation: Boolean,
 ) {
     val armAngle by animateFloatAsState(
@@ -644,223 +485,161 @@ private fun RetroVinylTurntableWindow(
         label = "tonearmSweep",
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth(0.92f)
-            .aspectRatio(1f),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Spinning Vinyl Platter + Grooves + Center Artwork Label
-        Box(
-            modifier = Modifier
-                .fillMaxSize(0.92f)
-                .graphicsLayer { rotationZ = platterAngle }
-                .clip(CircleShape)
-                .background(Color(0xFF0A0B0D))
-                .border(1.5.dp, Color.White.copy(alpha = 0.12f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val maxR = size.minDimension / 2f
-                for (ring in 1..14) {
-                    val r = maxR * (0.48f + ring * 0.035f)
-                    if (r < maxR * 0.96f) {
-                        drawCircle(
-                            color = Color.White.copy(alpha = if (ring % 3 == 0) 0.08f else 0.035f),
-                            radius = r,
-                            style = Stroke(width = 1.2f),
-                        )
-                    }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize(0.45f)
-                    .clip(CircleShape)
-                    .border(2.dp, Color(0xFF1B1C20), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                AsyncImage(
-                    model = song.thumbnailUrl.artworkAt(PLAYER_ART_PX),
-                    contentDescription = song.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                if (song.thumbnailUrl.isNullOrBlank()) {
-                    Icon(
-                        imageVector = Icons.Rounded.Album,
-                        contentDescription = null,
-                        tint = ink.copy(alpha = 0.5f),
-                        modifier = Modifier.size(48.dp),
-                    )
-                }
-                // Brass center spindle dot
-                Box(
-                    modifier = Modifier
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF141518))
-                        .border(2.dp, Color(0xFFD0C7B5), CircleShape),
-                )
-            }
-        }
-
-        // Animated Metallic S-Arm & Cartridge (pivots from top-right platter base)
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val pivot = Offset(size.width * 0.86f, size.height * 0.16f)
-            drawCircle(
-                color = Color(0xFF1C1D22),
-                radius = 22.dp.toPx(),
-                center = pivot,
-            )
-            drawCircle(
-                color = bezel,
-                radius = 22.dp.toPx(),
-                center = pivot,
-                style = Stroke(width = 1.5.dp.toPx()),
-            )
-            rotate(degrees = armAngle, pivot = pivot) {
-                val armLen = size.height * 0.52f
-                val headTip = Offset(pivot.x - armLen * 0.28f, pivot.y + armLen)
-                val elbow = Offset(pivot.x - armLen * 0.06f, pivot.y + armLen * 0.62f)
-                val armPath = Path().apply {
-                    moveTo(pivot.x, pivot.y)
-                    lineTo(elbow.x, elbow.y)
-                    lineTo(headTip.x, headTip.y)
-                }
-                drawPath(
-                    path = armPath,
-                    color = Color(0xFFC8CCD4),
-                    style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round),
-                )
-                drawRoundRect(
-                    color = Color(0xFF141519),
-                    topLeft = Offset(headTip.x - 9.dp.toPx(), headTip.y - 6.dp.toPx()),
-                    size = Size(18.dp.toPx(), 24.dp.toPx()),
-                    cornerRadius = CornerRadius(4.dp.toPx()),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RetroReelDeckWindow(
-    song: Song,
-    reelAngle: Float,
-    progressFraction: Float,
-    accent: Color,
-    bezel: Color,
-    isDark: Boolean,
-    ink: Color,
-    subInk: Color,
-) {
-    val faceplate = if (isDark) Color(0xFF1E1C1A) else Color(0xFFDFD9D0)
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(faceplate)
-            .border(1.dp, bezel, RoundedCornerShape(20.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceEvenly,
     ) {
-        // Dual open-reel NAB aluminum tape hubs
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(116.dp)
-                    .clip(CircleShape)
-                    .background(if (isDark) Color(0xFF2E2B27) else Color(0xFFEBE6DD))
-                    .border(1.dp, bezel, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                TapeSpool(angle = reelAngle, radiusFraction = 1.45f)
-            }
-            Box(
-                modifier = Modifier
-                    .size(116.dp)
-                    .clip(CircleShape)
-                    .background(if (isDark) Color(0xFF2E2B27) else Color(0xFFEBE6DD))
-                    .border(1.dp, bezel, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                TapeSpool(angle = reelAngle, radiusFraction = 1.45f)
-            }
-        }
-
-        // Studio VU Waveform Strip + Artwork Badge
+        // Dual open-reel NAB hubs (Dieter Rams / Music OS geometric style)
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color.Black.copy(alpha = if (isDark) 0.28f else 0.06f))
-                .border(1.dp, bezel, RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            AsyncImage(
-                model = song.thumbnailUrl.artworkAt(PLAYER_ART_PX),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(6.dp)),
-            )
-            Canvas(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            ) {
-                val bars = 36
-                val step = size.width / bars
-                val midY = size.height / 2f
-                val activeCutoff = (progressFraction * bars).toInt()
-                for (i in 0 until bars) {
-                    val phase = (i * 0.45f) + (reelAngle * 0.03f)
-                    val amp = (0.28f + 0.65f * kotlin.math.abs(sin(phase))) * (size.height * 0.44f)
-                    val x = i * step + step * 0.35f
-                    drawLine(
-                        color = if (i <= activeCutoff) accent else subInk.copy(alpha = 0.45f),
-                        start = Offset(x, midY - amp),
-                        end = Offset(x, midY + amp),
-                        strokeWidth = (step * 0.45f).coerceAtLeast(2f),
-                        cap = StrokeCap.Round,
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
+                .fillMaxWidth(0.76f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (isDark) Color.Black.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.35f))
+                .border(0.85.dp, bezel, RoundedCornerShape(14.dp))
+                .padding(horizontal = 18.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "OPEN-REEL STUDIO",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.9.sp,
-                ),
-                color = subInk,
-            )
-            Text(
-                text = "ANALOG DIRECT",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = ink.copy(alpha = 0.8f),
-            )
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(if (isDark) Color(0xFF232220) else Color(0xFFE5DFD3))
+                    .border(1.dp, bezel, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                TapeSpool(angle = reelAngle, radiusFraction = 0.92f)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "REEL",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp,
+                    ),
+                    color = subInk,
+                )
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .width(34.dp)
+                        .height(1.5.dp)
+                        .background(bezel),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(if (isDark) Color(0xFF232220) else Color(0xFFE5DFD3))
+                    .border(1.dp, bezel, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                TapeSpool(angle = reelAngle, radiusFraction = 0.92f)
+            }
+        }
+
+        // Hero Vinyl Turntable + Metallic Tonearm
+        Box(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .fillMaxWidth(0.84f)
+                .aspectRatio(1f),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize(0.92f)
+                    .graphicsLayer { rotationZ = reelAngle }
+                    .clip(CircleShape)
+                    .background(Color(0xFF0A0B0D))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val maxR = size.minDimension / 2f
+                    for (ring in 1..14) {
+                        val r = maxR * (0.48f + ring * 0.035f)
+                        if (r < maxR * 0.96f) {
+                            drawCircle(
+                                color = Color.White.copy(alpha = if (ring % 3 == 0) 0.08f else 0.035f),
+                                radius = r,
+                                style = Stroke(width = 1.2f),
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize(0.45f)
+                        .clip(CircleShape)
+                        .border(2.dp, Color(0xFF1B1C20), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = song.thumbnailUrl.artworkAt(PLAYER_ART_PX),
+                        contentDescription = song.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (song.thumbnailUrl.isNullOrBlank()) {
+                        Icon(
+                            imageVector = Icons.Rounded.Album,
+                            contentDescription = null,
+                            tint = ink.copy(alpha = 0.5f),
+                            modifier = Modifier.size(48.dp),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF141518))
+                            .border(2.dp, Color(0xFFD0C7B5), CircleShape),
+                    )
+                }
+            }
+
+            // Articulated Metallic S-Arm & Cartridge
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val pivot = Offset(size.width * 0.86f, size.height * 0.16f)
+                drawCircle(
+                    color = Color(0xFF1C1D22),
+                    radius = 20.dp.toPx(),
+                    center = pivot,
+                )
+                drawCircle(
+                    color = bezel,
+                    radius = 20.dp.toPx(),
+                    center = pivot,
+                    style = Stroke(width = 1.5.dp.toPx()),
+                )
+                rotate(degrees = armAngle, pivot = pivot) {
+                    val armLen = size.height * 0.52f
+                    val headTip = Offset(pivot.x - armLen * 0.28f, pivot.y + armLen)
+                    val elbow = Offset(pivot.x - armLen * 0.06f, pivot.y + armLen * 0.62f)
+                    val armPath = Path().apply {
+                        moveTo(pivot.x, pivot.y)
+                        lineTo(elbow.x, elbow.y)
+                        lineTo(headTip.x, headTip.y)
+                    }
+                    drawPath(
+                        path = armPath,
+                        color = Color(0xFFC8CCD4),
+                        style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF141519),
+                        topLeft = Offset(headTip.x - 8.dp.toPx(), headTip.y - 5.dp.toPx()),
+                        size = Size(16.dp.toPx(), 22.dp.toPx()),
+                        cornerRadius = CornerRadius(4.dp.toPx()),
+                    )
+                }
+            }
         }
     }
 }

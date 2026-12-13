@@ -100,7 +100,7 @@ fun ExpressiveNavBar(
         when (navBarShapeName) {
             "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
             "Squircle Dock" -> RoundedCornerShape(navBarCornerRadius.dp)
-            "Expressive Clover-Edge" -> M3EShapes.WavyOctagon8
+            "Elevated Capsule", "Expressive Clover-Edge" -> RoundedCornerShape(28.dp)
             else -> RoundedCornerShape(navBarCornerRadius.dp)
         }
     }

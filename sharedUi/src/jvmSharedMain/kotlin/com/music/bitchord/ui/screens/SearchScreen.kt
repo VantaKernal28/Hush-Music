@@ -1,5 +1,17 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.music.bitchord.ui.theme.HushModeActionPill
+import com.music.bitchord.ui.theme.HushModeTag
+import com.music.bitchord.ui.theme.RetroLiveOrange
+import com.music.bitchord.ui.theme.currentUiStyleMode
+import com.music.bitchord.ui.theme.hushAdaptivePanel
+import com.music.bitchord.ui.theme.rememberHushModeChrome
+import com.music.bitchord.ui.theme.rememberHushModeTokens
+
 import com.music.bitchord.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
 import com.music.bitchord.data.model.toSong
@@ -348,16 +360,22 @@ fun SearchScreen(
                     searchSections(results.data, filter).forEach { section ->
                         section.title?.let { title ->
                             item(key = "search-section:$title") {
+                                val uiMode = currentUiStyleMode()
+                                val chrome = rememberHushModeChrome(uiMode)
                                 Text(
-                                    text = title,
+                                    text = if (uiMode.isRetro) title.uppercase() else title,
                                     modifier = Modifier.padding(
                                         start = PAGE_GUTTER,
                                         end = PAGE_GUTTER,
                                         top = 16.dp,
                                         bottom = 6.dp,
                                     ),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = if (uiMode.isRetro) FontFamily.Monospace else chrome.titleFontFamily,
+                                        fontWeight = if (uiMode.isMaterial) FontWeight.Bold else FontWeight.SemiBold,
+                                        letterSpacing = if (uiMode.isRetro) 1.1.sp else 0.sp,
+                                    ),
+                                    color = if (uiMode.isRetro) RetroLiveOrange else MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }
@@ -516,69 +534,87 @@ private fun TopResultCard(
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val uiMode = currentUiStyleMode()
+    val tokens = rememberHushModeTokens(uiMode)
+    val chrome = rememberHushModeChrome(uiMode)
+    val artShape = when {
+        uiMode.isRetro -> RoundedCornerShape(8.dp)
+        uiMode.isMaterial -> tokens.cardInnerShape
+        else -> RoundedCornerShape(14.dp)
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp, bottom = 8.dp)
+            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
+            .hushAdaptivePanel(chrome = chrome, elevated = uiMode.isMaterial)
             .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
-            .contextClick(onLongPress),
+            .contextClick(onLongPress)
+            .padding(14.dp),
     ) {
-        Text(
-            text = "Top result",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            HushModeTag(
+                label = if (uiMode.isRetro) "33 RPM · TOP HIT" else "Top hit",
+                accent = uiMode.isRetro || uiMode.isMaterial,
+            )
+            RowMoreButton(
+                onClick = onLongPress,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                iconSize = 22.dp,
+            )
+        }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             AsyncImage(
                 model = song.thumbnailUrl?.artworkAt(ROW_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.trackArtSize(72.dp, song.isVideo).clip(RoundedCornerShape(10.dp)),
+                modifier = Modifier
+                    .trackArtSize(72.dp, song.isVideo)
+                    .clip(artShape)
+                    .border(0.75.dp, chrome.rimBrush, artShape),
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = song.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = if (uiMode.isMaterial) FontWeight.ExtraBold else FontWeight.Bold,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(3.dp))
                 Text(
                     text = song.artist,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = if (uiMode.isRetro) FontFamily.Monospace else chrome.labelFontFamily,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            RowMoreButton(
-                onClick = onLongPress,
-                tint = MaterialTheme.colorScheme.onSurface,
-                iconSize = 24.dp,
-            )
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
+            HushModeActionPill(
+                label = stringResource(Res.string.play),
+                icon = Icons.Rounded.PlayArrow,
                 onClick = onPlay,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.play))
-            }
-            OutlinedButton(
+                primary = true,
+            )
+            HushModeActionPill(
+                label = stringResource(Res.string.playlist_action),
+                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
                 onClick = onPlaylist,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.playlist_action))
-            }
+                primary = false,
+            )
         }
     }
 }

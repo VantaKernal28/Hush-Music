@@ -271,12 +271,20 @@ fun RhythmPlayerContent(
     val abActiveForTrack = abLoopTrackId == song.videoId && (abLoopStartMs != null || abLoopEndMs != null)
 
     val albumShape = remember(playerArtShapeName, expressiveUiEnabled) {
-        if (expressiveUiEnabled) M3EShapes.fromName(playerArtShapeName) else RoundedCornerShape(28.dp)
+        if (expressiveUiEnabled && !M3EShapes.isRotationalName(playerArtShapeName)) {
+            M3EShapes.fromName(playerArtShapeName)
+        } else {
+            RoundedCornerShape(26.dp)
+        }
     }
     val controlsShape = remember(controlsShapeName, expressiveUiEnabled) {
-        if (expressiveUiEnabled) M3EShapes.fromName(controlsShapeName) else CircleShape
+        if (expressiveUiEnabled && !M3EShapes.isRotationalName(controlsShapeName)) {
+            M3EShapes.fromName(controlsShapeName)
+        } else {
+            CircleShape
+        }
     }
-    val isRotationalShape = expressiveUiEnabled && M3EShapes.isRotationalName(playerArtShapeName)
+    val isRotationalShape = false
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
     // Frame-paced smooth rotation that holds angle cleanly on pause
@@ -372,74 +380,82 @@ fun RhythmPlayerContent(
         }
     }
 
+    val gradientTop = remember(paletteDominant, paletteVibrant, liveSongGradientEnabled, isDark) {
+        if (!liveSongGradientEnabled) {
+            if (isDark) Color(0xFF141418) else Color(0xFFF6F5F9)
+        } else if (isDark) {
+            lerp(Color(0xFF101116), paletteVibrant, 0.44f)
+        } else {
+            lerp(Color(0xFFF7F6FA), paletteVibrant, 0.24f)
+        }
+    }
+    val gradientMid = remember(paletteDominant, paletteAmbient, liveSongGradientEnabled, isDark) {
+        if (!liveSongGradientEnabled) {
+            if (isDark) Color(0xFF0E0E12) else Color(0xFFEEEBF4)
+        } else if (isDark) {
+            lerp(Color(0xFF0C0D11), paletteDominant, 0.36f)
+        } else {
+            lerp(Color(0xFFF1EFF7), paletteDominant, 0.18f)
+        }
+    }
+    val gradientBottom = remember(paletteAmbient, paletteDominant, liveSongGradientEnabled, isDark) {
+        if (!liveSongGradientEnabled) {
+            if (isDark) Color(0xFF0A0A0D) else Color(0xFFE7E4EE)
+        } else if (isDark) {
+            lerp(Color(0xFF08090C), paletteAmbient, 0.28f)
+        } else {
+            lerp(Color(0xFFEBE8F2), paletteAmbient, 0.14f)
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (isDark) Color(0xFF0F0F12) else Color(0xFFF8F7FA)),
+            .background(Brush.verticalGradient(listOf(gradientTop, gradientMid, gradientBottom))),
     ) {
-        // Ambient background blurred artwork
-        AsyncImage(
-            model = song.thumbnailUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = if (isDark) 0.32f else 0.20f }
-                .blur(64.dp),
-        )
-        // Frosted tonal gradient overlay
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        if (isDark) {
+        if (liveSongGradientEnabled && !song.thumbnailUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = song.thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = if (isDark) 0.24f else 0.14f }
+                    .blur(72.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
                             listOf(
-                                Color(0xFF101014).copy(alpha = 0.72f),
-                                Color(0xFF0C0C0F).copy(alpha = 0.94f),
-                            )
-                        } else {
-                            listOf(
-                                Color(0xFFF8F7FA).copy(alpha = 0.70f),
-                                Color(0xFFEDEBF0).copy(alpha = 0.92f),
-                            )
-                        },
+                                gradientTop.copy(alpha = if (isDark) 0.56f else 0.62f),
+                                gradientMid.copy(alpha = if (isDark) 0.68f else 0.72f),
+                                gradientBottom.copy(alpha = if (isDark) 0.86f else 0.84f),
+                            ),
+                        ),
                     ),
-                ),
-        )
+            )
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = playerHaze),
         ) {
-        // Beat-reactive ambient song-color poster gradient that swells with real beat spikes
-        val pulseAlpha = if (isPlaying && beatImpulseEnabled) (beatAnim.value - 1.0f) * 3.5f else 0f
-        val gradientRadius = 850f * effectiveArtScale
+        val pulseAlpha = if (isPlaying && beatImpulseEnabled) (beatAnim.value - 1.0f) * 2.5f else 0f
+        val gradientRadius = 900f * effectiveArtScale
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            paletteVibrant.copy(alpha = if (isDark) (0.28f + pulseAlpha * 0.20f) else (0.16f + pulseAlpha * 0.12f)),
-                            paletteDominant.copy(alpha = if (isDark) (0.16f + pulseAlpha * 0.12f) else (0.08f + pulseAlpha * 0.08f)),
+                            paletteVibrant.copy(alpha = if (isDark) (0.24f + pulseAlpha * 0.16f) else (0.14f + pulseAlpha * 0.10f)),
+                            paletteDominant.copy(alpha = if (isDark) (0.12f + pulseAlpha * 0.10f) else (0.06f + pulseAlpha * 0.06f)),
                             Color.Transparent,
                         ),
                         radius = gradientRadius,
-                    )
-                ),
-        )
-        // Subtle ambient lower gradient wash
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            paletteAmbient.copy(alpha = if (isDark) 0.08f else 0.04f),
-                        ),
                     )
                 ),
         )
@@ -2476,10 +2492,10 @@ private fun RhythmEditControlsCard(
     val chipBg = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
 
     val artShapeOptions = remember {
-        listOf("8-Leaf Clover", "Flower", "Sunny", "4-Sided Cookie", "Circle", "Squircle", "Puffy", "Gem", "Heart", "Pill", "Hexagon", "Starburst")
+        listOf("Squircle", "Circle", "Pill", "Rounded", "Soft Square")
     }
     val controlShapeOptions = remember {
-        listOf("Flower", "Squircle", "Pill", "Circle", "8-Leaf Clover", "4-Sided Cookie")
+        listOf("Squircle", "Pill", "Circle", "Rounded")
     }
 
     RhythmBottomPopupSheet(

@@ -3,21 +3,13 @@ package com.music.bitchord.ui.screens
 import com.music.bitchord.ui.components.trackArtSize
 import com.music.bitchord.ui.components.contextClick
 import com.music.bitchord.ui.AppUi
-import com.music.bitchord.ui.components.expressive.M3EShapes
-import com.music.bitchord.ui.components.expressive.m3eRotating
-import com.music.bitchord.ui.components.expressive.m3eBreathing
+import com.music.bitchord.ui.components.expressive.SquircleShape
 import com.music.bitchord.ui.components.expressive.expressiveClickable
 import com.music.bitchord.ui.components.expressive.AnimatedEqualizerIndicator
 import com.music.bitchord.ui.theme.UiStyleMode
 import com.music.bitchord.ui.theme.currentUiStyleMode
 import com.music.bitchord.ui.theme.hushSurfaceCard
 import com.music.bitchord.ui.theme.rememberHushModeTokens
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -73,12 +65,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -762,177 +756,258 @@ private fun HomeTitle(
     }
 
     val uiMode = currentUiStyleMode()
-    val reduceAnimation by com.music.bitchord.ui.player.PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
-    if (uiMode.isMaterial) {
-        Column(
-            modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
-        ) {
-            Spacer(Modifier.height(6.dp))
-
-            // Hero Mix Bento Block: "Your Mix", scalloped Shuffle action, and rotating artwork container
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                        RoundedCornerShape(28.dp),
-                    )
-                    .padding(20.dp),
+    when (uiMode) {
+        UiStyleMode.MATERIAL_EXPRESSIVE -> {
+            val bentoShape = remember { SquircleShape(28.dp) }
+            val shuffleShape = remember { RoundedCornerShape(18.dp) }
+            val heroArtShape = remember { SquircleShape(22.dp) }
+            Column(
+                modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Spacer(Modifier.height(6.dp))
+
+                // Clean Material 3 Expressive Bento Block (no spinning flower/clover slop)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(bentoShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            bentoShape,
+                        )
+                        .padding(20.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.Center,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "Your",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.5).sp,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "Mix",
-                            style = MaterialTheme.typography.displayMedium.copy(
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = (-1).sp,
-                            ),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Today's Mix for you",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(16.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                text = "Your",
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.5).sp,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Mix",
+                                style = MaterialTheme.typography.displayMedium.copy(
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = (-1).sp,
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "Today's Mix for you",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 68.dp, height = 46.dp)
+                                    .clip(shuffleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .expressiveClickable { (onShuffleMix ?: onHeroMixClick)?.invoke() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Shuffle,
+                                    contentDescription = "Shuffle",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.width(16.dp))
+
                         Box(
                             modifier = Modifier
-                                .size(56.dp)
-                                .clip(M3EShapes.Scallop12)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .expressiveClickable { (onShuffleMix ?: onHeroMixClick)?.invoke() },
+                                .size(110.dp)
+                                .clip(heroArtShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f), heroArtShape)
+                                .expressiveClickable { onHeroMixClick?.invoke() },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Shuffle,
-                                contentDescription = "Shuffle",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(26.dp),
-                            )
+                            if (!heroArtworkUri.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = heroArtworkUri,
+                                    contentDescription = "Mix Artwork",
+                                    contentScale = ContentScale.Crop,
+                                    alignment = Alignment.Center,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.LibraryMusic,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(44.dp),
+                                )
+                            }
                         }
                     }
+                }
 
-                    Spacer(Modifier.width(16.dp))
-
-                    val heroArtShapeName by com.music.bitchord.ui.player.PlayerSettings.expressiveAlbumArtShape.collectAsStateWithLifecycle()
-                    val heroArtShape = M3EShapes.fromName(heroArtShapeName)
-                    val shouldSpin = !reduceAnimation
-                    val heroRotation = if (shouldSpin) {
-                        val heroTransition = rememberInfiniteTransition(label = "heroArtSpin")
-                        val deg by heroTransition.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 360f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(durationMillis = 24000, easing = LinearEasing),
-                                repeatMode = RepeatMode.Restart,
-                            ),
-                            label = "heroArtRotation",
-                        )
-                        deg
-                    } else {
-                        0f
-                    }
-
-                    Box(
+                if (categories.size > 1) {
+                    Spacer(Modifier.height(14.dp))
+                    LazyRow(
                         modifier = Modifier
-                            .size(110.dp)
-                            .graphicsLayer { rotationZ = heroRotation }
-                            .clip(heroArtShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer)
-                            .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), heroArtShape)
-                            .expressiveClickable { onHeroMixClick?.invoke() },
-                        contentAlignment = Alignment.Center,
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        if (!heroArtworkUri.isNullOrBlank()) {
-                            AsyncImage(
-                                model = heroArtworkUri,
-                                contentDescription = "Mix Artwork",
-                                contentScale = ContentScale.Crop,
-                                alignment = Alignment.Center,
+                        items(categories) { category ->
+                            val active = selectedCategory == category
+                            val pillBg = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
+                            val pillFg = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            val icon = when (category) {
+                                HomeFeedCategory.ALL -> Icons.Rounded.Folder
+                                HomeFeedCategory.SONGS -> Icons.Rounded.LibraryMusic
+                                HomeFeedCategory.MIXES -> Icons.Rounded.GraphicEq
+                                HomeFeedCategory.VIDEOS -> Icons.Rounded.PlayArrow
+                            }
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        rotationZ = -heroRotation
-                                        val s = if (shouldSpin) 1.06f else 1f
-                                        scaleX = s
-                                        scaleY = s
-                                    },
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.LibraryMusic,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(48.dp),
-                            )
+                                    .wrapContentWidth()
+                                    .clip(CircleShape)
+                                    .background(pillBg)
+                                    .expressiveClickable { onCategorySelected(category) }
+                                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(
+                                    modifier = Modifier.wrapContentWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = pillFg,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = category.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = pillFg,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
-
-            if (categories.size > 1) {
-                Spacer(Modifier.height(14.dp))
-                LazyRow(
+        }
+        UiStyleMode.RETRO_HARDWARE -> {
+            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            val bezel = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.14f)
+            val keySurface = if (isDark) Color(0xFF232428) else Color(0xFFEBE5DA)
+            val retroAccent = Color(0xFFD95B26)
+            Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp)) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(keySurface)
+                        .border(1.dp, bezel, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(categories) { category ->
-                        val active = selectedCategory == category
-                        val pillBg = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-                        val pillFg = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                        val icon = when (category) {
-                            HomeFeedCategory.ALL -> Icons.Rounded.Folder
-                            HomeFeedCategory.SONGS -> Icons.Rounded.LibraryMusic
-                            HomeFeedCategory.MIXES -> Icons.Rounded.GraphicEq
-                            HomeFeedCategory.VIDEOS -> Icons.Rounded.PlayArrow
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(retroAccent),
+                            )
+                            Text(
+                                text = "ANALOG CATALOG",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.1.sp,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = fullGreeting,
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (!heroArtworkUri.isNullOrBlank()) {
+                        Spacer(Modifier.width(12.dp))
                         Box(
                             modifier = Modifier
-                                .wrapContentWidth()
-                                .clip(CircleShape)
-                                .background(pillBg)
-                                .expressiveClickable { onCategorySelected(category) }
-                                .padding(horizontal = 16.dp, vertical = 9.dp),
-                            contentAlignment = Alignment.Center,
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(1.dp, bezel, RoundedCornerShape(8.dp))
+                                .clickable { (onHeroMixClick ?: onShuffleMix)?.invoke() },
                         ) {
+                            AsyncImage(
+                                model = heroArtworkUri,
+                                contentDescription = "Catalog Sleeve",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
+
+                if (categories.size > 1) {
+                    Spacer(Modifier.height(10.dp))
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(categories) { category ->
+                            val active = selectedCategory == category
+                            val keyShape = RoundedCornerShape(8.dp)
                             Row(
-                                modifier = Modifier.wrapContentWidth(),
+                                modifier = Modifier
+                                    .clip(keyShape)
+                                    .background(if (active) retroAccent else keySurface)
+                                    .border(1.dp, if (active) retroAccent else bezel, keyShape)
+                                    .clickable { onCategorySelected(category) }
+                                    .padding(horizontal = 13.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = pillFg,
-                                    modifier = Modifier.size(16.dp),
-                                )
                                 Text(
-                                    text = category.label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    color = pillFg,
+                                    text = category.label.uppercase(Locale.ROOT),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.6.sp,
+                                    ),
+                                    color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     softWrap = false,
                                 )
@@ -942,49 +1017,57 @@ private fun HomeTitle(
                 }
             }
         }
-    } else {
-        Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = if (categories.size > 1) 12.dp else 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        UiStyleMode.LIQUID_GLASS -> {
+            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            val glassFill = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+            val glassRim = Brush.verticalGradient(
+                listOf(
+                    if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.85f),
+                    if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.08f),
+                ),
+            )
+            Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp)) {
                 Text(
                     text = fullGreeting,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp,
+                    ),
                     color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(bottom = if (categories.size > 1) 12.dp else 6.dp),
                 )
-            }
 
-            if (categories.size > 1) {
-                val filterShape = if (uiMode.isRetro) RoundedCornerShape(10.dp) else CircleShape
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(categories) { category ->
-                        val active = selectedCategory == category
-                        Box(
-                            modifier = Modifier
-                                .clip(filterShape)
-                                .background(
-                                    if (active) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant,
+                if (categories.size > 1) {
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(categories) { category ->
+                            val active = selectedCategory == category
+                            val pillBg = if (active) MaterialTheme.colorScheme.onBackground else glassFill
+                            val pillFg = if (active) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f)
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(pillBg, CircleShape)
+                                    .then(
+                                        if (!active) Modifier.border(0.75.dp, glassRim, CircleShape)
+                                        else Modifier,
+                                    )
+                                    .clickable { onCategorySelected(category) }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = category.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = pillFg,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
-                                .clickable { onCategorySelected(category) }
-                                .padding(horizontal = 16.dp, vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = category.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                color = if (active) MaterialTheme.colorScheme.onPrimary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            }
                         }
                     }
                 }
@@ -1008,6 +1091,7 @@ private const val LOGO_ASPECT = 730f / 484f
  */
 @Composable
 internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)? = null) {
+    val uiMode = currentUiStyleMode()
     val displayTitle = localizeShelfTitle(title)
     val displaySubtitle = localizeShelfSubtitle(subtitle)
     Row(
@@ -1019,15 +1103,34 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
         Column(Modifier.weight(1f)) {
             Text(
                 text = displayTitle,
-                style = MaterialTheme.typography.titleMedium,
+                style = when (uiMode) {
+                    UiStyleMode.RETRO_HARDWARE -> MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.2.sp,
+                    )
+                    UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.3).sp,
+                    )
+                    UiStyleMode.LIQUID_GLASS -> MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (displaySubtitle.isNotBlank()) {
                 Text(
-                    text = displaySubtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = if (uiMode.isRetro) displaySubtitle.uppercase(Locale.ROOT) else displaySubtitle,
+                    style = if (uiMode.isRetro) {
+                        MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 0.8.sp,
+                        )
+                    } else {
+                        MaterialTheme.typography.bodyMedium
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1038,7 +1141,7 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
             Text(
                 text = stringResource(Res.string.show_all),
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = if (uiMode.isRetro) Color(0xFFD95B26) else MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clickable(onClick = onShowAll)
                     .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),

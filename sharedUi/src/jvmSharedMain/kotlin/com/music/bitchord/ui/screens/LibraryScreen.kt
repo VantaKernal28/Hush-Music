@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.theme.HushCompactHeaderRow
+import com.music.bitchord.ui.theme.HushModeTag
+import com.music.bitchord.ui.theme.rememberHushModeChrome
+
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -160,13 +164,24 @@ fun LibraryScreen(
                             .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            text = stringResource(Res.string.library),
-                            style = MaterialTheme.typography.displayLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
+                        val chrome = rememberHushModeChrome(uiMode)
+                        HushCompactHeaderRow(
+                            title = stringResource(Res.string.library),
+                            retroTag = "33 RPM · RECORD COLLECTION",
+                            trailing = {
+                                HushModeTag(
+                                    label = when {
+                                        uiMode.isRetro -> "VINYL & REEL"
+                                        uiMode.isMaterial -> "M3E"
+                                        else -> "COLLECTION"
+                                    },
+                                    accent = uiMode.isRetro,
+                                )
+                            },
+                            modifier = Modifier.padding(top = if (chrome.mode.isRetro) 2.dp else 0.dp),
                         )
                         if (uiMode.isRetro) {
-                            RetroLibraryCassetteBanner()
+                            RetroVinylArchiveBanner()
                         }
                     }
                 }
@@ -522,7 +537,7 @@ private fun LibraryShelfCard(
 ) {
     val uiMode = currentUiStyleMode()
     if (uiMode.isRetro) {
-        CassetteShelfCard(
+        VinylShelfCard(
             item = item,
             onClick = onClick,
             onLongPress = onLongPress,
@@ -625,7 +640,7 @@ private fun LibraryShelfCard(
  * Minimalist Retro Cassette Header Banner for LibraryScreen.
  */
 @Composable
-private fun RetroLibraryCassetteBanner() {
+private fun RetroVinylArchiveBanner() {
     val accent = Color(0xFFD95B26)
     val shellBg = MaterialTheme.colorScheme.surfaceContainer
     val bezel = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
@@ -648,7 +663,7 @@ private fun RetroLibraryCassetteBanner() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "HUSH · CASSETTE ARCHIVE",
+                text = "HUSH · VINYL & REEL ARCHIVE",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
@@ -706,7 +721,7 @@ private fun RetroLibraryCassetteBanner() {
  * dual spool dots, and recessed cassette artwork window.
  */
 @Composable
-private fun CassetteShelfCard(
+private fun VinylShelfCard(
     item: ShelfItem,
     onClick: () -> Unit,
     onLongPress: (() -> Unit)? = null,
@@ -738,7 +753,7 @@ private fun CassetteShelfCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (isPinned) "PINNED" else "TAPE",
+                text = if (isPinned) "PINNED" else "LP · REEL",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontSize = 9.sp,

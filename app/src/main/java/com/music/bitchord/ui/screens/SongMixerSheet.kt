@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -328,8 +329,10 @@ fun SongMixerSheet(
     }
 
     val primary = MaterialTheme.colorScheme.primary
-    val surfaceBox = Color.White.copy(alpha = 0.06f)
-    val borderColor = Color.White.copy(alpha = 0.12f)
+    val surfaceBox = primary.copy(alpha = 0.06f)
+    val borderColor = Color.White.copy(alpha = 0.11f)
+    val consoleTop = lerp(Color(0xFF141417), primary, 0.07f)
+    val consoleBottom = lerp(Color(0xFF0A0A0C), primary, 0.03f)
     val sheetEnterFrac = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
         sheetEnterFrac.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
@@ -356,7 +359,7 @@ fun SongMixerSheet(
                 .clip(sheetShape)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF15161F), Color(0xFF0D0E14)),
+                        listOf(consoleTop, consoleBottom),
                     ),
                 )
                 .border(1.dp, borderColor, sheetShape)
@@ -649,7 +652,7 @@ private fun ColumnScope.RemixerConsoleHeader(
                     Text(
                         text = if (deckAReverse) "REV ON" else if (hasSecondTrack) "2-DECK" else "LIVE DSP",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
-                        color = if (deckAReverse) Color(0xFFF43F5E) else primary,
+                        color = primary,
                     )
                 }
             }
@@ -806,7 +809,7 @@ private fun RemixerActionStrip(
             label = if (deckAReverse) "REV ON" else "REVERSE",
             icon = Icons.Rounded.FastRewind,
             active = deckAReverse,
-            activeColor = Color(0xFFF43F5E),
+            activeColor = primary,
             modifier = Modifier.weight(1f),
         ) {
             RemixStudioController.setDeckAReverse(!deckAReverse, 1.0f)
@@ -821,7 +824,7 @@ private fun RemixerActionStrip(
         DjActionChip(
             label = "BRAKE",
             active = scratchMultiplier < 0.8f,
-            activeColor = Color(0xFFF59E0B),
+            activeColor = primary,
             modifier = Modifier.weight(1f),
             onClick = onBrake,
         )
@@ -901,7 +904,7 @@ private fun RemixerDspKnobsCard(
             },
             value = djFilter,
             range = -1f..1f,
-            accent = Color(0xFF38BDF8),
+            accent = primary,
         ) { RemixStudioController.setDjFilter(it) }
 
         DjSliderRow(
@@ -909,7 +912,7 @@ private fun RemixerDspKnobsCard(
             valueLabel = "${(djEchoSend * 100).roundToInt()}%",
             value = djEchoSend,
             range = 0f..1f,
-            accent = Color(0xFFA855F7),
+            accent = primary,
         ) { RemixStudioController.setDjEchoSend(it) }
 
         DjSliderRow(
@@ -928,7 +931,7 @@ private fun RemixerDspKnobsCard(
             valueLabel = "${(currentPitch * 100).roundToInt()}%",
             value = currentPitch,
             range = 0.5f..1.5f,
-            accent = Color(0xFF34D399),
+            accent = primary,
         ) {
             if (pitchLock) RemixStudioController.setPitchLock(false)
             AppSettings.setPlaybackPitch(it)
@@ -1021,7 +1024,7 @@ private fun RemixerLoadingAnimation(song: Song?, accent: Color) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(136.dp)) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val r = size.minDimension / 2f
-                drawCircle(color = Color(0xFF1E202C), radius = r)
+                drawCircle(color = Color(0xFF18181C), radius = r)
                 drawCircle(color = Color.White.copy(alpha = 0.08f), radius = r * 0.78f, style = Stroke(2f))
                 drawCircle(color = Color.White.copy(alpha = 0.06f), radius = r * 0.62f, style = Stroke(2f))
                 drawArc(
@@ -1129,7 +1132,7 @@ private fun DjVinylDeckCard(
             Text(
                 text = if (isReverse) "REV" else "${"%.2f".format(speed)}x",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = if (isReverse) Color(0xFFF43F5E) else Color.White.copy(alpha = 0.72f),
+                color = if (isReverse) accent else Color.White.copy(alpha = 0.72f),
             )
         }
 
@@ -1171,7 +1174,7 @@ private fun DjVinylDeckCard(
                 val r = size.minDimension / 2f
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(Color(0xFF272936), Color(0xFF0E0F15)),
+                        listOf(Color(0xFF222227), Color(0xFF0C0C0F)),
                     ),
                     radius = r,
                 )
@@ -1213,7 +1216,7 @@ private fun DjVinylDeckCard(
                 modifier = Modifier
                     .size(10.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF0F1016))
+                    .background(Color(0xFF0D0D10))
                     .border(1.5.dp, Color.White.copy(alpha = 0.8f), CircleShape),
             )
         }
@@ -1237,6 +1240,7 @@ private fun DjActionChip(
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onClick: () -> Unit,
 ) {
+    val contentColor = if (active) MaterialTheme.colorScheme.onPrimary else Color.White
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
@@ -1247,12 +1251,12 @@ private fun DjActionChip(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(14.dp))
             }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold),
-                color = Color.White,
+                color = contentColor,
                 maxLines = 1,
             )
         }
@@ -1341,7 +1345,7 @@ private fun DjPerformancePads(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (active) Color(0xFF10B981) else Color.White.copy(alpha = 0.08f))
+                        .background(if (active) accent else Color.White.copy(alpha = 0.08f))
                         .clickable { RemixStudioController.setBeatLoop(songId, positionMs, durationMs, lenMs) }
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,

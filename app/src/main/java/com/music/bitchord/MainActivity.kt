@@ -87,6 +87,8 @@ import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.components.LocalAppBackdrop
 import com.music.bitchord.ui.components.LocalLiquidGlassConfig
 import com.music.bitchord.ui.components.LocalLiquidGlassEnabled
+import com.music.bitchord.ui.components.LocalSpotlightAnchors
+import com.music.bitchord.ui.components.SpotlightAnchorRegistry
 import com.music.bitchord.ui.components.rememberLiquidGlassConfig
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
@@ -171,6 +173,7 @@ class MainActivity : AppCompatActivity() {
                 val materialUiMode by AppSettings.materialUiMode.collectAsStateWithLifecycle()
                 val retroMode by AppSettings.retroMode.collectAsStateWithLifecycle()
                 val glassConfig = rememberLiquidGlassConfig()
+                val spotlightAnchors = remember { SpotlightAnchorRegistry() }
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides (liquidGlassEnabled && !materialUiMode && !retroMode),
@@ -178,6 +181,7 @@ class MainActivity : AppCompatActivity() {
                     LocalAppBackdrop provides appBackdrop,
                     LocalMaterialUiMode provides (materialUiMode && !retroMode),
                     LocalRetroMode provides retroMode,
+                    LocalSpotlightAnchors provides spotlightAnchors,
                 ) {
                 // The window's width, measured rather than asked for.
                 //

@@ -112,6 +112,8 @@ import com.music.bitchord.ui.components.LocalPlayingBarsMotion
 import com.music.bitchord.ui.components.MiniPlayer
 import com.music.bitchord.ui.components.QueueActionNoticeHost
 import com.music.bitchord.ui.components.ReorderPlaylistPage
+import com.music.bitchord.ui.components.SpotlightAnchorIds
+import com.music.bitchord.ui.components.spotlightAnchor
 import com.music.bitchord.ui.components.SearchField
 import com.music.bitchord.ui.components.TopBarAccountButton
 import com.music.bitchord.ui.components.TopBarDownloadButton
@@ -1432,7 +1434,10 @@ private fun MainTopBarActions(
         ListenTogetherPingIndicator(feeds.partyServerStatus)
     }
     if (route == null && detail == null && overlays.selectedTab == TAB_HOME) {
-        IconButton(onClick = { overlays.showAiPlaylistMaker = true }) {
+        IconButton(
+            onClick = { overlays.showAiPlaylistMaker = true },
+            modifier = Modifier.spotlightAnchor(SpotlightAnchorIds.PLAYLIST_MAKER),
+        ) {
             Icon(
                 Icons.Rounded.AutoAwesome,
                 contentDescription = "AI Playlist Maker",
@@ -1582,18 +1587,20 @@ private fun MainTopBarActions(
             TopBarDownloadButton(onClick = { nav.navigator.push(AppRoute.Downloads) })
         }
         if (!nav.isReleaseDetail) {
-            TopBarAccountButton(
-                account = feeds.account,
-                onClick = {
-                    if (feeds.signedIn) {
-                        viewModel.loadChannels()
-                        overlays.showAccountSelector = true
-                    } else {
-                        nav.navigator.push(AppRoute.Settings)
-                    }
-                },
-                onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
-            )
+            Box(modifier = Modifier.spotlightAnchor(SpotlightAnchorIds.TOP_ACCOUNT)) {
+                TopBarAccountButton(
+                    account = feeds.account,
+                    onClick = {
+                        if (feeds.signedIn) {
+                            viewModel.loadChannels()
+                            overlays.showAccountSelector = true
+                        } else {
+                            nav.navigator.push(AppRoute.Settings)
+                        }
+                    },
+                    onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
+                )
+            }
         }
     }
 }
@@ -1711,7 +1718,8 @@ private fun BoxScope.MainBottomChrome(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .spotlightAnchor(SpotlightAnchorIds.BOTTOM_BAR),
         label = "bottomBarModeTransition",
     ) { mode ->
         val controller = playback.controller
@@ -1749,7 +1757,9 @@ private fun BoxScope.MainBottomChrome(
                                 0f
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .spotlightAnchor(SpotlightAnchorIds.MINI_PLAYER),
                     )
                     Spacer(Modifier.height(10.dp))
                 }
@@ -1787,7 +1797,9 @@ private fun BoxScope.MainBottomChrome(
                                 0f
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .spotlightAnchor(SpotlightAnchorIds.MINI_PLAYER),
                     )
                     Spacer(Modifier.height(10.dp))
                 }
@@ -1821,7 +1833,11 @@ private fun BoxScope.MainBottomChrome(
                         onBlockedControl = playback.showHostOnlyNotice,
                         dock = playerDock.activeDock,
                         pull = pull,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .let { m ->
+                                if (player.song != null) m.spotlightAnchor(SpotlightAnchorIds.MINI_PLAYER) else m
+                            },
                     )
                 } else {
                     player.song?.let { song ->
@@ -1838,7 +1854,9 @@ private fun BoxScope.MainBottomChrome(
                             onBlockedControl = playback.showHostOnlyNotice,
                             dock = playerDock.activeDock,
                             pull = pull,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .spotlightAnchor(SpotlightAnchorIds.MINI_PLAYER),
                         )
                         Spacer(Modifier.height(10.dp))
                     }

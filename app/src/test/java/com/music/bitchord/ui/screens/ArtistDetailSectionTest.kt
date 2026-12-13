@@ -101,4 +101,16 @@ class ArtistDetailSectionTest {
         assertTrue(darkVeil.fill.luminance() > 0.5f)
         assertTrue(lightVeil.fill.luminance() < 0.2f)
     }
+
+    @Test
+    fun safeLogoAspectHandlesNanZeroInfiniteAndClampsRange() {
+        assertEquals(1f, safeLogoAspect(null), 0.001f)
+        assertEquals(1f, safeLogoAspect(Float.NaN), 0.001f)
+        assertEquals(1f, safeLogoAspect(Float.POSITIVE_INFINITY), 0.001f)
+        assertEquals(1f, safeLogoAspect(0f), 0.001f)
+        assertEquals(1f, safeLogoAspect(-2.5f), 0.001f)
+        assertEquals(0.4f, safeLogoAspect(0.1f), 0.001f)
+        assertEquals(6f, safeLogoAspect(12f), 0.001f)
+        assertEquals(2.4f, safeLogoAspect(2.4f), 0.001f)
+    }
 }

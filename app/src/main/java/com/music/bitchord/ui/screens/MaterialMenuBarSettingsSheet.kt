@@ -73,13 +73,13 @@ private val MENU_BAR_SHAPES = listOf(
     "Pill" to "Classic floating rounded stadium capsule",
     "Rounded Stadium" to "Full 50% border radius stadium dock",
     "Squircle Dock" to "Smooth continuous curvature squircle",
-    "Expressive Clover-Edge" to "Organic scalloped clover-edged container",
+    "Elevated Capsule" to "Compact tonal pill with subtle rim",
 )
 
 /**
  * Dedicated Material UI Menu Bar Settings Screen:
  * - Live interactive M3E Menu Bar preview banner at top reflecting geometry & optics in real time
- * - Shape Selector: Pill, Rounded Stadium, Squircle Dock, Expressive Clover-Edge
+ * - Shape Selector: Pill, Rounded Stadium, Squircle Dock, Elevated Capsule
  * - Corner Radius slider (12dp–40dp)
  * - Dimension sliders: Width (70%–100%), Height (52dp–80dp), Padding (4dp–18dp)
  * - Surface & Optics sliders: Transparency (0%–100%), Frosted Blur (0%–100%)
@@ -544,7 +544,7 @@ private fun MaterialMenuBarLivePreview(
         when (shapeName) {
             "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
             "Squircle Dock" -> RoundedCornerShape(cornerRadius.dp)
-            "Expressive Clover-Edge" -> M3EShapes.WavyOctagon8
+            "Elevated Capsule" -> RoundedCornerShape(28.dp)
             else -> RoundedCornerShape(cornerRadius.dp)
         }
     }

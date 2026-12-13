@@ -145,3 +145,20 @@ fun Modifier.hushSurfaceCard(
 /** Contrast-safe foreground color against any [container] color. */
 fun contrastInkFor(container: Color): Color =
     if (container.luminance() > 0.48f) Color(0xFF141418) else Color.White
+
+/** Returns true when a surface shape uses hard hardware chamfers rather than soft organic curves. */
+fun UiStyleMode.usesMachinedHardwareCorners(): Boolean = isRetro
+
+/** Preferred corner radius in dp for standard album/track sleeves in [this] UI mode. */
+fun UiStyleMode.artworkCornerDp(): Dp = when (this) {
+    UiStyleMode.LIQUID_GLASS -> 14.dp
+    UiStyleMode.MATERIAL -> 18.dp
+    UiStyleMode.RETRO -> 8.dp
+}
+
+/** Preferred corner radius in dp for primary feature cards in [this] UI mode. */
+fun UiStyleMode.featureCardCornerDp(): Dp = when (this) {
+    UiStyleMode.LIQUID_GLASS -> 22.dp
+    UiStyleMode.MATERIAL -> 26.dp
+    UiStyleMode.RETRO -> 12.dp
+}

@@ -43,16 +43,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -61,13 +66,51 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.composed
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.music.bitchord.ui.components.expressive.ScallopedFlowerShape
 import dev.chrisbanes.haze.HazeState
+
+object SpotlightAnchorIds {
+    const val PLAYLIST_MAKER = "playlist_maker"
+    const val TOP_ACCOUNT = "top_account"
+    const val BOTTOM_BAR = "bottom_bar"
+    const val MINI_PLAYER = "mini_player"
+}
+
+@Stable
+class SpotlightAnchorRegistry {
+    val anchors = mutableStateMapOf<String, Rect>()
+
+    fun update(id: String, rect: Rect) {
+        if (rect.width > 0f && rect.height > 0f && anchors[id] != rect) {
+            anchors[id] = rect
+        }
+    }
+
+    fun resolve(ids: List<String>): Rect? = ids.firstNotNullOfOrNull { anchors[it] }
+}
+
+val LocalSpotlightAnchors = staticCompositionLocalOf<SpotlightAnchorRegistry?> { null }
+
+fun Modifier.spotlightAnchor(id: String): Modifier = composed {
+    val registry = LocalSpotlightAnchors.current
+    if (registry == null) {
+        this
+    } else {
+        onGloballyPositioned { coords ->
+            if (coords.isAttached) {
+                registry.update(id, coords.boundsInRoot())
+            }
+        }
+    }
+}
 
 private data class SpotlightStep(
     val title: String,
@@ -76,18 +119,16 @@ private data class SpotlightStep(
     val gestureHint: String,
     val icon: ImageVector,
     val accent: Color,
-    // Normalized cutout center (0f..1f) and size ratio relative to container width/height
-    val focusX: Float,
-    val focusY: Float,
-    val focusWFraction: Float,
-    val focusHFraction: Float,
+    val anchorIds: List<String>,
+    val paddingDp: Float,
     val cornerDp: Float,
-    val cardAtBottomHalf: Boolean,
 )
 
 /**
  * Interactive 4-step Spotlight Blur Tutorial shown once after onboarding or
  * whenever re-launched via "Restart Tutorial" in Settings.
+ * Anchors directly onto live UI element bounds via [LocalSpotlightAnchors]
+ * so cutouts stay pixel-accurate across screen sizes and visual modes.
  */
 @Composable
 fun HushSpotlightTutorial(
@@ -99,64 +140,54 @@ fun HushSpotlightTutorial(
 
     val primary = MaterialTheme.colorScheme.primary
     val darkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val anchorRegistry = LocalSpotlightAnchors.current
+    val density = LocalDensity.current
 
     val steps = remember(primary) {
         listOf(
             SpotlightStep(
                 title = "Playlist Maker",
                 subtitle = "Exact Custom Playlists",
-                description = "Tap the Playlist Maker pill to curate exact songs, artists, or custom track counts in seconds. It softly fades away when you open Search.",
-                gestureHint = "Top-left pill on Home · Fades out in Search",
+                description = "Tap the Playlist Maker icon in the top bar to curate exact songs, artists, or custom track counts in seconds.",
+                gestureHint = "Top-right toolbar · Available on Home",
                 icon = Icons.Rounded.AutoAwesome,
                 accent = primary,
-                focusX = 0.16f,
-                focusY = 0.10f,
-                focusWFraction = 0.28f,
-                focusHFraction = 0.08f,
-                cornerDp = 28f,
-                cardAtBottomHalf = true,
+                anchorIds = listOf(SpotlightAnchorIds.PLAYLIST_MAKER),
+                paddingDp = 6f,
+                cornerDp = 22f,
             ),
             SpotlightStep(
-                title = "Tap Cover for Lyrics & Cards",
-                subtitle = "Smooth Flip, Pinch Back & Hush Cards",
-                description = "Tap any album cover in the M3E player to glide into synced lyrics, pinch to return to cover art, or export a custom Hush Lyrics Picture.",
-                gestureHint = "Tap Cover -> Lyrics · Pinch (< 0.88x) -> Artwork",
+                title = "Player, Lyrics & Cards",
+                subtitle = "Swipe Up, Tap Cover & Share",
+                description = "Open the player from the bottom dock to view live song gradients, tap cover art for synced lyrics, or export a Lyrics Card.",
+                gestureHint = "Tap Dock or Swipe Up · Tap Cover -> Lyrics",
                 icon = Icons.Rounded.Lyrics,
                 accent = primary,
-                focusX = 0.50f,
-                focusY = 0.85f,
-                focusWFraction = 0.84f,
-                focusHFraction = 0.11f,
-                cornerDp = 26f,
-                cardAtBottomHalf = false,
+                anchorIds = listOf(SpotlightAnchorIds.MINI_PLAYER, SpotlightAnchorIds.BOTTOM_BAR),
+                paddingDp = 6f,
+                cornerDp = 24f,
             ),
             SpotlightStep(
-                title = "Remix Studio & 2-Song Mix",
-                subtitle = "Live Speed, Pitch, EQ & Local WAV Export",
-                description = "Open Remix Studio from player controls to shift tempo and pitch, mix a second live track on Deck B, or save your tracks, playlists, and remixes straight to Music/Hush Music.",
-                gestureHint = "Auto-resets when the next song starts",
+                title = "Remix Studio & 2-Deck Mix",
+                subtitle = "Live Speed, Pitch, EQ & Export",
+                description = "Inside the player controls, open Remix Studio to adjust tempo and pitch, blend a second live track on Deck B, or save locally as WAV.",
+                gestureHint = "Player Controls -> Remix · Auto-resets per track",
                 icon = Icons.Rounded.Tune,
                 accent = primary,
-                focusX = 0.50f,
-                focusY = 0.34f,
-                focusWFraction = 0.72f,
-                focusHFraction = 0.24f,
-                cornerDp = 32f,
-                cardAtBottomHalf = true,
+                anchorIds = listOf(SpotlightAnchorIds.MINI_PLAYER, SpotlightAnchorIds.BOTTOM_BAR),
+                paddingDp = 6f,
+                cornerDp = 24f,
             ),
             SpotlightStep(
-                title = "StandBy Display & Settings",
-                subtitle = "Horizon Desk Clock & Tour Replay",
-                description = "Rotate your phone sideways to enter StandBy Display Mode with live clock and ambient cover. Revisit Tips & Tricks or Restart Tutorial anytime from Settings.",
-                gestureHint = "Rotate to Landscape · Settings -> Restart Tutorial",
+                title = "Appearance Modes & Settings",
+                subtitle = "Liquid Glass · Material · Retro",
+                description = "Tap your profile badge to switch between Liquid Glass, Material 3 Expressive, and Retro Vinyl & Reel, or rotate for StandBy clock.",
+                gestureHint = "Top-right Profile -> Settings · Rotate for StandBy",
                 icon = Icons.Rounded.Schedule,
                 accent = primary,
-                focusX = 0.86f,
-                focusY = 0.90f,
-                focusWFraction = 0.20f,
-                focusHFraction = 0.08f,
-                cornerDp = 24f,
-                cardAtBottomHalf = false,
+                anchorIds = listOf(SpotlightAnchorIds.TOP_ACCOUNT),
+                paddingDp = 6f,
+                cornerDp = 22f,
             ),
         )
     }
@@ -164,34 +195,62 @@ fun HushSpotlightTutorial(
     var currentStep by remember { mutableIntStateOf(0) }
     val step = steps[currentStep.coerceIn(0, steps.lastIndex)]
 
-    val animFx by animateFloatAsState(step.focusX, tween(340, easing = FastOutSlowInEasing), label = "fx")
-    val animFy by animateFloatAsState(step.focusY, tween(340, easing = FastOutSlowInEasing), label = "fy")
-    val animFw by animateFloatAsState(step.focusWFraction, tween(340, easing = FastOutSlowInEasing), label = "fw")
-    val animFh by animateFloatAsState(step.focusHFraction, tween(340, easing = FastOutSlowInEasing), label = "fh")
+    var overlayRootOffset by remember { mutableStateOf(Offset.Zero) }
+    var overlaySize by remember { mutableStateOf(Size.Zero) }
+    val rawTarget = anchorRegistry?.resolve(step.anchorIds)
+    val padPx = with(density) { step.paddingDp.dp.toPx() }
+    val resolvedTarget = remember(rawTarget, overlayRootOffset, overlaySize, padPx) {
+        val r = rawTarget ?: return@remember null
+        if (overlaySize.width <= 0f || overlaySize.height <= 0f) return@remember null
+        val localLeft = (r.left - overlayRootOffset.x - padPx).coerceIn(8f, overlaySize.width - 24f)
+        val localTop = (r.top - overlayRootOffset.y - padPx).coerceIn(8f, overlaySize.height - 24f)
+        val localRight = (r.right - overlayRootOffset.x + padPx).coerceIn(localLeft + 24f, overlaySize.width - 8f)
+        val localBottom = (r.bottom - overlayRootOffset.y + padPx).coerceIn(localTop + 24f, overlaySize.height - 8f)
+        Rect(localLeft, localTop, localRight, localBottom)
+    }
+
+    val targetAlpha by animateFloatAsState(
+        targetValue = if (resolvedTarget != null) 1f else 0f,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        label = "holeAlpha",
+    )
+    val animLeft by animateFloatAsState(resolvedTarget?.left ?: 0f, tween(300, easing = FastOutSlowInEasing), label = "hl")
+    val animTop by animateFloatAsState(resolvedTarget?.top ?: 0f, tween(300, easing = FastOutSlowInEasing), label = "ht")
+    val animWidth by animateFloatAsState(resolvedTarget?.width ?: 0f, tween(300, easing = FastOutSlowInEasing), label = "hw")
+    val animHeight by animateFloatAsState(resolvedTarget?.height ?: 0f, tween(300, easing = FastOutSlowInEasing), label = "hh")
+
+    val targetCenterY = resolvedTarget?.center?.y ?: (overlaySize.height * 0.5f)
+    val targetInTopHalf = overlaySize.height > 0f && targetCenterY < overlaySize.height * 0.45f
 
     val infinite = rememberInfiniteTransition(label = "spotlightRing")
     val pulse by infinite.animateFloat(
         initialValue = 1f,
-        targetValue = 1.07f,
+        targetValue = 1.05f,
         animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "ringScale",
     )
 
-    val cardBg = if (darkTheme) Color(0xFF1B1C22).copy(alpha = 0.94f) else Color(0xFFFDFCFD).copy(alpha = 0.96f)
+    val cardBg = if (darkTheme) Color(0xFF1B1C22).copy(alpha = 0.96f) else Color(0xFFFDFCFD).copy(alpha = 0.98f)
     val cardBorder = if (darkTheme) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .zIndex(950f)
+            .onGloballyPositioned { coords ->
+                if (coords.isAttached) {
+                    val b = coords.boundsInRoot()
+                    overlayRootOffset = Offset(b.left, b.top)
+                    overlaySize = Size(b.width, b.height)
+                }
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = {},
             ),
     ) {
-        onOpenTips?.let { Unit }
-        // Dimmed scrim with dynamic Spotlight Hole (CompositingStrategy.Offscreen + BlendMode.Clear)
+        // Dimmed scrim with dynamic Spotlight Hole anchored to measured UI bounds
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -199,39 +258,45 @@ fun HushSpotlightTutorial(
         ) {
             drawRect(color = Color.Black.copy(alpha = 0.72f))
 
-            val holeW = size.width * animFw
-            val holeH = size.height * animFh
-            val holeX = (size.width * animFx - holeW / 2f).coerceIn(12f, size.width - holeW - 12f)
-            val holeY = (size.height * animFy - holeH / 2f).coerceIn(12f, size.height - holeH - 12f)
-            val r = step.cornerDp.dp.toPx()
+            if (targetAlpha > 0.01f && animWidth > 4f && animHeight > 4f) {
+                val r = step.cornerDp.dp.toPx().coerceAtMost(minOf(animWidth, animHeight) / 2f)
 
-            drawRoundRect(
-                color = Color.Transparent,
-                topLeft = Offset(holeX, holeY),
-                size = Size(holeW, holeH),
-                cornerRadius = CornerRadius(r, r),
-                blendMode = BlendMode.Clear,
-            )
+                drawRoundRect(
+                    color = Color.Transparent,
+                    topLeft = Offset(animLeft, animTop),
+                    size = Size(animWidth, animHeight),
+                    cornerRadius = CornerRadius(r, r),
+                    blendMode = BlendMode.Clear,
+                )
 
-            // Pulsing glowing spotlight halo ring
-            val pad = (pulse - 1f) * 64f
-            drawRoundRect(
-                color = step.accent.copy(alpha = 0.85f),
-                topLeft = Offset(holeX - pad, holeY - pad),
-                size = Size(holeW + pad * 2f, holeH + pad * 2f),
-                cornerRadius = CornerRadius(r + pad * 0.5f, r + pad * 0.5f),
-                style = Stroke(width = 3.dp.toPx()),
-            )
+                val pad = (pulse - 1f) * 40f
+                drawRoundRect(
+                    color = step.accent.copy(alpha = 0.88f * targetAlpha),
+                    topLeft = Offset(animLeft - pad, animTop - pad),
+                    size = Size(animWidth + pad * 2f, animHeight + pad * 2f),
+                    cornerRadius = CornerRadius(r + pad * 0.5f, r + pad * 0.5f),
+                    style = Stroke(width = 2.5.dp.toPx()),
+                )
+            }
         }
 
-        // Centered Walkthrough Card (positioned smoothly so it never touches the screen bottom)
-        val cardAlignment = if (step.cardAtBottomHalf) Alignment.Center else Alignment.Center
+        // Position card opposite the active spotlight so it never obscures the target
+        val cardAlignment = when {
+            resolvedTarget == null -> Alignment.Center
+            targetInTopHalf -> Alignment.BottomCenter
+            else -> Alignment.TopCenter
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(
+                    start = 22.dp,
+                    end = 22.dp,
+                    top = if (cardAlignment == Alignment.TopCenter) 32.dp else 20.dp,
+                    bottom = if (cardAlignment == Alignment.BottomCenter) 32.dp else 20.dp,
+                ),
             contentAlignment = cardAlignment,
         ) {
             Column(
@@ -305,9 +370,9 @@ fun HushSpotlightTutorial(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(58.dp)
-                                .clip(ScallopedFlowerShape(lobes = 8, innerRadiusRatio = 0.82f))
-                                .background(s.accent.copy(alpha = 0.16f)),
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(s.accent.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -383,7 +448,25 @@ fun HushSpotlightTutorial(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                    } else if (onOpenTips != null && currentStep == steps.lastIndex) {
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                .clickable(onClick = onComplete)
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Skip",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+
+                    if (onOpenTips != null && currentStep == steps.lastIndex) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -398,22 +481,6 @@ fun HushSpotlightTutorial(
                         ) {
                             Text(
                                 text = "All Tips",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                                .clickable(onClick = onComplete)
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "Skip",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )

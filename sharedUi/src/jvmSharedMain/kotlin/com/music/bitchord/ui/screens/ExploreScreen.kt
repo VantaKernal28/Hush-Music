@@ -1,5 +1,13 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import com.music.bitchord.ui.theme.HushCompactHeaderRow
+import com.music.bitchord.ui.theme.HushModeTag
+import com.music.bitchord.ui.theme.RetroLiveOrange
+import com.music.bitchord.ui.theme.rememberHushModeChrome
+
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
@@ -88,17 +96,26 @@ fun ExploreScreen(
             ) {
                 if (showTitle) {
                     item {
-                        Text(
-                            text = stringResource(Res.string.explore),
-                            style = MaterialTheme.typography.displayLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            // 14dp under the title, the same gap Library leaves
-                            // above its first card (8dp title + 6dp Replay row).
+                        val uiMode = currentUiStyleMode()
+                        val chrome = rememberHushModeChrome(uiMode)
+                        HushCompactHeaderRow(
+                            title = stringResource(Res.string.explore),
+                            retroTag = "CRATE · MOODS & GENRES",
+                            trailing = {
+                                HushModeTag(
+                                    label = when {
+                                        uiMode.isRetro -> "VINYL"
+                                        uiMode.isMaterial -> "M3E"
+                                        else -> "MIXES"
+                                    },
+                                    accent = uiMode.isRetro,
+                                )
+                            },
                             modifier = Modifier.padding(
                                 start = PAGE_GUTTER,
                                 end = PAGE_GUTTER,
-                                top = 8.dp,
-                                bottom = 14.dp,
+                                top = if (chrome.mode.isRetro) 6.dp else 4.dp,
+                                bottom = 12.dp,
                             ),
                         )
                     }
@@ -156,19 +173,56 @@ private fun MoodGenreCard(
 ) {
     val uiMode = currentUiStyleMode()
     val tokens = rememberHushModeTokens(uiMode)
-    val cardShape = if (uiMode.isMaterial) tokens.cardInnerShape else MOOD_CARD_SHAPE
+    val chrome = rememberHushModeChrome(uiMode)
+    val cardShape = when {
+        uiMode.isRetro -> RoundedCornerShape(10.dp)
+        uiMode.isMaterial -> tokens.cardInnerShape
+        else -> MOOD_CARD_SHAPE
+    }
     val clickModifier = if (uiMode.isMaterial) {
         Modifier.expressiveClickable(onClick = onClick)
     } else {
         Modifier.clickable(onClick = onClick)
     }
-    MoodGenreSleeve(
-        item = item,
+    Box(
         modifier = modifier
             .aspectRatio(MOOD_CARD_ASPECT)
             .clip(cardShape)
+            .then(
+                when {
+                    uiMode.isGlass -> Modifier.border(0.75.dp, chrome.rimBrush, cardShape)
+                    uiMode.isRetro -> Modifier.border(chrome.rimWidth, chrome.rimBrush, cardShape)
+                    else -> Modifier.border(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f), cardShape)
+                },
+            )
             .then(clickModifier),
-    )
+    ) {
+        MoodGenreSleeve(
+            item = item,
+            modifier = Modifier.matchParentSize(),
+        )
+        if (uiMode.isRetro) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.Black.copy(alpha = 0.56f))
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = "LP",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 9.sp,
+                        letterSpacing = 0.8.sp,
+                    ),
+                    color = RetroLiveOrange,
+                )
+            }
+        }
+    }
 }
 
 /**

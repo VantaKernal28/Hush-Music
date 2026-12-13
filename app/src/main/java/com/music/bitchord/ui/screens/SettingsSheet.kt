@@ -1821,7 +1821,7 @@ fun SettingsScreen(
                     }
                     UiStyleOptionCard(
                         title = "Retro Hardware",
-                        badge = "ANALOG",
+                        badge = "VINYL & REEL",
                         description = "",
                         iconRes = R.drawable.ic_logo,
                         selected = retroMode,
@@ -1867,7 +1867,7 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.Apps,
                     title = homeScreenWidgetsTitle,
-                    subtitle = "Cassette Tape, Material 3 Expressive & Classic widgets",
+                    subtitle = "Vinyl Deck, Material 3 Expressive & Classic widgets",
                     onClick = { showWidgetsSheet = true },
                 )
             }

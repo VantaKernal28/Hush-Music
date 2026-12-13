@@ -161,7 +161,6 @@ fun ScallopedFab(
     Box(
         modifier = modifier
             .size(size)
-            .shadow(16.dp, shape, spotColor = containerColor.copy(alpha = 0.5f))
             .expressiveSquish(interactionSource, pressScale = 0.90f)
             .expressiveClickable(interactionSource = interactionSource, onClick = onClick),
         contentAlignment = Alignment.Center,

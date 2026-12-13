@@ -1,6 +1,5 @@
 package com.music.bitchord.ui.screens
 
-import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -57,9 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -127,7 +124,6 @@ import com.music.bitchord.ui.components.SHELF_CARD_WIDTH
 import com.music.bitchord.ui.components.SearchPlayingBars
 import com.music.bitchord.ui.components.SongRow
 import com.music.bitchord.ui.components.continuous
-import com.music.bitchord.ui.components.expressive.ScallopedFab
 import com.music.bitchord.ui.components.expressive.expressiveClickable
 import com.music.bitchord.ui.components.libraryGrid
 import com.music.bitchord.ui.components.lightweightLiquidGlass
@@ -143,9 +139,15 @@ import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.player.CanvasArtworkPlayer
 import com.music.bitchord.ui.theme.ArtworkPalette
+import com.music.bitchord.ui.theme.HushModeTag
+import com.music.bitchord.ui.theme.RetroLiveOrange
 import com.music.bitchord.ui.theme.contrastInkFor
 import com.music.bitchord.ui.theme.currentUiStyleMode
+import com.music.bitchord.ui.theme.hushAdaptivePanel
+import com.music.bitchord.ui.theme.hushGlassSurface
+import com.music.bitchord.ui.theme.rememberHushModeChrome
 import com.music.bitchord.ui.theme.rememberHushModeTokens
+import androidx.compose.ui.text.font.FontFamily
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -162,12 +164,6 @@ private const val ARTIST_LOGO_MAX_HEIGHT = 0.30f
 private const val LOGO_RETRIES = 2
 private const val LOGO_RETRY_DELAY_MS = 800L
 private const val SVG_DECODE_WIDTH = 1600
-private val SOFT_FOOT_BLUR = 48.dp
-
-private val SOFT_FOOT_MASK = Brush.verticalGradient(
-    0.55f to Color.Transparent,
-    0.85f to Color.Black,
-)
 
 private val TOP_RELEASE_CORNER = 24.dp
 private val TOP_RELEASE_INSET = 12.dp
@@ -250,6 +246,10 @@ private fun ShelfItem.recentLabel(): Int {
     }
 }
 
+/** Clamps artist logo / signature aspect ratios safely, guarding against NaN, Infinity, or <= 0. */
+internal fun safeLogoAspect(rawAspect: Float?): Float =
+    rawAspect?.takeIf { it.isFinite() && it > 0f }?.coerceIn(0.4f, 6f) ?: 1f
+
 /**
  * Artist name or editorial title/signature logo over the dissolving hero backdrop.
  */
@@ -281,8 +281,7 @@ internal fun ArtistHeader(
             val context = LocalPlatformContext.current
             val isSignatureSvg = logoUrl == null && signature?.format == "svg"
             val isSignatureScan = logoUrl == null && signature != null && !isSignatureSvg
-            val rawAspect = if (logoUrl != null) appleArt?.logoAspect else signature?.aspect
-            val aspect = rawAspect?.takeIf { it.isFinite() && it > 0f }?.coerceIn(0.4f, 6f) ?: 1f
+            val aspect = safeLogoAspect(if (logoUrl != null) appleArt?.logoAspect else signature?.aspect)
             val targetDecodeHeight = (SVG_DECODE_WIDTH / aspect)
                 .takeIf { it.isFinite() }
                 ?.roundToInt()
@@ -297,7 +296,7 @@ internal fun ArtistHeader(
                             allowHardware(false)
                             transformations(SignatureInkTransformation)
                         }
-                        else -> size(coil3.size.Size.ORIGINAL)
+                        else -> size(HEADER_ART_PX)
                     }
                 }.build()
             }
@@ -336,14 +335,17 @@ internal fun ArtistHeader(
                     modifier = Modifier
                         .padding(top = 14.dp, bottom = if (isSignature) 6.dp else 20.dp)
                         .layout { measurable, constraints ->
-                            val maxW = if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else 1080f
+                            val maxW = if (constraints.hasBoundedWidth && constraints.maxWidth > 0) constraints.maxWidth.toFloat() else 1080f
                             val widest = maxW * ARTIST_LOGO_WIDTH * sizeFactor
-                            val safeAspect = if (aspect <= 0.01f || aspect.isNaN() || aspect.isInfinite()) 1f else aspect
-                            val maxH = if (maxLogoHeight.toPx().isNaN() || maxLogoHeight.toPx() <= 0f) 100f else maxLogoHeight.toPx()
+                            val safeAspect = if (!aspect.isFinite() || aspect <= 0.01f) 1f else aspect
+                            val maxHPx = maxLogoHeight.toPx()
+                            val maxH = if (!maxHPx.isFinite() || maxHPx <= 0f) 100f else maxHPx
                             val rawHeight = minOf(widest / safeAspect, maxH).roundToInt().coerceAtLeast(1)
-                            val height = rawHeight.coerceIn(constraints.minHeight, constraints.maxHeight.coerceAtLeast(constraints.minHeight))
+                            val maxHeightBound = constraints.maxHeight.coerceAtLeast(constraints.minHeight)
+                            val height = rawHeight.coerceIn(constraints.minHeight, maxHeightBound)
                             val rawWidth = (height * safeAspect).roundToInt().coerceAtLeast(1)
-                            val width = rawWidth.coerceIn(constraints.minWidth, constraints.maxWidth.coerceAtLeast(constraints.minWidth))
+                            val maxWidthBound = constraints.maxWidth.coerceAtLeast(constraints.minWidth)
+                            val width = rawWidth.coerceIn(constraints.minWidth, maxWidthBound)
                             val placeable = measurable.measure(Constraints.fixed(width, height))
                             layout(width, height) { placeable.place(0, 0) }
                         },
@@ -397,19 +399,16 @@ internal fun ArtistPageBackground(
     heroUrl: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val softenFoot = canvas == null && !reduceDynamicBlur &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val art = heroUrl ?: page.thumbnailUrl.artworkAt(HEADER_ART_PX)
     val dissolveBrush = remember(palette.wash) {
         val curve = Array(FADE_CURVE_STOPS + 1) { i ->
             val t = i / FADE_CURVE_STOPS.toFloat()
-            val y = 0.42f + t * 0.58f
+            val y = 0.38f + t * 0.62f
             y to palette.wash.copy(alpha = smootherStep(t))
         }
         Brush.verticalGradient(
             0.00f to Color.Black.copy(alpha = 0.24f),
-            0.28f to Color.Transparent,
+            0.26f to Color.Transparent,
             *curve,
         )
     }
@@ -441,22 +440,6 @@ internal fun ArtistPageBackground(
                 )
             }
 
-            if (softenFoot) {
-                AsyncImage(
-                    model = art,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .matchParentSize()
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(SOFT_FOOT_MASK, blendMode = BlendMode.DstIn)
-                        }
-                        .blur(SOFT_FOOT_BLUR, BlurredEdgeTreatment.Rectangle),
-                )
-            }
-
             Box(
                 Modifier
                     .matchParentSize()
@@ -482,6 +465,8 @@ internal fun ArtistActionRow(
     playColor: Color? = null,
 ) {
     val uiMode = currentUiStyleMode()
+    val chrome = rememberHushModeChrome(uiMode)
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -499,31 +484,63 @@ internal fun ArtistActionRow(
             palette = palette,
         )
 
-        if (uiMode.isMaterial) {
-            val container = playColor ?: MaterialTheme.colorScheme.primary
-            val content = if (playColor != null) contrastInkFor(playColor) else MaterialTheme.colorScheme.onPrimary
-            ScallopedFab(
-                onClick = { if (playEnabled) onPlay() },
-                containerColor = container,
-                contentColor = content,
-                size = ARTIST_PLAY_BUTTON,
-                iconSize = 34.dp,
-                contentDescription = stringResource(R.string.play),
-                modifier = Modifier.alpha(if (playEnabled) 1f else DISABLED_ACTION_ALPHA),
-            )
-        } else {
-            val circleColor = playColor ?: if (uiMode.isRetro) {
-                Color(0xFFD95B26)
-            } else {
-                palette.onBackground
+        when {
+            uiMode.isMaterial -> {
+                val container = playColor ?: scheme.primary
+                val content = if (playColor != null) contrastInkFor(playColor) else scheme.onPrimary
+                val playShape = RoundedCornerShape(22.dp)
+                Box(
+                    modifier = Modifier
+                        .size(ARTIST_PLAY_BUTTON)
+                        .alpha(if (playEnabled) 1f else DISABLED_ACTION_ALPHA)
+                        .clip(playShape)
+                        .background(container, playShape)
+                        .border(0.75.dp, Color.White.copy(alpha = 0.20f), playShape)
+                        .expressiveClickable { if (playEnabled) onPlay() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = BitChordIcons.Play,
+                        contentDescription = stringResource(R.string.play),
+                        tint = content,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
             }
-            PlayCircle(
-                onClick = { if (playEnabled) onPlay() },
-                size = ARTIST_PLAY_BUTTON,
-                iconScale = ARTIST_PLAY_ICON_SCALE,
-                containerColor = circleColor,
-                enabled = playEnabled,
-            )
+
+            uiMode.isRetro -> {
+                val deckPlayShape = RoundedCornerShape(12.dp)
+                val deckContainer = playColor ?: RetroLiveOrange
+                val deckInk = contrastInkFor(deckContainer)
+                Box(
+                    modifier = Modifier
+                        .size(ARTIST_PLAY_BUTTON)
+                        .alpha(if (playEnabled) 1f else DISABLED_ACTION_ALPHA)
+                        .clip(deckPlayShape)
+                        .background(deckContainer, deckPlayShape)
+                        .border(1.dp, chrome.rimBrush, deckPlayShape)
+                        .clickable(enabled = playEnabled) { onPlay() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = BitChordIcons.Play,
+                        contentDescription = stringResource(R.string.play),
+                        tint = deckInk,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+            }
+
+            else -> {
+                val circleColor = playColor ?: palette.onBackground
+                PlayCircle(
+                    onClick = { if (playEnabled) onPlay() },
+                    size = ARTIST_PLAY_BUTTON,
+                    iconScale = ARTIST_PLAY_ICON_SCALE,
+                    containerColor = circleColor,
+                    enabled = playEnabled,
+                )
+            }
         }
 
         if (subscription != null) {
@@ -536,6 +553,7 @@ internal fun ArtistActionRow(
                 haptic = if (subscription.subscribed) Haptic.ToggleOff else Haptic.ToggleOn,
                 size = ARTIST_SIDE_BUTTON,
                 palette = palette,
+                accentActive = subscription.subscribed,
             )
         } else {
             CircleIconButton(
@@ -607,27 +625,62 @@ internal fun CircleIconButton(
     size: Dp = 50.dp,
     enabled: Boolean = true,
     palette: ArtworkPalette? = null,
+    accentActive: Boolean = false,
 ) {
     val haptics = rememberHaptics()
+    val uiMode = currentUiStyleMode()
+    val chrome = rememberHushModeChrome(uiMode)
     val veil = artistVeilColors(palette)
+    val buttonShape = when {
+        uiMode.isRetro -> RoundedCornerShape(10.dp)
+        uiMode.isMaterial -> RoundedCornerShape(18.dp)
+        else -> CircleShape
+    }
+    val fillColor = when {
+        accentActive && uiMode.isRetro -> RetroLiveOrange.copy(alpha = 0.22f)
+        accentActive && uiMode.isMaterial -> MaterialTheme.colorScheme.secondaryContainer
+        uiMode.isGlass -> veil.fill
+        else -> chrome.elevatedFill
+    }
+    val inkTint = when {
+        accentActive && uiMode.isRetro -> RetroLiveOrange
+        accentActive && uiMode.isMaterial -> MaterialTheme.colorScheme.onSecondaryContainer
+        uiMode.isGlass -> veil.ink
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val clickMod = if (uiMode.isMaterial) {
+        Modifier.expressiveClickable(enabled = enabled) {
+            haptics.play(haptic)
+            onClick()
+        }
+    } else {
+        Modifier.clickable(enabled = enabled) {
+            haptics.play(haptic)
+            onClick()
+        }
+    }
     Box(
         modifier = Modifier
             .size(size)
             .alpha(if (enabled) 1f else DISABLED_ACTION_ALPHA)
-            .clip(CircleShape)
-            .background(veil.fill, CircleShape)
-            .liquidGlassRim(CircleShape)
-            .border(1.dp, veil.border, CircleShape)
-            .clickable(enabled = enabled) {
-                haptics.play(haptic)
-                onClick()
-            },
+            .clip(buttonShape)
+            .background(fillColor, buttonShape)
+            .then(
+                if (uiMode.isGlass) {
+                    Modifier
+                        .liquidGlassRim(buttonShape)
+                        .border(0.75.dp, veil.border, buttonShape)
+                } else {
+                    Modifier.border(chrome.rimWidth, chrome.rimBrush, buttonShape)
+                },
+            )
+            .then(clickMod),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = veil.ink,
+            tint = inkTint,
             modifier = Modifier.size(size * 0.44f),
         )
     }
@@ -639,54 +692,78 @@ internal fun ArtistStatsRow(
     monthlyListenerCount: String?,
     palette: ArtworkPalette,
 ) {
-    Column(
+    val subs = subscriberCountText?.trim()?.takeIf { it.isNotEmpty() }
+    val monthly = monthlyListenerCount?.trim()?.takeIf { it.isNotEmpty() }
+    if (subs == null && monthly == null) return
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = ARTIST_CONTENT_GUTTER, end = ARTIST_CONTENT_GUTTER, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalAlignment = Alignment.Start,
+            .padding(start = ARTIST_CONTENT_GUTTER, end = ARTIST_CONTENT_GUTTER, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        subscriberCountText?.let {
+        subs?.let {
             StatChip(
                 icon = Icons.Rounded.Person,
                 text = stringResource(R.string.subscribers, it.substringBefore(' ')),
                 palette = palette,
+                modifier = Modifier.weight(1f, fill = false),
             )
         }
-        monthlyListenerCount?.let {
+        monthly?.let {
             StatChip(
                 icon = Icons.Rounded.GraphicEq,
                 text = stringResource(R.string.monthly_listeners, it.substringBefore(' ')),
                 palette = palette,
+                modifier = Modifier.weight(1f, fill = false),
             )
         }
     }
 }
 
 @Composable
-private fun StatChip(icon: ImageVector, text: String, palette: ArtworkPalette) {
+private fun StatChip(
+    icon: ImageVector,
+    text: String,
+    palette: ArtworkPalette,
+    modifier: Modifier = Modifier,
+) {
+    val uiMode = currentUiStyleMode()
+    val chrome = rememberHushModeChrome(uiMode)
     val veil = artistVeilColors(palette)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+    val chipMod = when {
+        uiMode.isGlass -> modifier
             .lightweightLiquidGlass(
                 shape = CircleShape,
                 fallbackColor = veil.fill,
             )
             .border(0.75.dp, veil.border, CircleShape)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+        uiMode.isRetro -> modifier.hushAdaptivePanel(chrome = chrome, shape = chrome.chipShape, elevated = true)
+        else -> modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f), CircleShape)
+            .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f), CircleShape)
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = chipMod.padding(horizontal = 11.dp, vertical = 6.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = palette.onBackgroundVariant,
-            modifier = Modifier.size(15.dp),
+            tint = if (uiMode.isRetro) RetroLiveOrange else palette.onBackgroundVariant,
+            modifier = Modifier.size(14.dp),
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = palette.onBackgroundVariant,
+            text = if (uiMode.isRetro) text.uppercase() else text,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = if (uiMode.isRetro) FontFamily.Monospace else chrome.labelFontFamily,
+                fontWeight = if (uiMode.isRetro) FontWeight.Bold else FontWeight.Medium,
+            ),
+            color = palette.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -725,7 +802,7 @@ internal fun AboutSignature(
 ) {
     val context = LocalPlatformContext.current
     val isSvg = signature.format == "svg"
-    val aspect = signature.aspect.takeIf { it.isFinite() && it > 0f }?.coerceIn(0.4f, 6f) ?: 1f
+    val aspect = safeLogoAspect(signature.aspect)
     val targetDecodeHeight = (SVG_DECODE_WIDTH / aspect)
         .takeIf { it.isFinite() }
         ?.roundToInt()
@@ -736,7 +813,7 @@ internal fun AboutSignature(
             if (isSvg) {
                 size(SVG_DECODE_WIDTH, targetDecodeHeight)
             } else {
-                size(SVG_DECODE_WIDTH, targetDecodeHeight)
+                size(HEADER_ART_PX)
                 allowHardware(false)
                 transformations(SignatureInkTransformation)
             }
@@ -827,23 +904,41 @@ internal fun TopReleaseCard(
 ) {
     val uiMode = currentUiStyleMode()
     val tokens = rememberHushModeTokens(uiMode)
+    val chrome = rememberHushModeChrome(uiMode)
     val shape = remember(uiMode) {
-        if (uiMode.isMaterial) tokens.cardOuterShape else RoundedCornerShape(TOP_RELEASE_CORNER).continuous()
+        when {
+            uiMode.isRetro -> RoundedCornerShape(12.dp)
+            uiMode.isMaterial -> tokens.cardOuterShape
+            else -> RoundedCornerShape(TOP_RELEASE_CORNER).continuous()
+        }
     }
     val coverShape = remember(uiMode) {
-        if (uiMode.isMaterial) tokens.cardInnerShape else RoundedCornerShape(TOP_RELEASE_CORNER - TOP_RELEASE_INSET).continuous()
+        when {
+            uiMode.isRetro -> RoundedCornerShape(8.dp)
+            uiMode.isMaterial -> tokens.cardInnerShape
+            else -> RoundedCornerShape(TOP_RELEASE_CORNER - TOP_RELEASE_INSET).continuous()
+        }
     }
     val veil = artistVeilColors(palette)
     val haptics = rememberHaptics()
     val hasButton = onToggleSaved != null && saved != null
+    val cardSurfaceFill = when {
+        uiMode.isRetro -> chrome.panelFill.copy(alpha = 0.92f)
+        uiMode.isMaterial -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+        else -> veil.fill
+    }
+    val cardBorderBrush = when {
+        uiMode.isGlass -> Brush.verticalGradient(listOf(veil.border, veil.border.copy(alpha = 0.25f)))
+        else -> chrome.rimBrush
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = ARTIST_CONTENT_GUTTER)
-            .padding(bottom = 22.dp)
+            .padding(bottom = 20.dp)
             .clip(shape)
-            .background(veil.fill, shape)
-            .border(1.dp, veil.border, shape)
+            .background(cardSurfaceFill, shape)
+            .border(chrome.rimWidth, cardBorderBrush, shape)
             .then(
                 if (uiMode.isMaterial) {
                     Modifier.expressiveClickable(onClick = onClick, onLongClick = onLongPress)
@@ -855,29 +950,28 @@ internal fun TopReleaseCard(
                 start = TOP_RELEASE_INSET,
                 top = TOP_RELEASE_INSET,
                 bottom = TOP_RELEASE_INSET,
-                end = if (hasButton) 19.dp else TOP_RELEASE_INSET,
+                end = if (hasButton) 16.dp else TOP_RELEASE_INSET,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
             model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
             contentDescription = null,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(96.dp)
+                .size(92.dp)
                 .clip(coverShape)
-                .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_COVER_EDGE_ALPHA), coverShape)
+                .border(0.75.dp, Color.White.copy(alpha = TOP_RELEASE_COVER_EDGE_ALPHA), coverShape)
                 .background(palette.elevated),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             val secondary = palette.onBackground.copy(alpha = TOP_RELEASE_SECONDARY_ALPHA)
-            Text(
-                text = item.subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = secondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            HushModeTag(
+                label = stringResource(item.recentLabel()),
+                accent = uiMode.isRetro,
             )
+            Spacer(Modifier.height(5.dp))
             FadingText(
                 text = item.title,
                 style = MaterialTheme.typography.titleLarge.copy(
@@ -887,21 +981,34 @@ internal fun TopReleaseCard(
                 color = palette.onBackground,
                 maxLines = 2,
             )
-            Text(
-                text = stringResource(item.recentLabel()),
-                style = MaterialTheme.typography.bodyMedium,
-                color = secondary,
-                maxLines = 1,
-            )
+            if (item.subtitle.isNotBlank()) {
+                Text(
+                    text = item.subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = if (uiMode.isRetro) FontFamily.Monospace else chrome.labelFontFamily,
+                    ),
+                    color = secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (onToggleSaved != null && saved != null) {
             Spacer(Modifier.width(10.dp))
+            val saveShape = if (uiMode.isRetro) RoundedCornerShape(8.dp) else CircleShape
             Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(veil.fill, CircleShape)
-                    .border(1.dp, veil.border, CircleShape)
+                    .size(34.dp)
+                    .clip(saveShape)
+                    .background(
+                        when {
+                            saved && uiMode.isRetro -> RetroLiveOrange.copy(alpha = 0.20f)
+                            saved && uiMode.isMaterial -> MaterialTheme.colorScheme.primaryContainer
+                            else -> veil.fill
+                        },
+                        saveShape,
+                    )
+                    .border(0.75.dp, veil.border, saveShape)
                     .clickable {
                         haptics.play(if (saved) Haptic.ToggleOff else Haptic.ToggleOn)
                         onToggleSaved()
@@ -913,7 +1020,7 @@ internal fun TopReleaseCard(
                     contentDescription = stringResource(
                         if (saved) R.string.remove_from_library else R.string.add_to_library,
                     ),
-                    tint = palette.onBackground,
+                    tint = if (saved && uiMode.isRetro) RetroLiveOrange else palette.onBackground,
                     modifier = Modifier.size(17.dp),
                 )
             }
@@ -944,6 +1051,11 @@ internal fun ArtistSectionCard(
     }
     val uiMode = currentUiStyleMode()
     val tokens = rememberHushModeTokens(uiMode)
+    val chrome = rememberHushModeChrome(uiMode)
+    val artShape = when {
+        uiMode.isRetro -> RoundedCornerShape(8.dp)
+        else -> tokens.cardInnerShape
+    }
     val clickModifier = if (uiMode.isMaterial) {
         modifier.expressiveClickable(onClick = onClick, onLongClick = onLongPress)
     } else {
@@ -957,25 +1069,37 @@ internal fun ArtistSectionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(tokens.cardInnerShape)
-                .thumbnailBorder(tokens.cardInnerShape)
+                .clip(artShape)
+                .then(
+                    if (uiMode.isRetro) {
+                        Modifier.border(chrome.rimWidth, chrome.rimBrush, artShape)
+                    } else {
+                        Modifier.thumbnailBorder(artShape)
+                    },
+                )
                 .background(palette.elevated),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(7.dp))
         Text(
             text = item.title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = if (uiMode.isMaterial) FontWeight.Bold else FontWeight.SemiBold,
+            ),
             color = palette.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            text = item.subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.onBackgroundVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (item.subtitle.isNotBlank()) {
+            Text(
+                text = item.subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = if (uiMode.isRetro) FontFamily.Monospace else chrome.labelFontFamily,
+                ),
+                color = palette.onBackgroundVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

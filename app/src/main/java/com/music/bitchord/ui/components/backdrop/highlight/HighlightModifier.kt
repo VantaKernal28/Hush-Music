@@ -95,7 +95,7 @@ internal class HighlightNode(
 
     override fun ContentDrawScope.draw() {
         val highlight = highlight()
-        if (highlight == null || highlight.width.value <= 0f) {
+        if (highlight == null || highlight.width.value <= 0f || size.width <= 0f || size.height <= 0f) {
             return drawContent()
         }
 

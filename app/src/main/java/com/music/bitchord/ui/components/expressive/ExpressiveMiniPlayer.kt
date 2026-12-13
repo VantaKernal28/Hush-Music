@@ -150,11 +150,9 @@ fun ExpressiveMiniPlayer(
     } else {
         0f
     }
-    val playButtonShape = remember(materialUi, controlsShapeName, expressiveUiEnabled) {
-        if (materialUi && expressiveUiEnabled) {
-            com.music.bitchord.ui.components.expressive.M3EShapes.fromName(controlsShapeName)
-        } else if (materialUi) {
-            ScallopedFlowerShape(lobes = 9, innerRadiusRatio = 0.85f)
+    val playButtonShape = remember(materialUi, isPlaying) {
+        if (materialUi) {
+            RoundedCornerShape(if (isPlaying) 13.dp else 20.dp)
         } else {
             SquircleShape(16.dp)
         }
@@ -253,9 +251,9 @@ fun ExpressiveMiniPlayer(
                 targetValue = if (showsPicture && !VideoThumbnails.square) 72.dp else 46.dp,
                 label = "miniArtWidth",
             )
-            val artCornerRadius = if (showsPicture) 14.dp else 23.dp
+            val artCornerRadius = if (showsPicture) 12.dp else 13.dp
             val miniArtClipShape = remember(materialUi, expressiveUiEnabled, albumArtShapeName, showsPicture, artCornerRadius) {
-                if (materialUi && expressiveUiEnabled && !showsPicture) {
+                if (materialUi && expressiveUiEnabled && !showsPicture && !com.music.bitchord.ui.components.expressive.M3EShapes.isRotationalName(albumArtShapeName)) {
                     com.music.bitchord.ui.components.expressive.M3EShapes.fromName(albumArtShapeName)
                 } else {
                     RoundedCornerShape(artCornerRadius)
@@ -346,7 +344,6 @@ fun ExpressiveMiniPlayer(
                         .graphicsLayer {
                             scaleX = playButtonScale
                             scaleY = playButtonScale
-                            rotationZ = playRotation
                         }
                         .clip(playButtonShape)
                         .background(MaterialTheme.colorScheme.primaryContainer)
@@ -364,9 +361,7 @@ fun ExpressiveMiniPlayer(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier
-                            .size(28.dp)
-                            .graphicsLayer { rotationZ = -playRotation },
+                        modifier = Modifier.size(28.dp),
                     )
                 }
             }

@@ -249,7 +249,7 @@ private fun ColumnScope.SetupStep(
             ) {
                 InterfaceOptionCard(
                     title = "Material 3",
-                    subtitle = "Expressive tonal surfaces",
+                    subtitle = "Squircles & tonal surfaces",
                     selected = materialUi && !retroMode,
                     onClick = {
                         AppSettings.setRetroMode(false)
@@ -259,7 +259,7 @@ private fun ColumnScope.SetupStep(
                 )
                 InterfaceOptionCard(
                     title = "Liquid Glass",
-                    subtitle = "Frosted optical depth",
+                    subtitle = "Translucent optical depth",
                     selected = !materialUi && !retroMode,
                     onClick = {
                         AppSettings.setRetroMode(false)
@@ -270,7 +270,7 @@ private fun ColumnScope.SetupStep(
             }
             InterfaceOptionCard(
                 title = "Retro Hardware",
-                subtitle = "Minimalist analog cassette & brushed-metal deck",
+                subtitle = "Vinyl & open-reel studio hardware",
                 selected = retroMode,
                 onClick = { AppSettings.setRetroMode(true) },
                 modifier = Modifier.fillMaxWidth(),

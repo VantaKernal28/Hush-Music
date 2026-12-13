@@ -330,10 +330,10 @@ interface PlayerSettingsSource {
     /** Beat-reactive song gradient and artwork impulse. */
     val beatImpulse: StateFlow<Boolean> get() = MutableStateFlow(true)
     val expressiveShapePreset: StateFlow<String> get() = MutableStateFlow("Default")
-    val expressiveAlbumArtShape: StateFlow<String> get() = MutableStateFlow("8-Leaf Clover")
-    val expressivePlayerArtShape: StateFlow<String> get() = MutableStateFlow("8-Leaf Clover")
-    val expressiveArtistArtShape: StateFlow<String> get() = MutableStateFlow("Heart")
-    val expressiveControlsShape: StateFlow<String> get() = MutableStateFlow("Flower")
+    val expressiveAlbumArtShape: StateFlow<String> get() = MutableStateFlow("Squircle")
+    val expressivePlayerArtShape: StateFlow<String> get() = MutableStateFlow("Squircle")
+    val expressiveArtistArtShape: StateFlow<String> get() = MutableStateFlow("Circle")
+    val expressiveControlsShape: StateFlow<String> get() = MutableStateFlow("Squircle")
     val expressiveMiniPlayerShape: StateFlow<String> get() = MutableStateFlow("Pill")
     val useSystemVolume: StateFlow<Boolean> get() = DefaultTrueFlow
     val pauseOnZeroVolume: StateFlow<Boolean> get() = DefaultFalseFlow

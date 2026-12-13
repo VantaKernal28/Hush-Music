@@ -620,7 +620,7 @@ internal fun rememberMainScrollState(
         }
     }
 
-    val detailListStates = remember { mutableMapOf<String, LazyListState>() }
+    val detailListStates = remember { java.util.concurrent.ConcurrentHashMap<String, LazyListState>() }
     val fallbackDetailListState = remember { LazyListState() }
     val detailListState = nav.topDetail?.browseId?.let { browseId ->
         detailListStates.getOrPut(browseId) { LazyListState() }

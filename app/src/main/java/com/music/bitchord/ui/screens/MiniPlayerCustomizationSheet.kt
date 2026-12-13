@@ -131,7 +131,7 @@ fun MiniPlayerCustomizationSheet(
             ) {
                 Column(Modifier.fillMaxWidth()) {
                     MiniPlayerToggleRow(
-                        title = "Rotating Scalloped Play Button",
+                        title = "Morphing Pill Play Button",
                         checked = rotatingScallopPlay,
                         onCheckedChange = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

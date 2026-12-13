@@ -513,7 +513,7 @@ object AppSettings {
     val wavyScrubber = MutableStateFlow(true)
 
     /** Continuous smooth rotation of the scalloped Play/Pause button during playback. */
-    val rotatingScallopPlay = MutableStateFlow(true)
+    val rotatingScallopPlay = MutableStateFlow(false)
 
     /** Thin progress indicator line along the top edge of the Expressive Mini Player card. */
     val miniPlayerProgressLine = MutableStateFlow(true)
@@ -522,16 +522,16 @@ object AppSettings {
     val expressiveShapePreset = MutableStateFlow("Default")
 
     /** Active shape for album artwork in Expressive mode. */
-    val expressiveAlbumArtShape = MutableStateFlow("8-Leaf Clover")
+    val expressiveAlbumArtShape = MutableStateFlow("Squircle")
 
     /** Active shape for full-screen player artwork in Expressive mode. */
-    val expressivePlayerArtShape = MutableStateFlow("8-Leaf Clover")
+    val expressivePlayerArtShape = MutableStateFlow("Squircle")
 
     /** Active shape for artist artwork in Expressive mode. */
-    val expressiveArtistArtShape = MutableStateFlow("Heart")
+    val expressiveArtistArtShape = MutableStateFlow("Circle")
 
     /** Active shape for Expressive player controls. */
-    val expressiveControlsShape = MutableStateFlow("Flower")
+    val expressiveControlsShape = MutableStateFlow("Squircle")
 
     /** Active shape style for Expressive mini player dock. */
     val expressiveMiniPlayerShape = MutableStateFlow("Pill")
@@ -1214,13 +1214,13 @@ object AppSettings {
         m3eFrostedGlassIntensity.value = prefs.getFloat(KEY_M3E_FROSTED_GLASS_INTENSITY, 0.70f).coerceIn(0f, 1f)
         liveSongColorGradient.value = prefs.getBoolean(KEY_LIVE_SONG_COLOR_GRADIENT, true)
         wavyScrubber.value = prefs.getBoolean(KEY_WAVY_SCRUBBER, true)
-        rotatingScallopPlay.value = prefs.getBoolean(KEY_ROTATING_SCALLOP_PLAY, true)
+        rotatingScallopPlay.value = prefs.getBoolean(KEY_ROTATING_SCALLOP_PLAY, false)
         miniPlayerProgressLine.value = prefs.getBoolean(KEY_MINIPLAYER_PROGRESS_LINE, true)
         expressiveShapePreset.value = prefs.getString(KEY_EXPRESSIVE_SHAPE_PRESET, "Default") ?: "Default"
-        expressiveAlbumArtShape.value = prefs.getString(KEY_EXPRESSIVE_ALBUM_ART_SHAPE, "8-Leaf Clover") ?: "8-Leaf Clover"
-        expressivePlayerArtShape.value = prefs.getString(KEY_EXPRESSIVE_PLAYER_ART_SHAPE, "8-Leaf Clover") ?: "8-Leaf Clover"
-        expressiveArtistArtShape.value = prefs.getString(KEY_EXPRESSIVE_ARTIST_ART_SHAPE, "Heart") ?: "Heart"
-        expressiveControlsShape.value = prefs.getString(KEY_EXPRESSIVE_CONTROLS_SHAPE, "Flower") ?: "Flower"
+        expressiveAlbumArtShape.value = prefs.getString(KEY_EXPRESSIVE_ALBUM_ART_SHAPE, "Squircle") ?: "Squircle"
+        expressivePlayerArtShape.value = prefs.getString(KEY_EXPRESSIVE_PLAYER_ART_SHAPE, "Squircle") ?: "Squircle"
+        expressiveArtistArtShape.value = prefs.getString(KEY_EXPRESSIVE_ARTIST_ART_SHAPE, "Circle") ?: "Circle"
+        expressiveControlsShape.value = prefs.getString(KEY_EXPRESSIVE_CONTROLS_SHAPE, "Squircle") ?: "Squircle"
         expressiveMiniPlayerShape.value = prefs.getString(KEY_EXPRESSIVE_MINI_PLAYER_SHAPE, "Pill") ?: "Pill"
         customFontPath.value = prefs.getString(KEY_CUSTOM_FONT_PATH, null)
         customAvatarPath.value = prefs.getString(KEY_CUSTOM_AVATAR_PATH, null)

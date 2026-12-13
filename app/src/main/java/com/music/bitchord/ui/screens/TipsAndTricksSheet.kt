@@ -103,9 +103,9 @@ fun TipsAndTricksSheet(
             accentColor = Color(0xFFA78BFA),
         ),
         TipItem(
-            title = "Expressive Material UI & Shapes",
+            title = "Material UI & Retro Studio",
             category = "APPEARANCE",
-            description = "Customize album cover geometry with M3E Clovers, Sunny, Scallops, and Wavy/Pulse/Dotted seekbars from Appearance & Edit Controls.",
+            description = "Switch between Liquid Glass, Material 3 Expressive squircles, and Vinyl & Reel studio decks in Appearance.",
             icon = Icons.Rounded.Palette,
             accentColor = Color(0xFF60A5FA),
             actionLabel = onOpenAppearance?.let { "Customize" },
