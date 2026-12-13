@@ -156,39 +156,48 @@ private fun GeminiSparkleOrb(
     spinning: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val transition = rememberInfiniteTransition(label = "geminiOrb")
-    val angleDeg by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (spinning) 1800 else 5200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "geminiSweepAngle",
-    )
-    val pulse by transition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (spinning) 700 else 1800, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "geminiPulse",
-    )
+    val angleState: androidx.compose.runtime.State<Float>?
+    val pulseState: androidx.compose.runtime.State<Float>?
+    if (spinning) {
+        val transition = rememberInfiniteTransition(label = "geminiOrb")
+        angleState = transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "geminiSweepAngle",
+        )
+        pulseState = transition.animateFloat(
+            initialValue = 0.94f,
+            targetValue = 1.06f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 700, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "geminiPulse",
+        )
+    } else {
+        angleState = null
+        pulseState = null
+    }
+    val sparklePath = remember { Path() }
 
     Box(
         modifier = modifier
             .size(size)
             .graphicsLayer {
-                scaleX = pulse
-                scaleY = pulse
+                val p = pulseState?.value ?: 1f
+                scaleX = p
+                scaleY = p
             },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             val r = this.size.minDimension / 2f
             val center = Offset(r, r)
-            val rad = angleDeg * (PI / 180.0)
+            val rad = (angleState?.value ?: 35f) * (PI / 180.0)
             val start = Offset(
                 x = center.x + (r * cos(rad)).toFloat(),
                 y = center.y + (r * sin(rad)).toFloat(),
@@ -211,18 +220,16 @@ private fun GeminiSparkleOrb(
                 radius = r,
                 center = center,
             )
-            // Classic 4-point Gemini sparkle path
             val arm = r * 0.68f
             val waist = r * 0.19f
-            val path = Path().apply {
-                moveTo(center.x, center.y - arm)
-                quadraticTo(center.x + waist * 0.4f, center.y - waist * 0.4f, center.x + arm, center.y)
-                quadraticTo(center.x + waist * 0.4f, center.y + waist * 0.4f, center.x, center.y + arm)
-                quadraticTo(center.x - waist * 0.4f, center.y + waist * 0.4f, center.x - arm, center.y)
-                quadraticTo(center.x - waist * 0.4f, center.y - waist * 0.4f, center.x, center.y - arm)
-                close()
-            }
-            drawPath(path = path, brush = brush)
+            sparklePath.reset()
+            sparklePath.moveTo(center.x, center.y - arm)
+            sparklePath.quadraticTo(center.x + waist * 0.4f, center.y - waist * 0.4f, center.x + arm, center.y)
+            sparklePath.quadraticTo(center.x + waist * 0.4f, center.y + waist * 0.4f, center.x, center.y + arm)
+            sparklePath.quadraticTo(center.x - waist * 0.4f, center.y + waist * 0.4f, center.x - arm, center.y)
+            sparklePath.quadraticTo(center.x - waist * 0.4f, center.y - waist * 0.4f, center.x, center.y - arm)
+            sparklePath.close()
+            drawPath(path = sparklePath, brush = brush)
         }
     }
 }
@@ -253,16 +260,21 @@ fun AiPlaylistMakerSheet(
     val chatTurns = remember { mutableStateListOf<AiChatTurn>() }
     val listState = rememberLazyListState()
 
-    val shimmerTransition = rememberInfiniteTransition(label = "geminiBorderSweep")
-    val borderSweepAngle by shimmerTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isGenerating) 1600 else 6000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "borderAngle",
-    )
+    val borderSweepAngle = if (isGenerating) {
+        val shimmerTransition = rememberInfiniteTransition(label = "geminiBorderSweep")
+        val anim by shimmerTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "borderAngle",
+        )
+        anim
+    } else {
+        42f
+    }
 
     LaunchedEffect(chatTurns.size, isGenerating) {
         val total = chatTurns.size + if (isGenerating) 1 else 0

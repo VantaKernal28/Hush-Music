@@ -1,14 +1,8 @@
 package com.music.bitchord.ui.components
 
-import androidx.compose.animation.core.EaseInOut
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,26 +57,6 @@ fun AiPlaylistPillButton(
         label = "ai_press_scale",
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "ai_pill_fx")
-    val shimmerAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.65f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = EaseInOut),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "ai_shimmer_alpha",
-    )
-    val breatheScale by infiniteTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = EaseInOut),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "ai_breathe_scale",
-    )
-
     val accent = MaterialTheme.colorScheme.primary
 
     val glassModifier = if (!materialUi) {
@@ -98,9 +72,9 @@ fun AiPlaylistPillButton(
                 width = 1.2.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        accent.copy(alpha = shimmerAlpha),
+                        accent.copy(alpha = 0.85f),
                         Color.White.copy(alpha = 0.35f),
-                        accent.copy(alpha = shimmerAlpha * 0.5f),
+                        accent.copy(alpha = 0.45f),
                     )
                 ),
                 shape = circleShape,
@@ -111,9 +85,9 @@ fun AiPlaylistPillButton(
         modifier = modifier
             .size(40.dp)
             .graphicsLayer {
-                scaleX = pressScale * breatheScale
-                scaleY = pressScale * breatheScale
-                alpha = if (isPressed) 1f else 0.74f
+                scaleX = pressScale
+                scaleY = pressScale
+                alpha = if (isPressed) 1f else 0.88f
             }
             .then(glassModifier)
             .clickable(

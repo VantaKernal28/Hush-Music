@@ -42,6 +42,11 @@ android {
         // The phone's version — see the root build.gradle.kts.
         versionCode = rootProject.extra["bitchordVersionCode"] as Int
         versionName = rootProject.extra["bitchordVersionName"] as String
+        resourceConfigurations += listOf(
+            "en", "de", "es", "fr", "he", "iw", "hi", "id", "in",
+            "it", "ja", "ko", "pl", "pt", "ru", "th", "tr", "vi",
+            "zh", "zh-rHK", "zh-rTW", "b+zh+Hant",
+        )
     }
 
     sourceSets {
@@ -123,6 +128,12 @@ android {
                 "META-INF/*.kotlin_module",
                 "DebugProbesKt.bin",
                 "kotlin/**",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/DEPENDENCIES",
+                "META-INF/maven/**",
+                "META-INF/proguard/**",
+                "**/*.proto",
             )
         }
     }

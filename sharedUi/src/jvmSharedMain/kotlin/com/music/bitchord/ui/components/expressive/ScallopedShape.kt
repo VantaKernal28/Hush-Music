@@ -40,7 +40,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.tan
 
 /**
  * Scalloped / Multi-Lobe Flower Shape for Material 3 Expressive.
@@ -58,41 +60,63 @@ class ScallopedFlowerShape(
         layoutDirection: LayoutDirection,
         density: Density,
     ): Outline {
-        val path = Path()
         val centerX = size.width / 2f
         val centerY = size.height / 2f
         val outerRadius = minOf(centerX, centerY)
-        val innerRadius = outerRadius * innerRadiusRatio
+        val innerRadius = outerRadius * innerRadiusRatio.coerceIn(0.45f, 0.96f)
 
-        if (outerRadius <= 0f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
-
-        val totalPoints = lobes * 2
-        val angleStep = (2.0 * PI / totalPoints).toFloat()
-
-        val points = Array(totalPoints) { i ->
-            val angle = i * angleStep - (PI / 2.0).toFloat()
-            val r = if (i % 2 == 0) outerRadius else innerRadius
-            Offset(
-                x = centerX + r * cos(angle),
-                y = centerY + r * sin(angle),
-            )
+        if (outerRadius <= 0f || lobes < 3) {
+            return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
         }
 
-        path.moveTo(points[0].x, points[0].y)
+        // Exact C1-continuous radial cubic Beziers: every peak and valley has a purely
+        // circumferential tangent proportional to the half-lobe arc handle so 4..16 lobes
+        // form plush, symmetrical Material 3 Expressive petals without sharp cusps.
+        val path = Path()
+        val halfStep = (PI / lobes).toFloat()
+        val baseKappa = (4f / 3f) * tan(halfStep / 2f)
+        val peakHandle = outerRadius * baseKappa * 1.18f
+        val valleyHandle = innerRadius * baseKappa * 0.82f
 
-        for (i in 0 until totalPoints) {
-            val p0 = points[(i - 1 + totalPoints) % totalPoints]
-            val p1 = points[i]
-            val p2 = points[(i + 1) % totalPoints]
-            val p3 = points[(i + 2) % totalPoints]
+        for (k in 0 until lobes) {
+            val peakAngle = (2 * k) * halfStep - (PI / 2.0).toFloat()
+            val valleyAngle = (2 * k + 1) * halfStep - (PI / 2.0).toFloat()
+            val nextPeakAngle = (2 * k + 2) * halfStep - (PI / 2.0).toFloat()
 
-            // Catmull-Rom to Cubic Bezier conversion for organic curves
-            val cp1X = p1.x + (p2.x - p0.x) / 6f
-            val cp1Y = p1.y + (p2.y - p0.y) / 6f
-            val cp2X = p2.x - (p3.x - p1.x) / 6f
-            val cp2Y = p2.y - (p3.y - p1.y) / 6f
+            val pCos = cos(peakAngle)
+            val pSin = sin(peakAngle)
+            val vCos = cos(valleyAngle)
+            val vSin = sin(valleyAngle)
+            val nCos = cos(nextPeakAngle)
+            val nSin = sin(nextPeakAngle)
 
-            path.cubicTo(cp1X, cp1Y, cp2X, cp2Y, p2.x, p2.y)
+            val px = centerX + outerRadius * pCos
+            val py = centerY + outerRadius * pSin
+            val vx = centerX + innerRadius * vCos
+            val vy = centerY + innerRadius * vSin
+            val nx = centerX + outerRadius * nCos
+            val ny = centerY + outerRadius * nSin
+
+            if (k == 0) path.moveTo(px, py)
+
+            // Peak -> Valley (clockwise tangent = (-sin, cos))
+            path.cubicTo(
+                px - pSin * peakHandle,
+                py + pCos * peakHandle,
+                vx + vSin * valleyHandle,
+                vy - vCos * valleyHandle,
+                vx,
+                vy,
+            )
+            // Valley -> Next Peak
+            path.cubicTo(
+                vx - vSin * valleyHandle,
+                vy + vCos * valleyHandle,
+                nx + nSin * peakHandle,
+                ny - nCos * peakHandle,
+                nx,
+                ny,
+            )
         }
 
         path.close()
@@ -101,7 +125,7 @@ class ScallopedFlowerShape(
 }
 
 /**
- * Material 3 Expressive Squircle shape with continuous corner curvature.
+ * Material 3 Expressive Squircle shape with continuous Lamé superellipse corners.
  */
 class SquircleShape(val cornerRadius: Dp = 26.dp) : Shape {
     override fun createOutline(
@@ -109,18 +133,48 @@ class SquircleShape(val cornerRadius: Dp = 26.dp) : Shape {
         layoutDirection: LayoutDirection,
         density: Density,
     ): Outline {
-        val px = with(density) { cornerRadius.toPx() }.coerceAtMost(minOf(size.width, size.height) / 2f)
-        val path = Path().apply {
-            addRoundRect(
-                androidx.compose.ui.geometry.RoundRect(
-                    rect = Rect(0f, 0f, size.width, size.height),
-                    topLeft = androidx.compose.ui.geometry.CornerRadius(px, px),
-                    topRight = androidx.compose.ui.geometry.CornerRadius(px, px),
-                    bottomRight = androidx.compose.ui.geometry.CornerRadius(px, px),
-                    bottomLeft = androidx.compose.ui.geometry.CornerRadius(px, px),
-                ),
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return Outline.Rectangle(Rect(0f, 0f, w, h))
+
+        val r = with(density) { cornerRadius.toPx() }.coerceIn(1f, minOf(w, h) / 2f)
+        // Superellipse exponent n = 4.4 yields continuous optical curvature (no flat-to-arc seam).
+        val exp = 2.0 / 4.4
+        val stepsPerCorner = 8
+        val path = Path()
+
+        fun cornerPoint(cx: Float, cy: Float, angleRad: Double): Offset {
+            val ca = cos(angleRad)
+            val sa = sin(angleRad)
+            val sx = if (ca >= 0) 1.0 else -1.0
+            val sy = if (sa >= 0) 1.0 else -1.0
+            return Offset(
+                x = cx + (r * sx * kotlin.math.abs(ca).pow(exp)).toFloat(),
+                y = cy + (r * sy * kotlin.math.abs(sa).pow(exp)).toFloat(),
             )
         }
+
+        // Top-left (-PI .. -PI/2), Top-right (-PI/2 .. 0), Bottom-right (0 .. PI/2), Bottom-left (PI/2 .. PI)
+        val corners = listOf(
+            Triple(r, r, -PI to -PI / 2.0),
+            Triple(w - r, r, -PI / 2.0 to 0.0),
+            Triple(w - r, h - r, 0.0 to PI / 2.0),
+            Triple(r, h - r, PI / 2.0 to PI),
+        )
+        var started = false
+        for ((cx, cy, range) in corners) {
+            for (i in 0..stepsPerCorner) {
+                val t = i.toDouble() / stepsPerCorner
+                val pt = cornerPoint(cx, cy, range.first + (range.second - range.first) * t)
+                if (!started) {
+                    path.moveTo(pt.x, pt.y)
+                    started = true
+                } else {
+                    path.lineTo(pt.x, pt.y)
+                }
+            }
+        }
+        path.close()
         return Outline.Generic(path)
     }
 }
@@ -146,17 +200,21 @@ fun ScallopedFab(
     val interactionSource = remember { MutableInteractionSource() }
     val shape = remember { ScallopedFlowerShape(lobes = 12, innerRadiusRatio = 0.85f) }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "scallopedRotation")
-    val animatedRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 24000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "fabSpin",
-    )
-    val rotation = if (ambientRotation) animatedRotation else 0f
+    val rotation = if (ambientRotation) {
+        val infiniteTransition = rememberInfiniteTransition(label = "scallopedRotation")
+        val animatedRotation by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 24000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "fabSpin",
+        )
+        animatedRotation
+    } else {
+        0f
+    }
 
     Box(
         modifier = modifier

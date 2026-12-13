@@ -67,17 +67,23 @@ fun WavyProgressSlider(
 ) {
     var isDragging by remember { mutableStateOf(false) }
 
-    // Wave phase animation: runs continuously when playing
-    val infiniteTransition = rememberInfiniteTransition(label = "waveTransition")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "wavePhase",
-    )
+    // Wave phase animation: runs only when actively playing & not dragging.
+    // Stored as State<Float>? and read strictly in Canvas draw scope to avoid recomposition.
+    val phaseState = if (isPlaying && !isDragging) {
+        val infiniteTransition = rememberInfiniteTransition(label = "waveTransition")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "wavePhase",
+        )
+    } else {
+        null
+    }
+    val wavePath = remember { Path() }
 
     // Smoothly flatten amplitude to 0 when paused or dragged
     val targetAmplitude = if (isPlaying && !isDragging) waveAmplitude else 0.dp
@@ -165,24 +171,25 @@ fun WavyProgressSlider(
                         cap = StrokeCap.Round,
                     )
                 } else {
-                    // Wavy Sine Path
-                    val path = Path()
-                    path.moveTo(0f, centerY)
-                    val stepPx = 3f
+                    val phase = phaseState?.value ?: 0f
+                    // Wavy Sine Path (reuses cached Path to prevent per-frame allocations)
+                    wavePath.reset()
+                    wavePath.moveTo(0f, centerY)
+                    val stepPx = 4f
                     var currentX = 0f
 
                     while (currentX < thumbX) {
                         val y = centerY + ampPx * sin(twoPi * (currentX / waveLenPx) + phase)
-                        path.lineTo(currentX, y)
+                        wavePath.lineTo(currentX, y)
                         currentX += stepPx
                     }
 
                     // Smooth transition to thumb center
                     val finalY = centerY + ampPx * sin(twoPi * (thumbX / waveLenPx) + phase)
-                    path.lineTo(thumbX, finalY)
+                    wavePath.lineTo(thumbX, finalY)
 
                     drawPath(
-                        path = path,
+                        path = wavePath,
                         color = activeColor,
                         style = Stroke(
                             width = strokePx,
@@ -196,6 +203,7 @@ fun WavyProgressSlider(
             // 3. Tactile Circular Thumb Dot with Soft Outer Halo (Pixel M3E style)
             val tr = currentThumbRadius.toPx()
             val hr = currentHaloRadius.toPx()
+            val phase = phaseState?.value ?: 0f
             val finalThumbY = if (ampPx > 0.05f) {
                 centerY + ampPx * sin(twoPi * (thumbX / waveLenPx) + phase)
             } else {

@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -341,38 +342,42 @@ fun AnimatedEqualizerIndicator(
     tint: Color,
     modifier: Modifier = Modifier,
     sizeDp: Dp = 18.dp,
+    isPlaying: Boolean = true,
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "eqTransition")
-
-    val bar1Phase by infiniteTransition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 480, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "eqBar1",
-    )
-
-    val bar2Phase by infiniteTransition.animateFloat(
-        initialValue = 0.7f,
-        targetValue = 0.2f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 390, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "eqBar2",
-    )
-
-    val bar3Phase by infiniteTransition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 550, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "eqBar3",
-    )
+    val barStates: List<State<Float>>? = if (isPlaying) {
+        val infiniteTransition = rememberInfiniteTransition(label = "eqTransition")
+        listOf(
+            infiniteTransition.animateFloat(
+                initialValue = 0.3f,
+                targetValue = 1.0f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 480, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "eqBar1",
+            ),
+            infiniteTransition.animateFloat(
+                initialValue = 0.7f,
+                targetValue = 0.2f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 390, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "eqBar2",
+            ),
+            infiniteTransition.animateFloat(
+                initialValue = 0.4f,
+                targetValue = 0.95f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 550, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "eqBar3",
+            ),
+        )
+    } else {
+        null
+    }
 
     Canvas(modifier = modifier.size(sizeDp)) {
         val totalWidth = size.width
@@ -382,8 +387,12 @@ fun AnimatedEqualizerIndicator(
         val spacing = (totalWidth - (barCount * barWidth)) / (barCount - 1).coerceAtLeast(1)
         val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
 
-        val heights = listOf(bar1Phase, bar2Phase, bar3Phase)
-        heights.forEachIndexed { i, fraction ->
+        for (i in 0 until barCount) {
+            val fraction = barStates?.get(i)?.value ?: when (i) {
+                0 -> 0.42f
+                1 -> 0.72f
+                else -> 0.52f
+            }
             val h = (totalHeight * fraction).coerceIn(barWidth, totalHeight)
             val left = i * (barWidth + spacing)
             val top = totalHeight - h

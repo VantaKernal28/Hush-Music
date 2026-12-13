@@ -4,8 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.ui.draw.blur
+import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -44,6 +45,7 @@ import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.lyrics_loading_lines
 import com.music.bitchord.sharedui.resources.lyrics_not_available
 import com.music.bitchord.ui.components.expressive.M3EShapes
+import com.music.bitchord.ui.components.expressive.m3eRotating
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Box
@@ -110,6 +112,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -288,8 +291,18 @@ fun RhythmPlayerContent(
 
     val playerArtShapeName by PlayerSettings.expressivePlayerArtShape.collectAsStateWithLifecycle()
     val isFullScreenPoster = playerArtShapeName == "Full Screen"
-    val albumShape = remember { M3EShapes.Scallop12 }
+    val albumShape = remember(playerArtShapeName) {
+        if (isFullScreenPoster) M3EShapes.Scallop12 else M3EShapes.fromName(playerArtShapeName)
+    }
+    val albumRotational = remember(playerArtShapeName) {
+        !isFullScreenPoster && M3EShapes.isRotationalName(playerArtShapeName)
+    }
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val pauseShrinkScale by animateFloatAsState(
+        targetValue = if (isPlaying || reduceAnimation) 1f else 0.94f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+        label = "rhythmPauseShrink",
+    )
 
     // True Beat-Spike Energy Detection: smoother spring curve (1.0f -> 1.045f)
     val beatTimestamp by AudioBeatDetector.beatTimestamp.collectAsStateWithLifecycle()
@@ -443,15 +456,18 @@ fun RhythmPlayerContent(
                     ),
             )
         } else if (liveSongGradientEnabled && !song.thumbnailUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = song.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = if (isDark) 0.24f else 0.14f }
-                    .blur(72.dp),
-            )
+            // Use the 128px CPU-preblurred cached bitmap so frame animations never pay for a live 72dp RenderEffect blur.
+            val blurredBg = rememberFullArtworkBlurImage(imageUrl = song.thumbnailUrl)
+            if (blurredBg != null) {
+                Image(
+                    painter = remember(blurredBg) { BitmapPainter(blurredBg) },
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = if (isDark) 0.30f else 0.18f },
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -847,6 +863,8 @@ fun RhythmPlayerContent(
                                 RhythmProgressSeekbar(
                                     progress = currentProgress,
                                     style = progressLineStyle,
+                                    isPlaying = isPlaying,
+                                    reduceAnimation = reduceAnimation,
                                     onProgressChange = {
                                         isScrubbing = true
                                         scrubProgress = it
@@ -892,12 +910,27 @@ fun RhythmPlayerContent(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                val portraitPrevInteraction = remember { MutableInteractionSource() }
+                                val portraitPrevPressed by portraitPrevInteraction.collectIsPressedAsState()
+                                val portraitPrevScale by animateFloatAsState(
+                                    targetValue = if (portraitPrevPressed) 0.90f else 1f,
+                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                    label = "portraitPrevScale",
+                                )
                                 Box(
                                     modifier = Modifier
                                         .size(48.dp)
+                                        .graphicsLayer {
+                                            scaleX = portraitPrevScale
+                                            scaleY = portraitPrevScale
+                                        }
                                         .clip(CircleShape)
                                         .background(if (isDark) Color(0xFFE8E7EE) else MaterialTheme.colorScheme.surfaceVariant)
-                                        .clickable(onClick = onPrevious),
+                                        .clickable(
+                                            interactionSource = portraitPrevInteraction,
+                                            indication = null,
+                                            onClick = onPrevious,
+                                        ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
@@ -908,13 +941,28 @@ fun RhythmPlayerContent(
                                     )
                                 }
 
+                                val portraitPlayInteraction = remember { MutableInteractionSource() }
+                                val portraitPlayPressed by portraitPlayInteraction.collectIsPressedAsState()
+                                val portraitPlayScale by animateFloatAsState(
+                                    targetValue = if (portraitPlayPressed) 0.94f else 1f,
+                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                    label = "portraitPlayScale",
+                                )
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(52.dp)
+                                        .graphicsLayer {
+                                            scaleX = portraitPlayScale
+                                            scaleY = portraitPlayScale
+                                        }
                                         .clip(CircleShape)
                                         .background(if (isDark) Color(0xFF28282E) else Color(0xFF1E1E24))
-                                        .clickable(onClick = onPlayPause),
+                                        .clickable(
+                                            interactionSource = portraitPlayInteraction,
+                                            indication = null,
+                                            onClick = onPlayPause,
+                                        ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Row(
@@ -938,12 +986,27 @@ fun RhythmPlayerContent(
                                     }
                                 }
 
+                                val portraitNextInteraction = remember { MutableInteractionSource() }
+                                val portraitNextPressed by portraitNextInteraction.collectIsPressedAsState()
+                                val portraitNextScale by animateFloatAsState(
+                                    targetValue = if (portraitNextPressed) 0.90f else 1f,
+                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                    label = "portraitNextScale",
+                                )
                                 Box(
                                     modifier = Modifier
                                         .size(48.dp)
+                                        .graphicsLayer {
+                                            scaleX = portraitNextScale
+                                            scaleY = portraitNextScale
+                                        }
                                         .clip(CircleShape)
                                         .background(if (isDark) Color(0xFFE8E7EE) else MaterialTheme.colorScheme.surfaceVariant)
-                                        .clickable(onClick = onNext),
+                                        .clickable(
+                                            interactionSource = portraitNextInteraction,
+                                            indication = null,
+                                            onClick = onNext,
+                                        ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
@@ -1030,16 +1093,21 @@ fun RhythmPlayerContent(
                                     .clickable { showInlineLyrics = true },
                             )
                         } else {
-                            // M3 Expressive Flower poster stage (Scallop12)
+                            // M3 Expressive Flower / Sculpted poster stage with track transition & gentle kinetic spin
                             val displayArtSize = (this@BoxWithConstraints.maxWidth * 0.84f).coerceIn(248.dp, if (isCompactHeight) 270.dp else 320.dp)
                             Box(
                                 modifier = Modifier
                                     .size(displayArtSize)
                                     .graphicsLayer {
-                                        scaleX = effectiveArtScale
-                                        scaleY = effectiveArtScale
+                                        val s = effectiveArtScale * pauseShrinkScale
+                                        scaleX = s
+                                        scaleY = s
                                         translationX = animatedArtDragX
                                     }
+                                    .m3eRotating(
+                                        enabled = isPlaying && albumRotational && !reduceAnimation,
+                                        durationMs = 36000,
+                                    )
                                     .shadow(18.dp, albumShape, ambientColor = primaryAccent.copy(alpha = 0.28f), spotColor = primaryAccent.copy(alpha = 0.35f))
                                     .clip(albumShape)
                                     .background(if (isDark) Color(0xFF242428) else Color(0xFFE2E0E6))
@@ -1060,13 +1128,26 @@ fun RhythmPlayerContent(
                                     .clickable { showInlineLyrics = true },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                AsyncImage(
-                                    model = song.thumbnailUrl,
-                                    contentDescription = song.title,
-                                    contentScale = ContentScale.Crop,
-                                    alignment = Alignment.Center,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                AnimatedContent(
+                                    targetState = song.thumbnailUrl,
+                                    transitionSpec = {
+                                        if (reduceAnimation) {
+                                            fadeIn(tween(150)) togetherWith fadeOut(tween(150))
+                                        } else {
+                                            (fadeIn(tween(300)) + scaleIn(initialScale = 0.94f, animationSpec = tween(320, easing = FastOutSlowInEasing))) togetherWith
+                                                fadeOut(tween(220))
+                                        }
+                                    },
+                                    label = "rhythmArtworkCrossfade",
+                                ) { thumbUrl ->
+                                    AsyncImage(
+                                        model = thumbUrl,
+                                        contentDescription = song.title,
+                                        contentScale = ContentScale.Crop,
+                                        alignment = Alignment.Center,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                             }
                         }
 
@@ -1303,6 +1384,8 @@ fun RhythmPlayerContent(
                             RhythmProgressSeekbar(
                                 progress = currentProgress,
                                 style = progressLineStyle,
+                                isPlaying = isPlaying,
+                                reduceAnimation = reduceAnimation,
                                 onProgressChange = {
                                     isScrubbing = true
                                     scrubProgress = it
@@ -2467,19 +2550,29 @@ private fun RhythmProgressSeekbar(
     onProgressChange: (Float) -> Unit,
     onProgressChangeFinished: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    isPlaying: Boolean = true,
+    reduceAnimation: Boolean = false,
     activeColor: Color = MaterialTheme.colorScheme.primary,
     inactiveColor: Color = Color.White.copy(alpha = 0.22f),
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "wavyProgressPhase")
-    val wavePhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "wavePhase",
-    )
+    // Only run the infinite wave ticker when wavy style is shown and actively playing.
+    // Stored as State<Float>? and read strictly in Canvas draw scope so Compose never recomposes at 120Hz.
+    val wavePhaseState: State<Float>? = if (style == ProgressLineStyle.WAVY && isPlaying && !reduceAnimation) {
+        val infiniteTransition = rememberInfiniteTransition(label = "wavyProgressPhase")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(2400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "wavePhase",
+        )
+    } else {
+        null
+    }
+    val inactivePath = remember { Path() }
+    val activePath = remember { Path() }
 
     var dragging by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableFloatStateOf(0f) }
@@ -2533,8 +2626,9 @@ private fun RhythmProgressSeekbar(
                     val radius = strokeW / 2f
                     val waveLength = 48.dp.toPx()
                     val waveAmplitude = 5.dp.toPx()
+                    val wavePhase = wavePhaseState?.value ?: 0f
 
-                    val inactivePath = Path()
+                    inactivePath.reset()
                     inactivePath.moveTo(activeW.coerceAtLeast(radius), midY)
                     inactivePath.lineTo((w - radius).coerceAtLeast(radius), midY)
                     drawPath(
@@ -2543,10 +2637,10 @@ private fun RhythmProgressSeekbar(
                         style = Stroke(width = strokeW, cap = StrokeCap.Round),
                     )
 
-                    val activePath = Path()
+                    activePath.reset()
                     activePath.moveTo(radius, midY)
                     var x = radius
-                    val step = 3f
+                    val step = 4f
                     while (x <= activeW) {
                         val angle = (x / waveLength) * (2 * PI).toFloat() - wavePhase
                         val y = midY + sin(angle) * waveAmplitude

@@ -3,6 +3,7 @@ package com.music.bitchord
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -199,27 +200,28 @@ internal fun PlaylistAndMixModalsHost(
         )
     }
 
-    AnimatedVisibility(
-        visible = overlays.showSongMixer,
-        modifier = Modifier.zIndex(30f),
-        enter = fadeIn() + slideInVertically { it / 8 },
-        exit = fadeOut() + slideOutVertically { it / 8 },
-    ) {
-        val mixerHistoryState by viewModel.history.collectAsStateWithLifecycle()
-        val mixerCandidates: List<Song> = remember(mixerHistoryState, nav.topDetail, player.queue, player.song) {
-            val fromHistory: List<Song> = (mixerHistoryState as? UiState.Success<List<Song>>)?.data.orEmpty()
-            val fromDetail: List<Song> = (nav.topDetail?.songs as? UiState.Success<List<Song>>)?.data.orEmpty()
-            val fromQueue: List<Song> = player.queue
-            (fromQueue + fromHistory + fromDetail)
-                .distinctBy { it.videoId }
-                .filter { it.videoId != player.song?.videoId }
-        }
-        SongMixerSheet(
-            song = player.song,
-            candidateSongs = mixerCandidates,
-            hazeState = chrome.hazeState,
+    if (overlays.showSongMixer) {
+        PlayerOverlayDialog(
             onDismiss = { overlays.showSongMixer = false },
-        )
+            dimAmount = 0.80f,
+            blurBehind = false,
+        ) { dialogHaze ->
+            val mixerHistoryState by viewModel.history.collectAsStateWithLifecycle()
+            val mixerCandidates: List<Song> = remember(mixerHistoryState, nav.topDetail, player.queue, player.song) {
+                val fromHistory: List<Song> = (mixerHistoryState as? UiState.Success<List<Song>>)?.data.orEmpty()
+                val fromDetail: List<Song> = (nav.topDetail?.songs as? UiState.Success<List<Song>>)?.data.orEmpty()
+                val fromQueue: List<Song> = player.queue
+                (fromQueue + fromHistory + fromDetail)
+                    .distinctBy { it.videoId }
+                    .filter { it.videoId != player.song?.videoId }
+            }
+            SongMixerSheet(
+                song = player.song,
+                candidateSongs = mixerCandidates,
+                hazeState = dialogHaze,
+                onDismiss = { overlays.showSongMixer = false },
+            )
+        }
     }
 
     if (overlays.playlistTarget != null || overlays.creatingPlaylist) {
@@ -1141,6 +1143,7 @@ internal fun DisplayAndTutorialOverlaysHost(
         !overlays.showDisplayModePrompt &&
         !overlays.showStandByDisplayMode &&
         !overlays.showAiPlaylistMaker &&
+        !overlays.showSongMixer &&
         feeds.pendingRestartReason == null
     if (showTutorialOverlay) {
         HushSpotlightTutorial(
@@ -1181,6 +1184,7 @@ private fun PlayerOverlayDialog(
         val view = LocalView.current
         SideEffect {
             val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             if (blurBehind && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 window.attributes = window.attributes.apply {

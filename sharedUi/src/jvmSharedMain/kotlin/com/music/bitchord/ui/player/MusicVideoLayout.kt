@@ -1,12 +1,22 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,11 +34,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -107,19 +116,40 @@ internal fun FullscreenVideoPlayer(
                 indication = null,
             ) { controlsShown = !controlsShown },
     ) {
-        // Black with a spinner until the picture's first frame lands.
-        if (!rendered) VideoLoadingBackdrop(Modifier.fillMaxSize())
+        // Atmospheric cover backdrop + spinner until the first video frame lands, then crisp fade-in reveal.
+        val videoAlpha by animateFloatAsState(
+            targetValue = if (rendered) 1f else 0f,
+            animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+            label = "fullscreenVideoAlpha",
+        )
+        val videoScale by animateFloatAsState(
+            targetValue = if (rendered) 1f else 1.03f,
+            animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+            label = "fullscreenVideoScale",
+        )
+        if (!rendered || videoAlpha < 0.99f) {
+            VideoLoadingBackdrop(
+                artRequest = artRequest,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         MusicVideoSurface(
             videoId = song.videoId,
             fit = true,
             onRenderedChanged = onRenderedChanged,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = videoAlpha
+                    scaleX = videoScale
+                    scaleY = videoScale
+                },
         )
 
         AnimatedVisibility(
             visible = controlsShown,
-            enter = fadeIn(tween(200)),
-            exit = fadeOut(tween(300)),
+            enter = fadeIn(tween(220)) + slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 18 },
+            exit = fadeOut(tween(280)) + slideOutVertically(tween(240)) { it / 24 },
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(
@@ -196,12 +226,38 @@ internal fun FullscreenVideoPlayer(
  * fullscreen landscape player.
  */
 @Composable
-internal fun VideoLoadingBackdrop(modifier: Modifier = Modifier) {
-    Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+internal fun VideoLoadingBackdrop(
+    modifier: Modifier = Modifier,
+    artRequest: ImageRequest? = null,
+) {
+    Box(modifier.background(Color(0xFF07070A)), contentAlignment = Alignment.Center) {
+        if (artRequest != null) {
+            AsyncImage(
+                model = artRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = 0.24f
+                        scaleX = 1.06f
+                        scaleY = 1.06f
+                    },
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Color(0xFF07070A).copy(alpha = 0.35f), Color(0xFF050508).copy(alpha = 0.88f)),
+                        ),
+                    ),
+            )
+        }
         CircularProgressIndicator(
             color = Color.White,
-            strokeWidth = 3.dp,
-            modifier = Modifier.size(36.dp),
+            strokeWidth = 2.8.dp,
+            modifier = Modifier.size(34.dp),
         )
     }
 }
@@ -218,6 +274,13 @@ internal fun VideoCornerControls(
     onOpenQuality: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val toggleInteraction = remember { MutableInteractionSource() }
+    val togglePressed by toggleInteraction.collectIsPressedAsState()
+    val toggleScale by animateFloatAsState(
+        targetValue = if (togglePressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "videoFullscreenScale",
+    )
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -226,17 +289,26 @@ internal fun VideoCornerControls(
         VideoQualityBox(onClick = onOpenQuality)
         Box(
             modifier = Modifier
-                .size(30.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.Black.copy(alpha = 0.38f))
-                .clickable(onClick = onToggleFullscreen),
+                .size(32.dp)
+                .graphicsLayer {
+                    scaleX = toggleScale
+                    scaleY = toggleScale
+                }
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.Black.copy(alpha = 0.44f))
+                .border(0.8.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+                .clickable(
+                    interactionSource = toggleInteraction,
+                    indication = null,
+                    onClick = onToggleFullscreen,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }

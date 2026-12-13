@@ -201,6 +201,7 @@ class RoundedPolygonShape(
         if (radius <= 0f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
 
         val angleStep = (2.0 * PI / sides).toFloat()
+        val trim = cornerRadiusRatio.coerceIn(0.02f, 0.48f)
         val path = Path()
 
         val vertices = Array(sides) { i ->
@@ -211,14 +212,16 @@ class RoundedPolygonShape(
             )
         }
 
-        path.moveTo((vertices[0].x + vertices[sides - 1].x) / 2f, (vertices[0].y + vertices[sides - 1].y) / 2f)
-
         for (i in 0 until sides) {
+            val prev = vertices[(i - 1 + sides) % sides]
             val curr = vertices[i]
             val next = vertices[(i + 1) % sides]
-            val midX = (curr.x + next.x) / 2f
-            val midY = (curr.y + next.y) / 2f
-            path.quadraticTo(curr.x, curr.y, midX, midY)
+            val inX = curr.x + (prev.x - curr.x) * trim
+            val inY = curr.y + (prev.y - curr.y) * trim
+            val outX = curr.x + (next.x - curr.x) * trim
+            val outY = curr.y + (next.y - curr.y) * trim
+            if (i == 0) path.moveTo(inX, inY) else path.lineTo(inX, inY)
+            path.quadraticTo(curr.x, curr.y, outX, outY)
         }
 
         path.close()

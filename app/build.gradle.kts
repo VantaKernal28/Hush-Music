@@ -89,6 +89,11 @@ android {
             abiFilters.clear()
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
+        resourceConfigurations += listOf(
+            "en", "de", "es", "fr", "he", "iw", "hi", "id", "in",
+            "it", "ja", "ko", "pl", "pt", "ru", "th", "tr", "vi",
+            "zh", "zh-rHK", "zh-rTW", "b+zh+Hant",
+        )
         // Last.fm credentials are supplied locally and never committed.
         buildConfigField("String", "LASTFM_API_KEY", "\"${lastfmApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "LASTFM_SECRET", "\"${lastfmSecret.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
@@ -242,6 +247,13 @@ android {
                 "META-INF/NOTICE*",
                 "DebugProbesKt.bin",
                 "kotlin-tooling-metadata.json",
+                "kotlin/**",
+                "META-INF/*.kotlin_module",
+                "META-INF/maven/**",
+                "META-INF/proguard/**",
+                "META-INF/com.android.tools/**",
+                "META-INF/CHANGES",
+                "META-INF/README*",
                 "**/*.proto",
             )
             // The three BouncyCastle jars (bcprov, bcutil, bcpkix) ship one licence between them.

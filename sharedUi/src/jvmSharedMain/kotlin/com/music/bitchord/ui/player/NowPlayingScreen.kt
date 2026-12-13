@@ -33,6 +33,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -3724,34 +3725,54 @@ fun NowPlayingScreen(
                                             translationX = swipeSettle.value * (1f - p())
                                         },
                                 ) {
-                                    // Black with a spinner under the picture until
-                                    // its first frame lands.
-                                    if (!videoRendered) {
-                                        VideoLoadingBackdrop(
-                                            Modifier
-                                                .fillMaxSize()
-                                                .clip(RoundedCornerShape(10.dp)),
-                                        )
-                                    }
-                                    MusicVideoSurface(
-                                        videoId = song.videoId,
-                                        fit = !squareVideo,
-                                        onRenderedChanged = { videoRendered = it },
+                                    // Atmospheric cover backdrop + crisp reveal when the first video frame lands.
+                                    val videoRevealAlpha by animateFloatAsState(
+                                        targetValue = if (videoRendered) 1f else 0f,
+                                        animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing),
+                                        label = "portraitVideoAlpha",
+                                    )
+                                    val videoRevealScale by animateFloatAsState(
+                                        targetValue = if (videoRendered) 1f else 1.04f,
+                                        animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
+                                        label = "portraitVideoScale",
+                                    )
+                                    val videoShape = RoundedCornerShape(14.dp)
+                                    Box(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .clip(RoundedCornerShape(10.dp)),
-                                    )
-                                    VideoCornerControls(
-                                        fullscreen = false,
-                                        onToggleFullscreen = {
-                                            fullscreenRequested = true
-                                            screenOrientation.landscape()
-                                        },
-                                        onOpenQuality = { showVideoQuality = true },
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(8.dp),
-                                    )
+                                            .clip(videoShape)
+                                            .border(0.8.dp, Color.White.copy(alpha = 0.14f), videoShape),
+                                    ) {
+                                        if (!videoRendered || videoRevealAlpha < 0.99f) {
+                                            VideoLoadingBackdrop(
+                                                artRequest = art.request,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                        MusicVideoSurface(
+                                            videoId = song.videoId,
+                                            fit = !squareVideo,
+                                            onRenderedChanged = { videoRendered = it },
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    alpha = videoRevealAlpha
+                                                    scaleX = videoRevealScale
+                                                    scaleY = videoRevealScale
+                                                },
+                                        )
+                                        VideoCornerControls(
+                                            fullscreen = false,
+                                            onToggleFullscreen = {
+                                                fullscreenRequested = true
+                                                screenOrientation.landscape()
+                                            },
+                                            onOpenQuality = { showVideoQuality = true },
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(8.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
