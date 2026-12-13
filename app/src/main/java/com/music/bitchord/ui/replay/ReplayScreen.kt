@@ -717,6 +717,15 @@ private data class AccountSongEntry(val song: Song, val row: ReplayRow)
 
 private data class AccountArtistEntry(val row: ReplayRow, val browseId: String?)
 
+private fun parseDurationMs(text: String?): Long {
+    val parts = text?.trim()?.split(":")?.mapNotNull { it.toLongOrNull() } ?: return 180_000L
+    return when (parts.size) {
+        2 -> (parts[0] * 60 + parts[1]) * 1_000L
+        3 -> (parts[0] * 3_600 + parts[1] * 60 + parts[2]) * 1_000L
+        else -> 180_000L
+    }.coerceAtLeast(30_000L)
+}
+
 private fun deriveAccountTopSongs(history: List<Song>): List<AccountSongEntry> {
     if (history.isEmpty()) return emptyList()
     val counts = LinkedHashMap<String, Pair<Song, Int>>()
@@ -740,7 +749,7 @@ private fun deriveAccountTopSongs(history: List<Song>): List<AccountSongEntry> {
                     title = song.title,
                     subtitle = song.artist,
                     artworkUrl = song.thumbnailUrl,
-                    ms = (song.durationSeconds ?: 180) * 1_000L * count,
+                    ms = parseDurationMs(song.durationText) * count,
                     plays = count,
                 ),
             )
@@ -770,10 +779,10 @@ private fun deriveAccountTopArtists(history: List<Song>): List<AccountArtistEntr
                     title = artistName,
                     subtitle = "${tracks.size} recent YT Music tracks",
                     artworkUrl = sample.thumbnailUrl,
-                    ms = tracks.sumOf { (it.durationSeconds ?: 180) * 1_000L },
+                    ms = tracks.sumOf { parseDurationMs(it.durationText) },
                     plays = tracks.size,
                 ),
-                browseId = artistRef?.id,
+                browseId = artistRef?.browseId ?: sample.artistId,
             )
         }
 }
