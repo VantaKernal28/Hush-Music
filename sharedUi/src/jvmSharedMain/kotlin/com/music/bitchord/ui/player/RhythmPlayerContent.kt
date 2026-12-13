@@ -2555,9 +2555,11 @@ private fun RhythmProgressSeekbar(
     activeColor: Color = MaterialTheme.colorScheme.primary,
     inactiveColor: Color = Color.White.copy(alpha = 0.22f),
 ) {
-    // Only run the infinite wave ticker when wavy style is shown and actively playing.
+    // Only run the infinite wave ticker when WAVY/PULSE style is shown and actively playing.
     // Stored as State<Float>? and read strictly in Canvas draw scope so Compose never recomposes at 120Hz.
-    val wavePhaseState: State<Float>? = if (style == ProgressLineStyle.WAVY && isPlaying && !reduceAnimation) {
+    val animateWave = (style == ProgressLineStyle.WAVY || style == ProgressLineStyle.PULSE) &&
+        isPlaying && !reduceAnimation
+    val wavePhaseState: State<Float>? = if (animateWave) {
         val infiniteTransition = rememberInfiniteTransition(label = "wavyProgressPhase")
         infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -2727,7 +2729,8 @@ private fun RhythmProgressSeekbar(
                 ProgressLineStyle.PULSE -> {
                     val strokeW = 4.5.dp.toPx()
                     val radius = strokeW / 2f
-                    val inactivePath = Path()
+                    val wavePhase = wavePhaseState?.value ?: 0f
+                    inactivePath.reset()
                     inactivePath.moveTo(activeW.coerceAtLeast(radius), midY)
                     inactivePath.lineTo((w - radius).coerceAtLeast(radius), midY)
                     drawPath(
@@ -2736,7 +2739,7 @@ private fun RhythmProgressSeekbar(
                         style = Stroke(width = strokeW, cap = StrokeCap.Round),
                     )
 
-                    val activePath = Path()
+                    activePath.reset()
                     activePath.moveTo(radius, midY)
                     var px = radius
                     val pulseStep = 2.5f
