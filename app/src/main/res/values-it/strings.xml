@@ -1398,8 +1398,6 @@
     <string name="bit_perfect_status_unavailable">Non disponibile per questo brano (%1$s)</string>
 
     <!-- Synced from base strings.xml -->
-    <string name="widget_cassette_label">Retro Cassette</string>
-    <string name="widget_cassette_description">Vintage analog cassette tape with reel tape window and retro physical deck buttons.</string>
     <string name="widget_m3_label">Material 3 Expressive</string>
     <string name="widget_m3_description">Modern Material You dynamic color card with squircle cover and pill controls.</string>
     <string name="widget_classic_label">Classic Liquid Glass</string>
