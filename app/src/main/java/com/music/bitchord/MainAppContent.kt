@@ -941,6 +941,7 @@ private fun HomeDestinationTab(
             }
         },
         onHeroMixClick = { overlays.showYourMixCard = true },
+        onOpenWrap = { nav.navigator.push(AppRoute.Replay) },
         artworkMotion = artworkMotion && !overlays.showDiwali,
         onTopPickLongPress = { pick ->
             pick.browseId?.let { browseId ->

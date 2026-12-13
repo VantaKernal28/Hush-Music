@@ -137,13 +137,13 @@ import kotlin.math.sin
  */
 
 /** Width over height: Apple's cards are a 3:4 portrait. */
-private const val TOP_PICK_RATIO = 0.75f
+private const val TOP_PICK_RATIO = 0.76f
 
-/** Share of the row a card takes, so the next one shows past it. */
-private const val TOP_PICK_FRACTION = 0.60f
+/** Generous share of the row a For You card occupies so it anchors the Home feed. */
+private const val TOP_PICK_FRACTION = 0.72f
 
 /** Held back on a tablet, so a card doesn't blow up into a poster. */
-private val TOP_PICK_MAX_WIDTH = 280.dp
+private val TOP_PICK_MAX_WIDTH = 320.dp
 
 private val TopPickShape = RoundedCornerShape(12.dp)
 
@@ -168,7 +168,7 @@ internal fun TopPicksShelf(
         snapshotFlow { rowState.isScrollInProgress to clipOwner(rowState.layoutInfo, hasClip) }
             .collect { (scrolling, next) -> if (!scrolling) owner = next }
     }
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(top = 8.dp, bottom = 34.dp)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you))
         BoxWithConstraints {
             val cardWidth = topPickWidth(maxWidth)

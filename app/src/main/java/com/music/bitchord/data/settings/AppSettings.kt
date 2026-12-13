@@ -524,8 +524,8 @@ object AppSettings {
     /** Active shape for album artwork in Expressive mode. */
     val expressiveAlbumArtShape = MutableStateFlow("Squircle")
 
-    /** Active shape for full-screen player artwork in Expressive mode. */
-    val expressivePlayerArtShape = MutableStateFlow("Squircle")
+    /** Active shape for full-screen player artwork in Expressive mode ("Flower" or "Full Screen"). */
+    val expressivePlayerArtShape = MutableStateFlow("Flower")
 
     /** Active shape for artist artwork in Expressive mode. */
     val expressiveArtistArtShape = MutableStateFlow("Circle")
@@ -1221,7 +1221,7 @@ object AppSettings {
         miniPlayerProgressLine.value = prefs.getBoolean(KEY_MINIPLAYER_PROGRESS_LINE, true)
         expressiveShapePreset.value = prefs.getString(KEY_EXPRESSIVE_SHAPE_PRESET, "Default") ?: "Default"
         expressiveAlbumArtShape.value = prefs.getString(KEY_EXPRESSIVE_ALBUM_ART_SHAPE, "Squircle") ?: "Squircle"
-        expressivePlayerArtShape.value = prefs.getString(KEY_EXPRESSIVE_PLAYER_ART_SHAPE, "Squircle") ?: "Squircle"
+        expressivePlayerArtShape.value = prefs.getString(KEY_EXPRESSIVE_PLAYER_ART_SHAPE, "Flower") ?: "Flower"
         expressiveArtistArtShape.value = prefs.getString(KEY_EXPRESSIVE_ARTIST_ART_SHAPE, "Circle") ?: "Circle"
         expressiveControlsShape.value = prefs.getString(KEY_EXPRESSIVE_CONTROLS_SHAPE, "Squircle") ?: "Squircle"
         expressiveMiniPlayerShape.value = prefs.getString(KEY_EXPRESSIVE_MINI_PLAYER_SHAPE, "Pill") ?: "Pill"

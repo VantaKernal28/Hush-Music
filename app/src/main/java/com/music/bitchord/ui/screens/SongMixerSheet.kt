@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.screens
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -35,8 +36,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -328,48 +329,29 @@ fun SongMixerSheet(
         searching = false
     }
 
+    BackHandler(onBack = onDismiss)
+
     val primary = MaterialTheme.colorScheme.primary
     val surfaceBox = primary.copy(alpha = 0.06f)
     val borderColor = Color.White.copy(alpha = 0.11f)
-    val consoleTop = lerp(Color(0xFF141417), primary, 0.07f)
-    val consoleBottom = lerp(Color(0xFF0A0A0C), primary, 0.03f)
-    val sheetEnterFrac = remember { Animatable(1f) }
-    LaunchedEffect(Unit) {
-        sheetEnterFrac.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
-    }
+    val consoleTop = lerp(Color(0xFF14151B), primary, 0.09f)
+    val consoleBottom = lerp(Color(0xFF0B0B0F), primary, 0.03f)
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.58f * (1f - sheetEnterFrac.value)))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
+            .background(
+                Brush.verticalGradient(
+                    listOf(consoleTop, consoleBottom),
+                ),
             ),
-        contentAlignment = Alignment.BottomCenter,
     ) {
-        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         Column(
             modifier = Modifier
-                .widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .heightIn(max = 780.dp)
-                .graphicsLayer { translationY = sheetEnterFrac.value * size.height.coerceAtLeast(360f) }
-                .clip(sheetShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(consoleTop, consoleBottom),
-                    ),
-                )
-                .border(1.dp, borderColor, sheetShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                )
+                .fillMaxSize()
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             RemixerConsoleHeader(
                 songTitle = song?.title ?: "Select a track",
@@ -389,16 +371,16 @@ fun SongMixerSheet(
             AnimatedContent(
                 targetState = initializingDeck,
                 transitionSpec = {
-                    (fadeIn(tween(340)) + scaleIn(initialScale = 0.94f, animationSpec = tween(340))) togetherWith
-                        fadeOut(tween(240))
+                    (fadeIn(tween(260)) + scaleIn(initialScale = 0.96f, animationSpec = tween(260))) togetherWith
+                        fadeOut(tween(180))
                 },
                 label = "remixBootSequence",
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                modifier = Modifier.fillMaxWidth().weight(1f),
             ) { isBooting ->
                 if (isBooting) {
                     RemixerLoadingAnimation(song = song, accent = primary)
                 } else {
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxSize()) {
                         RemixerStudioTabs(
                             studioTab = studioTab,
                             onSelectTab = { studioTab = it },
@@ -410,7 +392,7 @@ fun SongMixerSheet(
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f, fill = false),
+                                .weight(1f),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             item(key = "spotify_ai_dj") {
@@ -622,15 +604,6 @@ private fun ColumnScope.RemixerConsoleHeader(
     onReset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .align(Alignment.CenterHorizontally)
-            .width(42.dp)
-            .height(4.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.30f)),
-    )
-    Spacer(Modifier.height(10.dp))
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -639,8 +612,8 @@ private fun ColumnScope.RemixerConsoleHeader(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "DJ Automix Console",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    text = "Mix Studio",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = Color.White,
                 )
                 Box(

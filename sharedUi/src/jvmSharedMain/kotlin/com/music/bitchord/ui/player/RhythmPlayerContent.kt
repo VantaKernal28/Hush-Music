@@ -43,7 +43,7 @@ import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.lyrics_loading_lines
 import com.music.bitchord.sharedui.resources.lyrics_not_available
-import com.music.bitchord.ui.components.expressive.SquircleShape
+import com.music.bitchord.ui.components.expressive.M3EShapes
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Box
@@ -286,7 +286,9 @@ fun RhythmPlayerContent(
     val abLoopTrackId by PlayerPlatform.host.abLoopTrackId.collectAsStateWithLifecycle()
     val abActiveForTrack = abLoopTrackId == song.videoId && (abLoopStartMs != null || abLoopEndMs != null)
 
-    val albumShape = remember { SquircleShape(28.dp) }
+    val playerArtShapeName by PlayerSettings.expressivePlayerArtShape.collectAsStateWithLifecycle()
+    val isFullScreenPoster = playerArtShapeName == "Full Screen"
+    val albumShape = remember { M3EShapes.Scallop12 }
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
     // True Beat-Spike Energy Detection: smoother spring curve (1.0f -> 1.045f)
@@ -415,7 +417,32 @@ fun RhythmPlayerContent(
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(gradientTop, gradientMid, gradientBottom))),
     ) {
-        if (liveSongGradientEnabled && !song.thumbnailUrl.isNullOrBlank()) {
+        if (isFullScreenPoster && !showInlineLyrics && !song.thumbnailUrl.isNullOrBlank()) {
+            // Full-screen edge-to-edge poster canvas fading into controls (like Liquid Glass hero)
+            AsyncImage(
+                model = song.thumbnailUrl,
+                contentDescription = song.title,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.70f)
+                    .align(Alignment.TopCenter),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.24f),
+                            0.36f to Color.Transparent,
+                            0.56f to gradientMid.copy(alpha = 0.72f),
+                            0.74f to gradientBottom.copy(alpha = 0.96f),
+                            1.0f to gradientBottom,
+                        ),
+                    ),
+            )
+        } else if (liveSongGradientEnabled && !song.thumbnailUrl.isNullOrBlank()) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,
@@ -979,48 +1006,71 @@ fun RhythmPlayerContent(
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                        verticalArrangement = if (isFullScreenPoster) Arrangement.Bottom else Arrangement.Center,
                     ) {
-                        // Balanced Rhythm Hero Artwork with swipe-to-skip & tap-to-lyrics
-                        val displayArtSize = (this@BoxWithConstraints.maxWidth * 0.84f).coerceIn(248.dp, if (isCompactHeight) 270.dp else 320.dp)
-                        Box(
-                            modifier = Modifier
-                                .size(displayArtSize)
-                                .graphicsLayer {
-                                    scaleX = effectiveArtScale
-                                    scaleY = effectiveArtScale
-                                    translationX = animatedArtDragX
-                                }
-                                .shadow(18.dp, albumShape, ambientColor = primaryAccent.copy(alpha = 0.28f), spotColor = primaryAccent.copy(alpha = 0.35f))
-                                .clip(albumShape)
-                                .background(if (isDark) Color(0xFF242428) else Color(0xFFE2E0E6))
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), albumShape)
-                                .pointerInput(song.videoId) {
-                                    detectHorizontalDragGestures(
-                                        onDragEnd = {
-                                            when {
-                                                artDragX < -120f -> onNext()
-                                                artDragX > 120f -> onPrevious()
-                                            }
-                                            artDragX = 0f
-                                        },
-                                        onDragCancel = { artDragX = 0f },
-                                        onHorizontalDrag = { _, delta -> artDragX += delta * 0.65f },
-                                    )
-                                }
-                                .clickable { showInlineLyrics = true },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AsyncImage(
-                                model = song.thumbnailUrl,
-                                contentDescription = song.title,
-                                contentScale = ContentScale.Crop,
-                                alignment = Alignment.Center,
-                                modifier = Modifier.fillMaxSize(),
+                        if (isFullScreenPoster) {
+                            // Full-screen hero stage: swipe backdrop to skip, tap backdrop for lyrics
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .pointerInput(song.videoId) {
+                                        detectHorizontalDragGestures(
+                                            onDragEnd = {
+                                                when {
+                                                    artDragX < -120f -> onNext()
+                                                    artDragX > 120f -> onPrevious()
+                                                }
+                                                artDragX = 0f
+                                            },
+                                            onDragCancel = { artDragX = 0f },
+                                            onHorizontalDrag = { _, delta -> artDragX += delta * 0.65f },
+                                        )
+                                    }
+                                    .clickable { showInlineLyrics = true },
                             )
+                        } else {
+                            // M3 Expressive Flower poster stage (Scallop12)
+                            val displayArtSize = (this@BoxWithConstraints.maxWidth * 0.84f).coerceIn(248.dp, if (isCompactHeight) 270.dp else 320.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(displayArtSize)
+                                    .graphicsLayer {
+                                        scaleX = effectiveArtScale
+                                        scaleY = effectiveArtScale
+                                        translationX = animatedArtDragX
+                                    }
+                                    .shadow(18.dp, albumShape, ambientColor = primaryAccent.copy(alpha = 0.28f), spotColor = primaryAccent.copy(alpha = 0.35f))
+                                    .clip(albumShape)
+                                    .background(if (isDark) Color(0xFF242428) else Color(0xFFE2E0E6))
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), albumShape)
+                                    .pointerInput(song.videoId) {
+                                        detectHorizontalDragGestures(
+                                            onDragEnd = {
+                                                when {
+                                                    artDragX < -120f -> onNext()
+                                                    artDragX > 120f -> onPrevious()
+                                                }
+                                                artDragX = 0f
+                                            },
+                                            onDragCancel = { artDragX = 0f },
+                                            onHorizontalDrag = { _, delta -> artDragX += delta * 0.65f },
+                                        )
+                                    }
+                                    .clickable { showInlineLyrics = true },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AsyncImage(
+                                    model = song.thumbnailUrl,
+                                    contentDescription = song.title,
+                                    contentScale = ContentScale.Crop,
+                                    alignment = Alignment.Center,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
 
-                        Spacer(Modifier.height(if (isCompactHeight) 14.dp else 20.dp))
+                        Spacer(Modifier.height(if (isCompactHeight) 14.dp else 18.dp))
 
                         // Rhythm Song Title (scrolling marquee when long) + Clickable Artist + Quality Badge
                         Text(
@@ -2678,6 +2728,7 @@ private fun RhythmEditControlsCard(
     onDismiss: () -> Unit,
 ) {
     val progressStyle by PlayerSettings.progressLineStyle.collectAsStateWithLifecycle()
+    val playerArtShapeName by PlayerSettings.expressivePlayerArtShape.collectAsStateWithLifecycle()
     val beatImpulse by PlayerSettings.beatImpulse.collectAsStateWithLifecycle()
     val liveGradient by PlayerSettings.liveSongColorGradient.collectAsStateWithLifecycle()
     val hideVolumeBar by PlayerSettings.hideVolumeBar.collectAsStateWithLifecycle()
@@ -2694,7 +2745,7 @@ private fun RhythmEditControlsCard(
         onDismiss = onDismiss,
         hazeState = hazeState,
         title = "Edit Controls",
-        subtitle = "Customize M3E Player Layout & Motion",
+        subtitle = "Poster, seekbar & motion",
         maxWidth = 480.dp,
         maxHeight = 620.dp,
     ) {
@@ -2704,6 +2755,37 @@ private fun RhythmEditControlsCard(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            Text(
+                text = "POSTER STYLE",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+                color = subColor,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("Flower" to "M3E Flower", "Full Screen" to "Full Screen").forEach { (key, label) ->
+                    val selected = (key == "Full Screen" && playerArtShapeName == "Full Screen") ||
+                        (key == "Flower" && playerArtShapeName != "Full Screen")
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) accent else chipBg)
+                            .clickable { PlayerSettings.setExpressivePlayerArtShape(key) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (selected) Color.White else titleColor,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
             Text(
                 text = "SEEKBAR STYLE",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),

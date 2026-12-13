@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -99,7 +101,6 @@ import com.music.bitchord.ui.player.AndroidLyricsShareSheet
 import com.music.bitchord.ui.player.StandByDisplayMode
 import com.music.bitchord.ui.player.StandByDisplayModePromptCard
 import com.music.bitchord.ui.playlist.AiPlaylistMakerSheet
-import com.music.bitchord.ui.playlist.PlaylistMakerPromoCard
 import com.music.bitchord.ui.replay.ReplayShareSheet
 import com.music.bitchord.ui.replay.ReplayStories
 import com.music.bitchord.ui.screens.DiscordDialogHost
@@ -165,34 +166,13 @@ internal fun PlaylistAndMixModalsHost(
 ) {
     val context = LocalContext.current
     val player = playback.player
-    val lastPlaylistPromptLaunch by AppSettings.lastPlaylistPromptLaunch.collectAsStateWithLifecycle()
-    val showPlaylistMakerPromo = !overlays.playlistPromoShownThisLaunch &&
-        feeds.onboardingComplete &&
-        feeds.tutorialCompleted &&
-        overlays.appLaunchCount >= 15 &&
-        overlays.appLaunchCount % 15 == 0 &&
-        lastPlaylistPromptLaunch < overlays.appLaunchCount &&
-        !overlays.showDiwali &&
-        !overlays.showUpdateDialog &&
-        !overlays.showYourMixCard &&
-        !overlays.showAiPlaylistMaker &&
-        feeds.pendingRestartReason == null
-    if (showPlaylistMakerPromo) {
-        PlaylistMakerPromoCard(
-            hazeState = chrome.hazeState,
-            onTryNow = {
-                overlays.playlistPromoShownThisLaunch = true
-                AppSettings.markPlaylistPromptShown(overlays.appLaunchCount)
-                overlays.showAiPlaylistMaker = true
-            },
-            onDismiss = {
-                overlays.playlistPromoShownThisLaunch = true
-                AppSettings.markPlaylistPromptShown(overlays.appLaunchCount)
-            },
-        )
-    }
 
-    if (overlays.showAiPlaylistMaker) {
+    AnimatedVisibility(
+        visible = overlays.showAiPlaylistMaker,
+        modifier = Modifier.zIndex(30f),
+        enter = fadeIn() + slideInVertically { it / 8 },
+        exit = fadeOut() + slideOutVertically { it / 8 },
+    ) {
         val historyState by viewModel.history.collectAsStateWithLifecycle()
         val availableSongs = remember(historyState, nav.topDetail, player.queue, player.song) {
             val fromHistory: List<Song> = (historyState as? UiState.Success<List<Song>>)?.data.orEmpty()
@@ -212,14 +192,19 @@ internal fun PlaylistAndMixModalsHost(
                     videoIds = songIds,
                     songs = songs,
                 ) { _, createdTitle, _ ->
-                    overlays.showQueueNotice("Saved playlist: $createdTitle")
+                    overlays.showQueueNotice("Saved: $createdTitle")
                 }
             },
             hazeState = chrome.hazeState,
         )
     }
 
-    if (overlays.showSongMixer) {
+    AnimatedVisibility(
+        visible = overlays.showSongMixer,
+        modifier = Modifier.zIndex(30f),
+        enter = fadeIn() + slideInVertically { it / 8 },
+        exit = fadeOut() + slideOutVertically { it / 8 },
+    ) {
         val mixerHistoryState by viewModel.history.collectAsStateWithLifecycle()
         val mixerCandidates: List<Song> = remember(mixerHistoryState, nav.topDetail, player.queue, player.song) {
             val fromHistory: List<Song> = (mixerHistoryState as? UiState.Success<List<Song>>)?.data.orEmpty()
@@ -229,23 +214,12 @@ internal fun PlaylistAndMixModalsHost(
                 .distinctBy { it.videoId }
                 .filter { it.videoId != player.song?.videoId }
         }
-        if (overlays.showNowPlaying && player.song != null) {
-            PlayerOverlayDialog(onDismiss = { overlays.showSongMixer = false }) { dialogHaze ->
-                SongMixerSheet(
-                    song = player.song,
-                    candidateSongs = mixerCandidates,
-                    hazeState = dialogHaze,
-                    onDismiss = { overlays.showSongMixer = false },
-                )
-            }
-        } else {
-            SongMixerSheet(
-                song = player.song,
-                candidateSongs = mixerCandidates,
-                hazeState = chrome.hazeState,
-                onDismiss = { overlays.showSongMixer = false },
-            )
-        }
+        SongMixerSheet(
+            song = player.song,
+            candidateSongs = mixerCandidates,
+            hazeState = chrome.hazeState,
+            onDismiss = { overlays.showSongMixer = false },
+        )
     }
 
     if (overlays.playlistTarget != null || overlays.creatingPlaylist) {

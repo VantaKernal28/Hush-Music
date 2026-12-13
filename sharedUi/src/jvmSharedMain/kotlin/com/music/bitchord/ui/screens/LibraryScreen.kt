@@ -1,7 +1,6 @@
 package com.music.bitchord.ui.screens
 
 import com.music.bitchord.ui.theme.HushCompactHeaderRow
-import com.music.bitchord.ui.theme.HushModeTag
 import com.music.bitchord.ui.theme.contrastInkFor
 import com.music.bitchord.ui.theme.hushSurfaceCard
 import com.music.bitchord.ui.theme.rememberHushModeChrome
@@ -173,12 +172,6 @@ fun LibraryScreen(
                     ) {
                         HushCompactHeaderRow(
                             title = stringResource(Res.string.library),
-                            trailing = {
-                                HushModeTag(
-                                    label = if (uiMode.isMaterial) "M3E" else "COLLECTION",
-                                    accent = uiMode.isMaterial,
-                                )
-                            },
                         )
                     }
                 }

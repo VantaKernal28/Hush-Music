@@ -86,7 +86,6 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.MotionPhotosOff
@@ -266,22 +265,11 @@ fun SettingsScreen(
     var showMiniPlayerSheet by rememberSaveable { mutableStateOf(false) }
     var showLiquidGlassSheet by rememberSaveable { mutableStateOf(false) }
     var showMaterialMenuBarSheet by rememberSaveable { mutableStateOf(false) }
-    var showTipsAndTricksSheet by rememberSaveable { mutableStateOf(false) }
     var showWidgetsSheet by rememberSaveable { mutableStateOf(false) }
 
     if (showWidgetsSheet) {
         com.music.bitchord.ui.sheets.WidgetStudioSheet(
             onDismiss = { showWidgetsSheet = false },
-        )
-    }
-
-    if (showTipsAndTricksSheet) {
-        TipsAndTricksSheet(
-            onDismiss = { showTipsAndTricksSheet = false },
-            onOpenAppearance = {
-                showTipsAndTricksSheet = false
-                onOpenSection(SettingsCategory.APPEARANCE)
-            },
         )
     }
 
@@ -1099,7 +1087,6 @@ fun SettingsScreen(
                     onOpenPlayer = { showPlayerSheet = true },
                     onOpenMiniPlayer = { showMiniPlayerSheet = true },
                     onOpenAbout = { showAboutSheet = true },
-                    onOpenTipsAndTricks = { showTipsAndTricksSheet = true },
                     onRestartTutorial = {
                         AppSettings.resetTutorial()
                         Toast.makeText(context, "Tutorial started", Toast.LENGTH_SHORT).show()
@@ -3684,7 +3671,6 @@ private fun SettingsCategoryList(
     onOpenPlayer: () -> Unit = {},
     onOpenMiniPlayer: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
-    onOpenTipsAndTricks: () -> Unit = {},
     onRestartTutorial: () -> Unit = {},
 ) {
     // 1. Look & Feel
@@ -3759,13 +3745,6 @@ private fun SettingsCategoryList(
             iconBadgeColor = Color(0xFF818CF8),
             title = stringResource(R.string.language),
             onClick = { onOpen(SettingsCategory.LANGUAGE) },
-        )
-        RowDivider()
-        SettingsRow(
-            icon = Icons.Rounded.Lightbulb,
-            iconBadgeColor = Color(0xFFF59E0B),
-            title = "Tips & Tricks",
-            onClick = onOpenTipsAndTricks,
         )
         RowDivider()
         SettingsRow(

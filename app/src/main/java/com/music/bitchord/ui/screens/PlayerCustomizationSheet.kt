@@ -185,6 +185,53 @@ fun PlayerCustomizationSheet(
                 }
             }
 
+            val posterStyle by AppSettings.expressivePlayerArtShape.collectAsStateWithLifecycle()
+            Text(
+                text = "Material Poster Style",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("Flower" to "M3E Flower", "Full Screen" to "Full Screen").forEach { (key, label) ->
+                    val isSelected = (key == "Full Screen" && posterStyle == "Full Screen") ||
+                        (key == "Flower" && posterStyle != "Full Screen")
+                    val primary = MaterialTheme.colorScheme.primary
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                if (isSelected) primary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            )
+                            .border(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) primary else Color.White.copy(alpha = 0.08f),
+                                shape = RoundedCornerShape(16.dp),
+                            )
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                AppSettings.setExpressivePlayerArtShape(key)
+                            }
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+            }
+
             // Appearance & Visuals
             Text(
                 text = "Look & Visuals",

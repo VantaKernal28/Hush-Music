@@ -134,7 +134,6 @@ private data class SpotlightStep(
 fun HushSpotlightTutorial(
     hazeState: HazeState?,
     onComplete: () -> Unit,
-    onOpenTips: (() -> Unit)? = null,
 ) {
     BackHandler(enabled = true) { onComplete() }
 
@@ -146,10 +145,10 @@ fun HushSpotlightTutorial(
     val steps = remember(primary) {
         listOf(
             SpotlightStep(
-                title = "Playlist Maker",
-                subtitle = "Exact Custom Playlists",
-                description = "Tap the Playlist Maker icon in the top bar to curate exact songs, artists, or custom track counts in seconds.",
-                gestureHint = "Top-right toolbar · Available on Home",
+                title = "Hush AI",
+                subtitle = "Full-Screen Playlist Chat",
+                description = "Tap the sparkle icon in the top bar to generate playlists by mood, artist, or track count.",
+                gestureHint = "Top-right toolbar · Home",
                 icon = Icons.Rounded.AutoAwesome,
                 accent = primary,
                 anchorIds = listOf(SpotlightAnchorIds.PLAYLIST_MAKER),
@@ -157,10 +156,10 @@ fun HushSpotlightTutorial(
                 cornerDp = 22f,
             ),
             SpotlightStep(
-                title = "Player, Lyrics & Cards",
-                subtitle = "Swipe Up, Tap Cover & Share",
-                description = "Open the player from the bottom dock to view live song gradients, tap cover art for synced lyrics, or export a Lyrics Card.",
-                gestureHint = "Tap Dock or Swipe Up · Tap Cover -> Lyrics",
+                title = "Player & Synced Lyrics",
+                subtitle = "Swipe Up · Tap Cover",
+                description = "Open the dock for adaptive song gradients, tap artwork for live translated lyrics, or share Lyrics Cards.",
+                gestureHint = "Tap Dock or Swipe Up",
                 icon = Icons.Rounded.Lyrics,
                 accent = primary,
                 anchorIds = listOf(SpotlightAnchorIds.MINI_PLAYER, SpotlightAnchorIds.BOTTOM_BAR),
@@ -168,10 +167,10 @@ fun HushSpotlightTutorial(
                 cornerDp = 24f,
             ),
             SpotlightStep(
-                title = "Remix Studio & 2-Deck Mix",
-                subtitle = "Live Speed, Pitch, EQ & Export",
-                description = "Inside the player controls, open Remix Studio to adjust tempo and pitch, blend a second live track on Deck B, or save locally as WAV.",
-                gestureHint = "Player Controls -> Remix · Auto-resets per track",
+                title = "Mix Studio",
+                subtitle = "2-Deck Mix & Export",
+                description = "Open Mix Studio from Player controls to adjust tempo, pitch, blend Deck B, or export WAV.",
+                gestureHint = "Player Controls -> Remix Studio",
                 icon = Icons.Rounded.Tune,
                 accent = primary,
                 anchorIds = listOf(SpotlightAnchorIds.MINI_PLAYER, SpotlightAnchorIds.BOTTOM_BAR),
@@ -179,10 +178,10 @@ fun HushSpotlightTutorial(
                 cornerDp = 24f,
             ),
             SpotlightStep(
-                title = "Appearance Modes & Settings",
-                subtitle = "Liquid Glass · Material · Retro",
-                description = "Tap your profile badge to switch between Liquid Glass, Material 3 Expressive, and Retro Vinyl & Reel, or rotate for StandBy clock.",
-                gestureHint = "Top-right Profile -> Settings · Rotate for StandBy",
+                title = "Appearance & Modes",
+                subtitle = "Liquid Glass · M3 Expressive",
+                description = "Switch styles, customize M3E Flower or Full-Screen poster art, or rotate for StandBy.",
+                gestureHint = "Top-right Profile -> Settings",
                 icon = Icons.Rounded.Schedule,
                 accent = primary,
                 anchorIds = listOf(SpotlightAnchorIds.TOP_ACCOUNT),
@@ -460,27 +459,6 @@ fun HushSpotlightTutorial(
                         ) {
                             Text(
                                 text = "Skip",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-
-                    if (onOpenTips != null && currentStep == steps.lastIndex) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                                .clickable {
-                                    onComplete()
-                                    onOpenTips()
-                                }
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "All Tips",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )

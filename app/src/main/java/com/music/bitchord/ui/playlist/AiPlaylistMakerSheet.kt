@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.playlist
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -27,11 +28,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -55,6 +59,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,7 +101,6 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.WatchTarget
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.ContinuousCornerShape
-import com.music.bitchord.ui.components.HushCenteredCard
 import com.music.bitchord.ui.components.expressive.expressiveClickable
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
@@ -324,89 +328,103 @@ fun AiPlaylistMakerSheet(
         }
     }
 
-    HushCenteredCard(
-        onDismiss = onDismiss,
-        hazeState = hazeState,
-        reduceBlur = reduceBlur,
-        title = "Hush AI Studio",
-        subtitle = "Gemini-Powered Conversational Curation",
-        maxWidth = 420.dp,
-        maxHeight = 640.dp,
-        headerEnd = if (lastSubmittedPrompt.isNotBlank() && !isGenerating) {
-            {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
-                        .clickable {
-                            shuffleSeed += 1
-                            generatePlaylist(lastSubmittedPrompt, variationSeed = shuffleSeed, appendUserTurn = false)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Regenerate",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-            }
-        } else {
-            null
-        },
+    BackHandler(onBack = onDismiss)
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp),
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 16.dp),
         ) {
-            // Conversational Chat Canvas
+            // Compact edge-to-edge top bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    GeminiSparkleOrb(size = 28.dp, spinning = isGenerating)
+                    Text(
+                        text = "Hush AI",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (lastSubmittedPrompt.isNotBlank() && !isGenerating) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable {
+                                    shuffleSeed += 1
+                                    generatePlaylist(lastSubmittedPrompt, variationSeed = shuffleSeed, appendUserTurn = false)
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = "Regenerate",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
+            // Full-Screen Conversational Chat Canvas
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 260.dp, max = 390.dp)
-                    .weight(1f, fill = false),
+                    .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(vertical = 6.dp),
+                contentPadding = PaddingValues(vertical = 12.dp),
             ) {
                 if (chatTurns.isEmpty() && !isGenerating) {
                     item(key = "gemini_welcome") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                                .padding(horizontal = 4.dp, vertical = 20.dp),
                             horizontalAlignment = Alignment.Start,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                GeminiSparkleOrb(size = 38.dp, spinning = false)
-                                Column {
-                                    Text(
-                                        text = "What should we play next?",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = "Describe a mood, artist, activity, or seed track.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-
                             Text(
-                                text = "TRY A SUGGESTION",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = "What are we building?",
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
 
                             FlowRow(
@@ -416,33 +434,26 @@ fun AiPlaylistMakerSheet(
                                 SUGGESTION_PROMPTS.forEach { (promptText, labelTitle) ->
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(16.dp))
+                                            .clip(CircleShape)
                                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                             .border(
                                                 width = 1.dp,
-                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                                shape = RoundedCornerShape(16.dp),
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                                shape = CircleShape,
                                             )
                                             .expressiveClickable {
                                                 shuffleSeed = 0
                                                 generatePlaylist(promptText)
                                             }
-                                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
                                     ) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(
-                                                text = labelTitle,
-                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                            Text(
-                                                text = "\"$promptText\"",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
+                                        Text(
+                                            text = labelTitle,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                 }
                             }
@@ -847,97 +858,18 @@ fun AiPlaylistMakerSheet(
                     singleLine = true,
                 )
             }
+            Spacer(Modifier.height(10.dp))
         }
     }
 }
 
-/**
- * Centered promo shown occasionally (once every 15 launches) highlighting Playlist Maker.
- */
+/** Keeps source compatibility cleanly when unused promo call sites exist. */
 @Composable
 fun PlaylistMakerPromoCard(
-    hazeState: HazeState,
-    onTryNow: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    HushCenteredCard(
-        onDismiss = onDismiss,
-        hazeState = hazeState,
-        reduceBlur = reduceBlur,
-        title = "Playlist Maker",
-        subtitle = "Hush Tip",
-        maxWidth = 356.dp,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp, bottom = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(26.dp),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "Build a curated playlist for any mood, artist mix, similar track, or exact song count in seconds.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 6.dp),
-            )
-            Spacer(Modifier.height(18.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Not Now",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clickable(onClick = onTryNow),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Try Now",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                }
-            }
-        }
-    }
-}
+    @Suppress("UNUSED_PARAMETER") hazeState: HazeState,
+    @Suppress("UNUSED_PARAMETER") onTryNow: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onDismiss: () -> Unit,
+) = Unit
 
 private data class PromptIntent(
     val rawPrompt: String,

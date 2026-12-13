@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.ui.components.expressive.SquircleShape
 import com.music.bitchord.ui.theme.HushCompactHeaderRow
-import com.music.bitchord.ui.theme.HushModeTag
 import com.music.bitchord.ui.theme.contrastInkFor
 import com.music.bitchord.ui.theme.rememberHushModeChrome
 
@@ -99,15 +98,8 @@ fun ExploreScreen(
             ) {
                 if (showTitle) {
                     item {
-                        val uiMode = currentUiStyleMode()
                         HushCompactHeaderRow(
                             title = stringResource(Res.string.explore),
-                            trailing = {
-                                HushModeTag(
-                                    label = if (uiMode.isMaterial) "MOODS · M3E" else "MIXES",
-                                    accent = uiMode.isMaterial,
-                                )
-                            },
                             modifier = Modifier.padding(
                                 start = PAGE_GUTTER,
                                 end = PAGE_GUTTER,

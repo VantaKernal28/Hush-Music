@@ -311,37 +311,25 @@ private fun Heading(
         Spacer(Modifier.height(44.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(textColor.copy(alpha = 0.10f))
-                .border(0.75.dp, textColor.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_hush_transparent_logo),
                 contentDescription = null,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(34.dp),
             )
             Text(
-                text = "HUSH MUSIC WRAP",
-                style = MaterialTheme.typography.labelSmall,
+                text = stringResource(R.string.replay),
+                style = MaterialTheme.typography.displayLarge,
                 fontWeight = FontWeight.W800,
-                letterSpacing = 1.sp,
                 color = textColor,
             )
         }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = stringResource(R.string.replay),
-            style = MaterialTheme.typography.displayLarge,
-            fontWeight = FontWeight.W800,
-            color = textColor,
-        )
+        Spacer(Modifier.height(4.dp))
         Text(
             text = buildString {
                 append(state.summary?.localizedLabel(context) ?: state.period.localizedChip(context))
-                if (hasYtSync) append(" · YouTube Music Charts Synced")
+                if (hasYtSync) append(" · YT Music Synced")
             },
             style = MaterialTheme.typography.titleMedium,
             color = textColor.copy(alpha = 0.65f),

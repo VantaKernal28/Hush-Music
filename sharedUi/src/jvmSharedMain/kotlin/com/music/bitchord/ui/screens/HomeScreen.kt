@@ -122,7 +122,7 @@ import com.music.bitchord.ui.player.MeshPalette
 private val HOME_TITLE_LIFT = 28.dp
 
 private const val RECENTS_TITLE = "Recents"
-private const val RECENT_TRACKS_PER_COLUMN = 4
+private const val RECENT_TRACKS_PER_COLUMN = 3
 
 internal enum class HomeFeedCategory(val label: String) {
     ALL("All"),
@@ -215,6 +215,8 @@ fun HomeScreen(
     onShuffleMix: (() -> Unit)? = null,
     /** Opens the interactive "Your Mix" liquid popup card when the hero artwork shape is tapped. */
     onHeroMixClick: (() -> Unit)? = null,
+    /** Opens Hush Music Wrap directly from Home. */
+    onOpenWrap: (() -> Unit)? = null,
     /** Whether the Top Picks and mood artwork may animate — see [LocalArtworkMotion]. */
     artworkMotion: Boolean = true,
 ) {
@@ -278,6 +280,7 @@ fun HomeScreen(
                         heroArtworkUri = heroArt,
                         onShuffleMix = onShuffleMix,
                         onHeroMixClick = onHeroMixClick,
+                        onOpenWrap = onOpenWrap,
                         categories = categories,
                         selectedCategory = selectedCategory,
                         onCategorySelected = { selectedCategory = it },
@@ -382,22 +385,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
             if (shelf.layout == ShelfLayout.LIST ||
                 (index == 0 && shelf.title.equals(RECENTS_TITLE, ignoreCase = true))
             ) {
-                Column {
-                    RecentQuickGrid(
-                        items = shelf.items,
-                        onItemClick = openItem,
-                        onItemLongPress = onItemLongPress,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                    )
-                    RecentShelf(
-                        shelf = shelf,
-                        onItemClick = openItem,
-                        onItemLongPress = onItemLongPress,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                    )
-                }
+                RecentShelf(
+                    shelf = shelf,
+                    onItemClick = openItem,
+                    onItemLongPress = onItemLongPress,
+                    currentSong = currentSong,
+                    isPlaying = isPlaying,
+                )
             } else {
                 Shelf(
                     shelf = shelf,
@@ -420,7 +414,7 @@ private fun RecentShelf(
     currentSong: Song?,
     isPlaying: Boolean,
 ) {
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = 22.dp)) {
         RecentSectionHeader(title = localizeShelfTitle(shelf.title), subtitle = localizeShelfSubtitle(shelf.subtitle))
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         BoxWithConstraints {
@@ -430,7 +424,10 @@ private fun RecentShelf(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(shelf.items.chunked(RECENT_TRACKS_PER_COLUMN)) { column ->
-                    Column(Modifier.width(columnWidth)) {
+                    Column(
+                        modifier = Modifier.width(columnWidth),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         column.forEach { item ->
                             RecentTrackRow(
                                 item = item,
@@ -595,115 +592,6 @@ fun CompactTrackRow(
 }
 
 /**
- * Listen now's large heading, with the wordmark stacked above it.
- *
- * Only the home tab carries it — the top bar no longer shows the logo, so this
- * is where the app's mark lives. Its height is taken from the heading's own
- * font size rather than a fixed dp, so the two keep their proportion under the
- * system font scale.
- */
-/**
- * Spotify-inspired 2-column quick access recent grid (2 columns x 3 rows).
- */
-@Composable
-private fun RecentQuickGrid(
-    items: List<ShelfItem>,
-    onItemClick: (ShelfItem) -> Unit,
-    onItemLongPress: ((ShelfItem) -> Unit)? = null,
-    currentSong: Song?,
-    isPlaying: Boolean,
-) {
-    val quickItems = items.take(6)
-    if (quickItems.isEmpty()) return
-    val uiMode = currentUiStyleMode()
-    val tokens = rememberHushModeTokens(uiMode)
-    val isM3E = uiMode.isMaterial
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val pairs = quickItems.chunked(2)
-        pairs.forEach { pair ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                pair.forEach { item ->
-                    val isCurrent = item.videoId != null && item.videoId == currentSong?.videoId
-                    val tileHeight = if (isM3E) 62.dp else 56.dp
-                    val tileShape = tokens.quickTileShape
-                    val interactionMod = if (isM3E) {
-                        Modifier.expressiveClickable(
-                            onClick = { onItemClick(item) },
-                            onLongClick = onItemLongPress?.let { { it(item) } },
-                        )
-                    } else {
-                        Modifier.longPressMenuClickable(
-                            onClick = { onItemClick(item) },
-                            onLongClick = onItemLongPress?.let { { it(item) } },
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(tileHeight)
-                            .then(interactionMod)
-                            .contextClick(onItemLongPress?.let { { it(item) } })
-                            .hushSurfaceCard(
-                                tokens = tokens,
-                                shape = tileShape,
-                                fillColor = when (uiMode) {
-                                    UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                    UiStyleMode.LIQUID_GLASS -> tokens.containerColor
-                                },
-                            ),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AsyncImage(
-                                model = item.thumbnailUrl.artworkAt(ROW_ART_PX),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(tileHeight)
-                                    .clip(tileShape),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).padding(end = 6.dp),
-                            )
-                            if (isCurrent && isPlaying) {
-                                if (isM3E) {
-                                    AnimatedEqualizerIndicator(
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(end = 10.dp),
-                                    )
-                                } else {
-                                    SearchPlayingBars(Modifier.padding(end = 10.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-                if (pair.size == 1) {
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-/**
  * Personalized greeting / M3E hero mix header with dynamic category filter pills.
  */
 @Composable
@@ -716,6 +604,7 @@ private fun HomeTitle(
     heroArtworkUri: String? = null,
     onShuffleMix: (() -> Unit)? = null,
     onHeroMixClick: (() -> Unit)? = null,
+    onOpenWrap: (() -> Unit)? = null,
     categories: List<HomeFeedCategory> = listOf(HomeFeedCategory.ALL),
     selectedCategory: HomeFeedCategory = HomeFeedCategory.ALL,
     onCategorySelected: (HomeFeedCategory) -> Unit = {},
@@ -791,22 +680,6 @@ private fun HomeTitle(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.14f))
-                                    .padding(horizontal = 10.dp, vertical = 3.dp),
-                            ) {
-                                Text(
-                                    text = "FOR YOU",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.8.sp,
-                                    ),
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
                             Text(
                                 text = fullGreeting,
                                 style = MaterialTheme.typography.titleLarge.copy(
@@ -815,14 +688,6 @@ private fun HomeTitle(
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Today's mix curated for you",
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Spacer(Modifier.height(14.dp))
@@ -871,6 +736,36 @@ private fun HomeTitle(
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(19.dp),
                                     )
+                                }
+                                if (onOpenWrap != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .height(42.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surface)
+                                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
+                                            .expressiveClickable(onClick = onOpenWrap)
+                                            .padding(horizontal = 13.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            androidx.compose.foundation.Image(
+                                                painter = org.jetbrains.compose.resources.painterResource(
+                                                    com.music.bitchord.sharedui.resources.Res.drawable.ic_hush_transparent_logo,
+                                                ),
+                                                contentDescription = "Hush Wrap",
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                            Text(
+                                                text = "Wrap",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -987,6 +882,35 @@ private fun HomeTitle(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    if (onOpenWrap != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(glassFill, CircleShape)
+                                .border(0.75.dp, glassRim, CircleShape)
+                                .clickable(onClick = onOpenWrap)
+                                .padding(horizontal = 11.dp, vertical = 8.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                androidx.compose.foundation.Image(
+                                    painter = org.jetbrains.compose.resources.painterResource(
+                                        com.music.bitchord.sharedui.resources.Res.drawable.ic_hush_transparent_logo,
+                                    ),
+                                    contentDescription = "Hush Wrap",
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "Wrap",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                            }
+                        }
+                    }
                     if (onShuffleMix != null || onHeroMixClick != null) {
                         Spacer(Modifier.width(10.dp))
                         Box(
