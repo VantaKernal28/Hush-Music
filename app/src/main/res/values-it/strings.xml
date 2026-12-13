@@ -1405,4 +1405,10 @@
     <string name="home_screen_widgets">Home Screen Widgets</string>
     <string name="widget_added_toast">Widget pinned to home screen!</string>
     <string name="widget_pin_unsupported">Your launcher doesn\'t support automatic pinning. Please touch and hold your home screen, tap Widgets, and drag Hush Music onto your screen.</string>
+    <string name="widget_lyrics_label">Testi in tempo reale</string>
+    <string name="widget_lyrics_description">Scheda compatta con il testo sincronizzato attivo e i controlli.</string>
+    <string name="widget_wrap_label">Statistiche Hush Wrap</string>
+    <string name="widget_wrap_description">Minuti mensili, artista top e brano top sulla schermata Home.</string>
+    <string name="widget_quick_mix_label">Quick Mix &amp; Casuale</string>
+    <string name="widget_quick_mix_description">Riproduzione casuale, preferiti e controlli in scheda tonale.</string>
 </resources>

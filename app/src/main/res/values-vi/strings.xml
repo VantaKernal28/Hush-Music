@@ -1383,4 +1383,10 @@
     <string name="home_screen_widgets">Home Screen Widgets</string>
     <string name="widget_added_toast">Widget pinned to home screen!</string>
     <string name="widget_pin_unsupported">Your launcher doesn\'t support automatic pinning. Please touch and hold your home screen, tap Widgets, and drag Hush Music onto your screen.</string>
+    <string name="widget_lyrics_label">Lời bài hát trực tiếp</string>
+    <string name="widget_lyrics_description">Thẻ phát nhạc nhỏ gọn hiển thị dòng lời đồng bộ và nút điều khiển.</string>
+    <string name="widget_wrap_label">Thống kê Hush Wrap</string>
+    <string name="widget_wrap_description">Số phút nghe hàng tháng, nghệ sĩ và bài hát hàng đầu trên màn hình.</string>
+    <string name="widget_quick_mix_label">Quick Mix &amp; Trộn</string>
+    <string name="widget_quick_mix_description">Phát ngẫu nhiên, Yêu thích và điều khiển phát nhạc.</string>
 </resources>

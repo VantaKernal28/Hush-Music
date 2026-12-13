@@ -1449,4 +1449,10 @@
     <string name="home_screen_widgets">Home Screen Widgets</string>
     <string name="widget_added_toast">Widget pinned to home screen!</string>
     <string name="widget_pin_unsupported">Your launcher doesn\'t support automatic pinning. Please touch and hold your home screen, tap Widgets, and drag Hush Music onto your screen.</string>
+    <string name="widget_lyrics_label">เนื้อเพลงสด</string>
+    <string name="widget_lyrics_description">การ์ดเล่นเพลงขนาดกะทัดรัดพร้อมเนื้อเพลงซิงค์สดและปุ่มควบคุม</string>
+    <string name="widget_wrap_label">สถิติ Hush Wrap</string>
+    <string name="widget_wrap_description">นาทีการฟังรายเดือน ศิลปินยอดนิยม และเพลงยอดนิยมบนหน้าจอหลัก</string>
+    <string name="widget_quick_mix_label">มิกซ์ด่วนและสุ่ม</string>
+    <string name="widget_quick_mix_description">สุ่มเพลง รายการโปรด และปุ่มควบคุมในการ์ดโทนสี</string>
 </resources>

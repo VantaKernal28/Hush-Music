@@ -1443,4 +1443,10 @@
     <string name="home_screen_widgets">Home Screen Widgets</string>
     <string name="widget_added_toast">Widget pinned to home screen!</string>
     <string name="widget_pin_unsupported">Your launcher doesn\'t support automatic pinning. Please touch and hold your home screen, tap Widgets, and drag Hush Music onto your screen.</string>
+    <string name="widget_lyrics_label">即時歌詞</string>
+    <string name="widget_lyrics_description">精巧播放器卡片，即時顯示目前同步歌詞與控制按鈕。</string>
+    <string name="widget_wrap_label">Hush Wrap 統計</string>
+    <string name="widget_wrap_description">在主畫面即時顯示本月聆聽分鐘數、熱門藝人與熱門歌曲。</string>
+    <string name="widget_quick_mix_label">快速混音與隨機</string>
+    <string name="widget_quick_mix_description">在色調卡片中整合隨機播放、收藏與播放控制。</string>
 </resources>

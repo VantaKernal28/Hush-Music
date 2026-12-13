@@ -1443,4 +1443,10 @@
     <string name="home_screen_widgets">Home Screen Widgets</string>
     <string name="widget_added_toast">Widget pinned to home screen!</string>
     <string name="widget_pin_unsupported">Your launcher doesn\'t support automatic pinning. Please touch and hold your home screen, tap Widgets, and drag Hush Music onto your screen.</string>
+    <string name="widget_lyrics_label">Lirik Langsung</string>
+    <string name="widget_lyrics_description">Kartu pemutar ringkas dengan baris lirik sinkron dan kontrol.</string>
+    <string name="widget_wrap_label">Statistik Hush Wrap</string>
+    <string name="widget_wrap_description">Menit dengar bulanan, artis teratas, dan lagu teratas langsung.</string>
+    <string name="widget_quick_mix_label">Quick Mix &amp; Acak</string>
+    <string name="widget_quick_mix_description">Acak, Favorit, dan kontrol pemutaran dalam kartu tonal.</string>
 </resources>

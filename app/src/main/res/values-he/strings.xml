@@ -1471,4 +1471,10 @@
     <string name="home_screen_widgets">Home Screen Widgets</string>
     <string name="widget_added_toast">Widget pinned to home screen!</string>
     <string name="widget_pin_unsupported">Your launcher doesn\'t support automatic pinning. Please touch and hold your home screen, tap Widgets, and drag Hush Music onto your screen.</string>
+    <string name="widget_lyrics_label">מילים בזמן אמת</string>
+    <string name="widget_lyrics_description">כרטיס נגן קומפקטי עם שורת המילים החיה ובקרי ניגון.</string>
+    <string name="widget_wrap_label">סטטיסטיקת Hush Wrap</string>
+    <string name="widget_wrap_description">דקות האזנה חודשיות, האמן המוביל והשיר המוביל במסך הבית.</string>
+    <string name="widget_quick_mix_label">Quick Mix וערבוב</string>
+    <string name="widget_quick_mix_description">ערבוב, מועדפים ובקרי ניגון בכרטיס טונאלי עשיר.</string>
 </resources>

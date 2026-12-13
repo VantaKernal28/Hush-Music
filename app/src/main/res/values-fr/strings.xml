@@ -1467,4 +1467,10 @@
     <string name="home_screen_widgets">Home Screen Widgets</string>
     <string name="widget_added_toast">Widget pinned to home screen!</string>
     <string name="widget_pin_unsupported">Your launcher doesn\'t support automatic pinning. Please touch and hold your home screen, tap Widgets, and drag Hush Music onto your screen.</string>
+    <string name="widget_lyrics_label">Paroles en direct</string>
+    <string name="widget_lyrics_description">Lecteur compact affichant les paroles synchronisées et les contrôles.</string>
+    <string name="widget_wrap_label">Statistiques Hush Wrap</string>
+    <string name="widget_wrap_description">Minutes écoutées du mois, meilleur artiste et meilleur titre.</string>
+    <string name="widget_quick_mix_label">Quick Mix &amp; Aléatoire</string>
+    <string name="widget_quick_mix_description">Lecture aléatoire, favoris et contrôles dans une carte tonale.</string>
 </resources>

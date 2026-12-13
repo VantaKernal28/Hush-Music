@@ -1444,4 +1444,10 @@
     <string name="home_screen_widgets">Home Screen Widgets</string>
     <string name="widget_added_toast">Widget pinned to home screen!</string>
     <string name="widget_pin_unsupported">Your launcher doesn\'t support automatic pinning. Please touch and hold your home screen, tap Widgets, and drag Hush Music onto your screen.</string>
+    <string name="widget_lyrics_label">ライブ歌詞</string>
+    <string name="widget_lyrics_description">リアルタイム同期歌詞と再生コントロールを表示するウィジェット。</string>
+    <string name="widget_wrap_label">Hush Wrap 統計</string>
+    <string name="widget_wrap_description">今月の再生時間、トップアーティスト、トップ曲をホームに表示。</string>
+    <string name="widget_quick_mix_label">クイックミックス</string>
+    <string name="widget_quick_mix_description">シャッフル、お気に入り、再生コントロールを1つのカードに。</string>
 </resources>

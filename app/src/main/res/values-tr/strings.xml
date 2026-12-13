@@ -1423,4 +1423,10 @@
     <string name="home_screen_widgets">Home Screen Widgets</string>
     <string name="widget_added_toast">Widget pinned to home screen!</string>
     <string name="widget_pin_unsupported">Your launcher doesn\'t support automatic pinning. Please touch and hold your home screen, tap Widgets, and drag Hush Music onto your screen.</string>
+    <string name="widget_lyrics_label">Canlı Şarkı Sözleri</string>
+    <string name="widget_lyrics_description">Canlı senkronize şarkı sözü satırı ve kontrolleri gösteren kart.</string>
+    <string name="widget_wrap_label">Hush Wrap İstatistikleri</string>
+    <string name="widget_wrap_description">Aylık dinleme dakikaları, en iyi sanatçı ve şarkı ana ekranda.</string>
+    <string name="widget_quick_mix_label">Hızlı Mix ve Karıştır</string>
+    <string name="widget_quick_mix_description">Karıştır, Favori ve çalma kontrolleri tonal kart içinde.</string>
 </resources>

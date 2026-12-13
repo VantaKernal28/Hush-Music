@@ -1469,4 +1469,10 @@
     <string name="home_screen_widgets">Home Screen Widgets</string>
     <string name="widget_added_toast">Widget pinned to home screen!</string>
     <string name="widget_pin_unsupported">Your launcher doesn\'t support automatic pinning. Please touch and hold your home screen, tap Widgets, and drag Hush Music onto your screen.</string>
+    <string name="widget_lyrics_label">लाइव लिरिक्स</string>
+    <string name="widget_lyrics_description">रीयल-टाइम लिरिक्स लाइन और प्लेबैक कंट्रोल के साथ कॉम्पैक्ट कार्ड।</string>
+    <string name="widget_wrap_label">Hush Wrap आँकड़े</string>
+    <string name="widget_wrap_description">होम स्क्रीन पर मासिक सुनने के मिनट, टॉप कलाकार और टॉप गाना।</string>
+    <string name="widget_quick_mix_label">Quick Mix और शफ़ल</string>
+    <string name="widget_quick_mix_description">शफ़ल, पसंदीदा और प्लेबैक कंट्रोल टोनल कार्ड में।</string>
 </resources>
