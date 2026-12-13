@@ -37,25 +37,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Terracotta-orange live tally and hardware accent used across Retro decks. */
-val RetroLiveOrange = Color(0xFFD95B26)
-
-/** Matte dark hardware chassis base used for Retro hardware framing. */
-val RetroChassisDark = Color(0xFF17181C)
-
-/** Warm linen hardware chassis used for Retro light mode. */
-val RetroChassisLight = Color(0xFFECEAE3)
-
-/** Tactile machined keycap fill for dark Retro controls. */
-val RetroKeyDark = Color(0xFF23262D)
-
-/** Tactile keycap fill for light Retro controls. */
-val RetroKeyLight = Color(0xFFE0DDD4)
-
 /**
  * Pure mode-derived typography, border, and surface specification so every screen
- * speaks a distinct visual dialect (Liquid Glass, Material 3 Expressive, or
- * Retro Vinyl & Reel Hardware) without scattered if-chains.
+ * speaks a distinct visual dialect (Liquid Glass or Material 3 Expressive)
+ * without scattered if-chains.
  */
 @Immutable
 data class HushModeChrome(
@@ -147,30 +132,6 @@ fun resolveHushModeChrome(
                 labelFontFamily = FontFamily.SansSerif,
                 dividerColor = outlineVariant.copy(alpha = 0.35f),
                 sectionTopSpacing = 24.dp,
-            )
-        }
-
-        UiStyleMode.RETRO_HARDWARE -> {
-            val fill = if (isDark) RetroChassisDark else RetroChassisLight
-            val elevated = if (isDark) RetroKeyDark else RetroKeyLight
-            val topBevel = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.72f)
-            val bottomBevel = if (isDark) Color.Black.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.16f)
-            HushModeChrome(
-                mode = mode,
-                isDark = isDark,
-                panelShape = RoundedCornerShape(12.dp),
-                chipShape = RoundedCornerShape(6.dp),
-                buttonShape = RoundedCornerShape(8.dp),
-                panelFill = fill,
-                elevatedFill = elevated,
-                rimBrush = Brush.verticalGradient(listOf(topBevel, bottomBevel)),
-                rimWidth = 1.dp,
-                accentColor = RetroLiveOrange,
-                onAccentColor = Color.White,
-                titleFontFamily = FontFamily.SansSerif,
-                labelFontFamily = FontFamily.Monospace,
-                dividerColor = if (isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.12f),
-                sectionTopSpacing = 20.dp,
             )
         }
     }
@@ -296,19 +257,16 @@ fun HushModeTag(
     val chrome = rememberHushModeChrome(uiMode)
     val scheme = MaterialTheme.colorScheme
     val container = when {
-        accent && uiMode.isRetro -> RetroLiveOrange.copy(alpha = 0.16f)
         accent && uiMode.isMaterial -> scheme.primaryContainer
         accent -> chrome.accentColor.copy(alpha = 0.18f)
         else -> chrome.elevatedFill
     }
     val content = when {
-        accent && uiMode.isRetro -> RetroLiveOrange
         accent && uiMode.isMaterial -> scheme.onPrimaryContainer
         accent -> chrome.accentColor
         else -> scheme.onSurfaceVariant
     }
     val borderColor = when {
-        accent && uiMode.isRetro -> RetroLiveOrange.copy(alpha = 0.48f)
         uiMode.isGlass -> Color.White.copy(alpha = if (chrome.isDark) 0.18f else 0.55f)
         else -> scheme.outlineVariant.copy(alpha = 0.35f)
     }
@@ -322,11 +280,11 @@ fun HushModeTag(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = if (uiMode.isRetro) label.uppercase() else label,
+            text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = chrome.labelFontFamily,
-                fontWeight = if (uiMode.isRetro) FontWeight.Bold else FontWeight.SemiBold,
-                letterSpacing = if (uiMode.isRetro) 1.0.sp else 0.15.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.15.sp,
             ),
             color = content,
             maxLines = 1,
@@ -349,7 +307,6 @@ fun HushModeActionPill(
     val chrome = rememberHushModeChrome(uiMode)
     val scheme = MaterialTheme.colorScheme
     val container = when {
-        primary && uiMode.isRetro -> RetroLiveOrange
         primary && uiMode.isMaterial -> scheme.primary
         primary -> chrome.accentColor
         else -> chrome.elevatedFill
@@ -381,11 +338,11 @@ fun HushModeActionPill(
         )
         Spacer(Modifier.width(7.dp))
         Text(
-            text = if (uiMode.isRetro) label.uppercase() else label,
+            text = label,
             style = MaterialTheme.typography.labelLarge.copy(
-                fontFamily = if (uiMode.isRetro) FontFamily.Monospace else chrome.titleFontFamily,
+                fontFamily = chrome.titleFontFamily,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = if (uiMode.isRetro) 0.9.sp else 0.sp,
+                letterSpacing = 0.sp,
             ),
             color = ink.copy(alpha = if (enabled) 1f else 0.5f),
             maxLines = 1,
@@ -394,11 +351,11 @@ fun HushModeActionPill(
     }
 }
 
-/** Compact screen title header differentiating Liquid Glass, M3E, and Retro Vinyl & Reel dials. */
+/** Compact screen title header differentiating Liquid Glass and Material 3 Expressive. */
 @Composable
 fun HushCompactHeaderRow(
     title: String,
-    retroTag: String,
+    retroTag: String = "",
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -411,42 +368,16 @@ fun HushCompactHeaderRow(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            if (uiMode.isRetro) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(RetroLiveOrange),
-                    )
-                    Text(
-                        text = retroTag.uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.4.sp,
-                        ),
-                        color = RetroLiveOrange,
-                        maxLines = 1,
-                    )
-                }
-                Spacer(Modifier.height(2.dp))
-            }
             Text(
                 text = title,
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontWeight = when (uiMode) {
                         UiStyleMode.LIQUID_GLASS -> FontWeight.Bold
                         UiStyleMode.MATERIAL_EXPRESSIVE -> FontWeight.ExtraBold
-                        UiStyleMode.RETRO_HARDWARE -> FontWeight.Bold
                     },
                     letterSpacing = when (uiMode) {
                         UiStyleMode.LIQUID_GLASS -> (-0.6).sp
                         UiStyleMode.MATERIAL_EXPRESSIVE -> (-0.8).sp
-                        UiStyleMode.RETRO_HARDWARE -> (-0.3).sp
                     },
                 ),
                 color = scheme.onBackground,
@@ -469,7 +400,7 @@ fun HushModeDivider(
     val chrome = rememberHushModeChrome()
     HorizontalDivider(
         modifier = modifier,
-        thickness = if (chrome.mode.isRetro) 0.75.dp else 0.5.dp,
+        thickness = 0.5.dp,
         color = chrome.dividerColor,
     )
 }

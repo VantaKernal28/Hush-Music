@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cached
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
@@ -511,10 +512,9 @@ fun CompactTrackRow(
 ) {
     val uiMode = currentUiStyleMode()
     val tokens = rememberHushModeTokens(uiMode)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val isM3E = uiMode.isMaterial
-    val isRetro = uiMode.isRetro
     val trackShape = when (uiMode) {
-        UiStyleMode.RETRO_HARDWARE -> tokens.cardInnerShape
         UiStyleMode.MATERIAL_EXPRESSIVE -> RoundedCornerShape(16.dp)
         UiStyleMode.LIQUID_GLASS -> RoundedCornerShape(10.dp)
     }
@@ -523,33 +523,28 @@ fun CompactTrackRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(
-                when {
-                    isRetro -> Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f) else Color.Transparent,
-                        )
-                        .border(
-                            width = if (isCurrent) 1.dp else 0.dp,
-                            color = if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else Color.Transparent,
-                            shape = RoundedCornerShape(10.dp),
-                        )
-                    isM3E -> Modifier
+                if (isM3E) {
+                    Modifier
                         .clip(RoundedCornerShape(18.dp))
                         .background(
-                            if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f) else Color.Transparent,
+                            if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f) else Color.Transparent,
                         )
-                    else -> Modifier
+                } else {
+                    Modifier
                         .clip(RoundedCornerShape(14.dp))
                         .background(
-                            if (isCurrent) Color.White.copy(alpha = 0.08f) else Color.Transparent,
+                            if (isCurrent) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.11f)
+                            } else {
+                                Color.Transparent
+                            },
                         )
                 },
             )
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
             .padding(
-                horizontal = if ((isM3E || isRetro) && isCurrent) 8.dp else 0.dp,
+                horizontal = if (isCurrent) 8.dp else 0.dp,
                 vertical = if (isM3E) 6.dp else 4.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
@@ -662,7 +657,6 @@ private fun RecentQuickGrid(
                                 shape = tileShape,
                                 fillColor = when (uiMode) {
                                     UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                    UiStyleMode.RETRO_HARDWARE -> MaterialTheme.colorScheme.surfaceContainer
                                     UiStyleMode.LIQUID_GLASS -> tokens.containerColor
                                 },
                             ),
@@ -760,25 +754,33 @@ private fun HomeTitle(
     when (uiMode) {
         UiStyleMode.MATERIAL_EXPRESSIVE -> {
             val bentoShape = remember { SquircleShape(28.dp) }
-            val shuffleShape = remember { RoundedCornerShape(18.dp) }
+            val playPillShape = remember { CircleShape }
+            val shuffleShape = remember { RoundedCornerShape(16.dp) }
             val heroArtShape = remember { SquircleShape(22.dp) }
+            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            val heroBackdrop = Brush.linearGradient(
+                listOf(
+                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.36f else 0.48f),
+                ),
+            )
             Column(
                 modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
             ) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
 
-                // Clean Material 3 Expressive Bento Block (no spinning flower/clover slop)
+                // Rhythm-inspired Material 3 Expressive Bento Mix Card
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(bentoShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .background(heroBackdrop)
                         .border(
                             1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
                             bentoShape,
                         )
-                        .padding(20.dp),
+                        .padding(18.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -789,54 +791,98 @@ private fun HomeTitle(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text(
-                                text = "Your",
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.5).sp,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "Mix",
-                                style = MaterialTheme.typography.displayMedium.copy(
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = (-1).sp,
-                                ),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "Today's Mix for you",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(16.dp))
                             Box(
                                 modifier = Modifier
-                                    .size(width = 68.dp, height = 46.dp)
-                                    .clip(shuffleShape)
-                                    .background(MaterialTheme.colorScheme.primary)
-                                    .expressiveClickable { (onShuffleMix ?: onHeroMixClick)?.invoke() },
-                                contentAlignment = Alignment.Center,
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.14f))
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Shuffle,
-                                    contentDescription = "Shuffle",
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(22.dp),
+                                Text(
+                                    text = "FOR YOU",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.8.sp,
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = fullGreeting,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.4).sp,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Today's mix curated for you",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(42.dp)
+                                        .clip(playPillShape)
+                                        .background(MaterialTheme.colorScheme.primary)
+                                        .expressiveClickable { (onHeroMixClick ?: onShuffleMix)?.invoke() }
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PlayArrow,
+                                            contentDescription = "Play Mix",
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(19.dp),
+                                        )
+                                        Text(
+                                            text = "Play Mix",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(shuffleShape)
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), shuffleShape)
+                                        .expressiveClickable { (onShuffleMix ?: onHeroMixClick)?.invoke() },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Shuffle,
+                                        contentDescription = "Shuffle",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                }
                             }
                         }
 
-                        Spacer(Modifier.width(16.dp))
+                        Spacer(Modifier.width(14.dp))
 
                         Box(
                             modifier = Modifier
-                                .size(110.dp)
+                                .size(104.dp)
                                 .clip(heroArtShape)
                                 .background(MaterialTheme.colorScheme.primaryContainer)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f), heroArtShape)
+                                .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), heroArtShape)
                                 .expressiveClickable { onHeroMixClick?.invoke() },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -853,7 +899,7 @@ private fun HomeTitle(
                                     imageVector = Icons.Rounded.LibraryMusic,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(44.dp),
+                                    modifier = Modifier.size(42.dp),
                                 )
                             }
                         }
@@ -913,129 +959,63 @@ private fun HomeTitle(
                 }
             }
         }
-        UiStyleMode.RETRO_HARDWARE -> {
+        UiStyleMode.LIQUID_GLASS -> {
             val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-            val bezel = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.14f)
-            val keySurface = if (isDark) Color(0xFF232428) else Color(0xFFEBE5DA)
-            val retroAccent = Color(0xFFD95B26)
+            val glassFill = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFEEEFF6)
+            val glassRim = Brush.verticalGradient(
+                listOf(
+                    if (isDark) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.12f),
+                    if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.05f),
+                ),
+            )
             Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(keySurface)
-                        .border(1.dp, bezel, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(bottom = if (categories.size > 1) 12.dp else 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(retroAccent),
-                            )
-                            Text(
-                                text = "ANALOG CATALOG",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.1.sp,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = fullGreeting,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (!heroArtworkUri.isNullOrBlank()) {
-                        Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = fullGreeting,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.5).sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (onShuffleMix != null || onHeroMixClick != null) {
+                        Spacer(Modifier.width(10.dp))
                         Box(
                             modifier = Modifier
-                                .size(54.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(1.dp, bezel, RoundedCornerShape(8.dp))
-                                .clickable { (onHeroMixClick ?: onShuffleMix)?.invoke() },
+                                .clip(CircleShape)
+                                .background(glassFill, CircleShape)
+                                .border(0.75.dp, glassRim, CircleShape)
+                                .clickable { (onShuffleMix ?: onHeroMixClick)?.invoke() }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                         ) {
-                            AsyncImage(
-                                model = heroArtworkUri,
-                                contentDescription = "Catalog Sleeve",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                }
-
-                if (categories.size > 1) {
-                    Spacer(Modifier.height(10.dp))
-                    LazyRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(categories) { category ->
-                            val active = selectedCategory == category
-                            val keyShape = RoundedCornerShape(8.dp)
                             Row(
-                                modifier = Modifier
-                                    .clip(keyShape)
-                                    .background(if (active) retroAccent else keySurface)
-                                    .border(1.dp, if (active) retroAccent else bezel, keyShape)
-                                    .clickable { onCategorySelected(category) }
-                                    .padding(horizontal = 13.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Shuffle,
+                                    contentDescription = "Quick Shuffle",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp),
+                                )
                                 Text(
-                                    text = category.label.uppercase(Locale.ROOT),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.6.sp,
-                                    ),
-                                    color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    softWrap = false,
+                                    text = "Shuffle",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onBackground,
                                 )
                             }
                         }
                     }
                 }
-            }
-        }
-        UiStyleMode.LIQUID_GLASS -> {
-            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-            val glassFill = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
-            val glassRim = Brush.verticalGradient(
-                listOf(
-                    if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.85f),
-                    if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.08f),
-                ),
-            )
-            Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp)) {
-                Text(
-                    text = fullGreeting,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(bottom = if (categories.size > 1) 12.dp else 6.dp),
-                )
 
                 if (categories.size > 1) {
                     LazyRow(
@@ -1104,10 +1084,6 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
             Text(
                 text = displayTitle,
                 style = when (uiMode) {
-                    UiStyleMode.RETRO_HARDWARE -> MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.2.sp,
-                    )
                     UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = (-0.3).sp,
@@ -1122,15 +1098,8 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
             )
             if (displaySubtitle.isNotBlank()) {
                 Text(
-                    text = if (uiMode.isRetro) displaySubtitle.uppercase(Locale.ROOT) else displaySubtitle,
-                    style = if (uiMode.isRetro) {
-                        MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            letterSpacing = 0.8.sp,
-                        )
-                    } else {
-                        MaterialTheme.typography.bodyMedium
-                    },
+                    text = displaySubtitle,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1141,7 +1110,7 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
             Text(
                 text = stringResource(Res.string.show_all),
                 style = MaterialTheme.typography.titleSmall,
-                color = if (uiMode.isRetro) Color(0xFFD95B26) else MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clickable(onClick = onShowAll)
                     .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
@@ -1480,20 +1449,50 @@ internal fun NewShelfCard(
     /** A full-colour mark drawn in place of [icon], for a card that stands for a brand. */
     logo: DrawableResource? = null,
 ) {
+    val uiMode = currentUiStyleMode()
+    val tokens = rememberHushModeTokens(uiMode)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val artShape = tokens.cardInnerShape
+    val artBg = when {
+        uiMode.isMaterial -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.35f else 0.55f)
+        isDark -> Color.White.copy(alpha = 0.08f)
+        else -> Color(0xFFF0F2FA)
+    }
+
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .then(
+                if (uiMode.isMaterial) Modifier.expressiveClickable(onClick = onClick)
+                else Modifier.clickable(onClick = onClick),
+            )
+            .then(
+                if (uiMode.isMaterial) {
+                    Modifier
+                        .hushSurfaceCard(
+                            tokens = tokens,
+                            shape = tokens.cardOuterShape,
+                            fillColor = tokens.containerColor,
+                        )
+                        .padding(8.dp)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .clip(artShape)
+                .background(artBg)
+                .border(
+                    width = 0.8.dp,
+                    color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f),
+                    shape = artShape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (logo != null) {
-                // The mark is a disc with the bars cut out, so tinting it
-                // leaves the bars clear: white on dark, black on light.
                 Icon(
                     painter = painterResource(logo),
                     contentDescription = null,
@@ -1528,32 +1527,52 @@ internal fun NewShelfCard(
 }
 
 /**
- * A device-folder card: mesh gradient in the folder's colours with its glyph
- * on top. One composable for local music, WebDAV and SMB rather than three
- * copies of the same box.
+ * A device-folder or uploaded-media tile: light/dark adaptive gradient card with a
+ * centered glass/tonal medallion and glyph so folders look crisp in both Light & Dark modes.
  */
 @Composable
-private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector) {
-    val palette = remember { MeshPalette(colors) }
+private fun ServiceCard(
+    darkColors: List<Color>,
+    lightColors: List<Color>,
+    icon: ImageVector,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(14.dp),
+) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val colors = if (isDark) darkColors else lightColors
+    val medallionBg = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.78f)
+    val iconTint = if (isDark) Color.White else Color(0xFF141824)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(shape)
+            .background(Brush.linearGradient(colors))
+            .border(
+                width = 0.85.dp,
+                color = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f),
+                shape = shape,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        MeshGradientBackground(
-            palette = palette,
-            trackKey = trackKey,
-            continuous = true,
-            blurRadius = 24.dp,
-        )
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(40.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(medallionBg)
+                .border(
+                    width = 0.75.dp,
+                    color = if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.08f),
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(28.dp),
+            )
+        }
     }
 }
 
@@ -1571,18 +1590,12 @@ internal fun ShelfCard(
 ) {
     val uiMode = currentUiStyleMode()
     val tokens = rememberHushModeTokens(uiMode)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val isM3E = uiMode.isMaterial
 
     val outerShape = tokens.cardOuterShape
     val cardShape = tokens.cardInnerShape
     val cardContainerModifier = when (uiMode) {
-        UiStyleMode.RETRO_HARDWARE -> Modifier
-            .hushSurfaceCard(
-                tokens = tokens,
-                shape = outerShape,
-                fillColor = MaterialTheme.colorScheme.surfaceContainer,
-            )
-            .padding(8.dp)
         UiStyleMode.MATERIAL_EXPRESSIVE -> Modifier
             .hushSurfaceCard(
                 tokens = tokens,
@@ -1605,55 +1618,49 @@ internal fun ShelfCard(
             .then(cardContainerModifier),
     ) {
         when (item.browseId) {
-            "local:downloads" -> {
-                val palette = remember { MeshPalette(listOf(Color(0xFF1E3C72), Color(0xFF2A5298))) }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(cardShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    MeshGradientBackground(
-                        palette = palette,
-                        trackKey = "local:downloads",
-                        continuous = true,
-                        blurRadius = 24.dp,
-                    )
-                    Icon(
-                        imageVector = BitChordIcons.Download,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(40.dp),
-                    )
-                }
-            }
+            "local:downloads" -> ServiceCard(
+                darkColors = listOf(Color(0xFF1E3C72), Color(0xFF2A5298)),
+                lightColors = listOf(Color(0xFFDCE8FF), Color(0xFFBBD3FF)),
+                icon = BitChordIcons.Download,
+                shape = cardShape,
+            )
             "local:all" -> ServiceCard(
-                colors = listOf(Color(0xFF134E5E), Color(0xFF71B280)),
-                trackKey = "local:all",
+                darkColors = listOf(Color(0xFF134E5E), Color(0xFF3E8E7E)),
+                lightColors = listOf(Color(0xFFD2F4EA), Color(0xFFA8E6CF)),
                 icon = Icons.Rounded.LibraryMusic,
+                shape = cardShape,
             )
             "local:cache" -> ServiceCard(
-                colors = listOf(Color(0xFF42275A), Color(0xFF734B6D)),
-                trackKey = "local:cache",
+                darkColors = listOf(Color(0xFF42275A), Color(0xFF734B6D)),
+                lightColors = listOf(Color(0xFFF3E2FF), Color(0xFFE0C3FC)),
                 icon = Icons.Rounded.Cached,
+                shape = cardShape,
             )
             "local:webdav" -> ServiceCard(
-                colors = listOf(Color(0xFF3A1C71), Color(0xFFD76D77)),
-                trackKey = "local:webdav",
+                darkColors = listOf(Color(0xFF3A1C71), Color(0xFF9C4D82)),
+                lightColors = listOf(Color(0xFFFFE1EE), Color(0xFFF6C2DC)),
                 icon = Icons.Rounded.Folder,
+                shape = cardShape,
             )
             "local:smb" -> ServiceCard(
-                colors = listOf(Color(0xFF0F2027), Color(0xFF2C5364)),
-                trackKey = "local:smb",
+                darkColors = listOf(Color(0xFF142D4C), Color(0xFF385170)),
+                lightColors = listOf(Color(0xFFE0EEFF), Color(0xFFC4DCF8)),
                 icon = Icons.Rounded.Storage,
+                shape = cardShape,
             )
             else -> {
+                val isUploaded = remember(item.title, item.subtitle, item.browseId) {
+                    item.title.contains("upload", ignoreCase = true) ||
+                        item.subtitle?.contains("upload", ignoreCase = true) == true ||
+                        item.browseId?.contains("upload", ignoreCase = true) == true
+                }
                 var artFailed by remember(item.thumbnailUrl) { mutableStateOf(false) }
-                val fallbackBg = if (isM3E) {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
+                val fallbackBg = when {
+                    isUploaded && isDark -> Color(0xFF1A2A3E)
+                    isUploaded -> Color(0xFFE4F0FF)
+                    isM3E -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    isDark -> Color(0xFF20222C)
+                    else -> Color(0xFFEEEFF6)
                 }
                 Box(
                     modifier = Modifier
@@ -1661,14 +1668,18 @@ internal fun ShelfCard(
                         .aspectRatio(1f)
                         .clip(cardShape)
                         .background(fallbackBg)
-                        .thumbnailBorder(cardShape),
+                        .border(
+                            width = 0.75.dp,
+                            color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f),
+                            shape = cardShape,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (item.thumbnailUrl.isNullOrBlank() || artFailed) {
                         Icon(
-                            imageVector = Icons.Rounded.LibraryMusic,
+                            imageVector = if (isUploaded) Icons.Rounded.CloudUpload else Icons.Rounded.LibraryMusic,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            tint = if (isDark) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(34.dp),
                         )
                     }

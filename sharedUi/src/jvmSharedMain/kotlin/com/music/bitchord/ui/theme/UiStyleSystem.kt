@@ -16,40 +16,29 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.ui.LocalMaterialUiMode
-import com.music.bitchord.ui.LocalRetroMode
 import com.music.bitchord.ui.components.expressive.SquircleShape
 
 /**
- * The three mutually exclusive visual modes across Hush Music.
- * Resolving from a single precedence rule prevents conflicting boolean combinations
- * from leaking across screens.
+ * The two mutually exclusive visual modes across Hush Music.
  */
 enum class UiStyleMode {
     LIQUID_GLASS,
     MATERIAL_EXPRESSIVE,
-    RETRO_HARDWARE,
     ;
 
     val isGlass: Boolean get() = this == LIQUID_GLASS
     val isMaterial: Boolean get() = this == MATERIAL_EXPRESSIVE
-    val isRetro: Boolean get() = this == RETRO_HARDWARE
 
     companion object {
-        fun resolve(materialUiMode: Boolean, retroMode: Boolean): UiStyleMode = when {
-            retroMode -> RETRO_HARDWARE
-            materialUiMode -> MATERIAL_EXPRESSIVE
-            else -> LIQUID_GLASS
-        }
+        fun resolve(materialUiMode: Boolean): UiStyleMode =
+            if (materialUiMode) MATERIAL_EXPRESSIVE else LIQUID_GLASS
     }
 }
 
 @Composable
 @ReadOnlyComposable
 fun currentUiStyleMode(): UiStyleMode =
-    UiStyleMode.resolve(
-        materialUiMode = LocalMaterialUiMode.current,
-        retroMode = LocalRetroMode.current,
-    )
+    UiStyleMode.resolve(materialUiMode = LocalMaterialUiMode.current)
 
 /** Mode-specific geometry and surface tokens behind one small interface. */
 @Immutable
@@ -74,23 +63,6 @@ fun resolveHushModeTokens(
     outlineVariant: Color,
     surfaceContainer: Color = surfaceContainerHigh,
 ): HushModeTokens = when (mode) {
-    UiStyleMode.RETRO_HARDWARE -> HushModeTokens(
-        mode = mode,
-        isDark = isDark,
-        cardOuterShape = RoundedCornerShape(12.dp),
-        cardInnerShape = RoundedCornerShape(7.dp),
-        quickTileShape = RoundedCornerShape(9.dp),
-        rowShape = RoundedCornerShape(10.dp),
-        videoShape = RoundedCornerShape(10.dp),
-        containerColor = surfaceContainer,
-        borderBrush = Brush.verticalGradient(
-            listOf(
-                if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.14f),
-                if (isDark) Color.Black.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.08f),
-            ),
-        ),
-        borderWidth = 1.dp,
-    )
     UiStyleMode.MATERIAL_EXPRESSIVE -> HushModeTokens(
         mode = mode,
         isDark = isDark,
@@ -161,19 +133,14 @@ fun Modifier.hushSurfaceCard(
 fun contrastInkFor(container: Color): Color =
     if (container.luminance() > 0.48f) Color(0xFF141418) else Color.White
 
-/** Returns true when a surface shape uses hard hardware chamfers rather than soft organic curves. */
-fun UiStyleMode.usesMachinedHardwareCorners(): Boolean = isRetro
-
 /** Preferred corner radius in dp for standard album/track sleeves in [this] UI mode. */
 fun UiStyleMode.artworkCornerDp(): Dp = when (this) {
     UiStyleMode.LIQUID_GLASS -> 14.dp
     UiStyleMode.MATERIAL_EXPRESSIVE -> 18.dp
-    UiStyleMode.RETRO_HARDWARE -> 8.dp
 }
 
 /** Preferred corner radius in dp for primary feature cards in [this] UI mode. */
 fun UiStyleMode.featureCardCornerDp(): Dp = when (this) {
     UiStyleMode.LIQUID_GLASS -> 22.dp
     UiStyleMode.MATERIAL_EXPRESSIVE -> 26.dp
-    UiStyleMode.RETRO_HARDWARE -> 12.dp
 }

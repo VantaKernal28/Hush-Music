@@ -38,6 +38,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -120,7 +122,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import com.music.bitchord.ui.components.IosSwitch
-import com.music.bitchord.ui.components.expressive.M3EShapes
+import com.music.bitchord.ui.components.expressive.SquircleShape
 import com.music.bitchord.ui.components.expressive.expressiveClickable
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -260,7 +262,6 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var showAboutSheet by rememberSaveable { mutableStateOf(false) }
-    var showShapesSheet by rememberSaveable { mutableStateOf(false) }
     var showPlayerSheet by rememberSaveable { mutableStateOf(false) }
     var showMiniPlayerSheet by rememberSaveable { mutableStateOf(false) }
     var showLiquidGlassSheet by rememberSaveable { mutableStateOf(false) }
@@ -286,7 +287,6 @@ fun SettingsScreen(
 
     val activeSubSheet = when {
         showAboutSheet -> "ABOUT"
-        showShapesSheet -> "SHAPES"
         showPlayerSheet -> "PLAYER"
         showMiniPlayerSheet -> "MINI_PLAYER"
         showLiquidGlassSheet -> "LIQUID_GLASS"
@@ -297,7 +297,6 @@ fun SettingsScreen(
     if (activeSubSheet != "MAIN") {
         BackHandler {
             showAboutSheet = false
-            showShapesSheet = false
             showPlayerSheet = false
             showMiniPlayerSheet = false
             showLiquidGlassSheet = false
@@ -343,7 +342,6 @@ fun SettingsScreen(
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val materialUiMode by AppSettings.materialUiMode.collectAsStateWithLifecycle()
-    val retroMode by AppSettings.retroMode.collectAsStateWithLifecycle()
     val liveSongColorGradient by AppSettings.liveSongColorGradient.collectAsStateWithLifecycle()
     val m3eNavBarWidth by AppSettings.m3eNavBarWidth.collectAsStateWithLifecycle()
     val m3eNavBarHeight by AppSettings.m3eNavBarHeight.collectAsStateWithLifecycle()
@@ -585,13 +583,6 @@ fun SettingsScreen(
                     contentPadding = contentPadding,
                 )
             }
-            "SHAPES" -> {
-                ExpressiveShapesSheet(
-                    onBack = { showShapesSheet = false },
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding,
-                )
-            }
             "PLAYER" -> {
                 PlayerCustomizationSheet(
                     onBack = { showPlayerSheet = false },
@@ -629,7 +620,6 @@ fun SettingsScreen(
             .padding(contentPadding),
     ) {
         val currentUserName by AppSettings.userName.collectAsStateWithLifecycle()
-        val expressiveAlbumArtShape by AppSettings.expressiveAlbumArtShape.collectAsStateWithLifecycle()
 
         if (materialUiMode) {
             // Distinct Material 3 Expressive Display Header
@@ -766,9 +756,7 @@ fun SettingsScreen(
 
                 if (materialUiMode) {
                     // Tonal M3E Profile & Mode Bento Hero Card
-                    val heroAvatarShape = remember(expressiveAlbumArtShape) {
-                        M3EShapes.fromName(expressiveAlbumArtShape)
-                    }
+                    val heroAvatarShape = SquircleShape(22.dp)
                     Surface(
                         shape = RoundedCornerShape(28.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -867,34 +855,11 @@ fun SettingsScreen(
                                             color = MaterialTheme.colorScheme.primaryContainer,
                                         ) {
                                             Text(
-                                                text = "Material UI · M3E",
+                                                text = "Material 3 Expressive",
                                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                             )
-                                        }
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.secondaryContainer,
-                                            modifier = Modifier.clickable { showShapesSheet = true },
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Draw,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                    modifier = Modifier.size(12.dp),
-                                                )
-                                                Text(
-                                                    text = "Shapes",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                )
-                                            }
                                         }
                                     }
                                 }
@@ -1131,7 +1096,6 @@ fun SettingsScreen(
             if (!searching) {
                 SettingsCategoryList(
                     onOpen = onOpenSection,
-                    onOpenShapes = { showShapesSheet = true },
                     onOpenPlayer = { showPlayerSheet = true },
                     onOpenMiniPlayer = { showMiniPlayerSheet = true },
                     onOpenAbout = { showAboutSheet = true },
@@ -1627,49 +1591,50 @@ fun SettingsScreen(
                     title = accentColorTitle,
                     subtitle = HushAccents.find { it.id == currentAccent }?.name ?: "Coral Sunset",
                 )
-                Column(
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                        .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    val rows = HushAccents.chunked((HushAccents.size + 1) / 2)
-                    rows.forEach { rowSwatches ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            rowSwatches.forEach { swatch ->
-                                val selected = swatch.id == currentAccent
-                                val swatchColor = if (swatch.isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                    dynamicDarkColorScheme(context).primary
-                                } else swatch.primary
+                    HushAccents.forEach { swatch ->
+                        val selected = swatch.id == currentAccent
+                        val swatchColor = if (swatch.isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            dynamicDarkColorScheme(context).primary
+                        } else swatch.primary
+                        val ringColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+                            Color.White
+                        } else {
+                            Color(0xFF141418)
+                        }
 
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(swatchColor)
-                                        .then(
-                                            if (selected) {
-                                                Modifier.border(2.5.dp, Color.White, CircleShape)
-                                            } else {
-                                                Modifier.border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
-                                            }
-                                        )
-                                        .clickable {
-                                            AppSettings.setThemeAccent(swatch.id)
-                                            com.music.bitchord.wear.WearBridge.syncTheme(context)
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(swatchColor)
+                                .then(
                                     if (selected) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = stringResource(R.string.selected),
-                                            tint = if (swatchColor.luminance() > 0.5f) Color.Black else Color.White,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                }
+                                        Modifier.border(2.5.dp, ringColor, CircleShape)
+                                    } else {
+                                        Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), CircleShape)
+                                    },
+                                )
+                                .clickable {
+                                    AppSettings.setThemeAccent(swatch.id)
+                                    com.music.bitchord.wear.WearBridge.syncTheme(context)
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = stringResource(R.string.selected),
+                                    tint = if (swatchColor.luminance() > 0.5f) Color.Black else Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                         }
                     }
@@ -1780,55 +1745,33 @@ fun SettingsScreen(
                 )
             }
             val materialUiModeTitle = "Interface Style"
-            row(materialUiModeTitle, "material", "m3", "retro", "cassette", "toggle", "pill", "squircle", "tab", "hush", "classic", "style") {
-                Column(
+            row(materialUiModeTitle, "material", "m3", "glass", "liquid", "pill", "squircle", "style") {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = ROW_INSET, vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(horizontal = ROW_INSET, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        UiStyleOptionCard(
-                            title = "Liquid Glass",
-                            badge = "GLASS",
-                            description = "",
-                            iconRes = R.drawable.ic_logo,
-                            selected = !materialUiMode && !retroMode,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                AppSettings.setRetroMode(false)
-                                AppSettings.setMaterialUiMode(false)
-                                com.music.bitchord.wear.WearBridge.syncTheme(context)
-                            },
-                        )
-
-                        UiStyleOptionCard(
-                            title = "Material 3",
-                            badge = "M3E",
-                            description = "",
-                            iconRes = R.drawable.ic_logo,
-                            selected = materialUiMode && !retroMode,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                AppSettings.setRetroMode(false)
-                                AppSettings.setMaterialUiMode(true)
-                                com.music.bitchord.wear.WearBridge.syncTheme(context)
-                            },
-                        )
-                    }
                     UiStyleOptionCard(
-                        title = "Retro Hardware",
-                        badge = "VINYL & REEL",
-                        description = "",
+                        title = "Liquid Glass",
+                        badge = "GLASS",
                         iconRes = R.drawable.ic_logo,
-                        selected = retroMode,
-                        modifier = Modifier.fillMaxWidth(),
+                        selected = !materialUiMode,
+                        modifier = Modifier.weight(1f),
                         onClick = {
                             AppSettings.setMaterialUiMode(false)
-                            AppSettings.setRetroMode(true)
+                            com.music.bitchord.wear.WearBridge.syncTheme(context)
+                        },
+                    )
+
+                    UiStyleOptionCard(
+                        title = "Material 3",
+                        badge = "M3E",
+                        iconRes = R.drawable.ic_logo,
+                        selected = materialUiMode,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            AppSettings.setMaterialUiMode(true)
                             com.music.bitchord.wear.WearBridge.syncTheme(context)
                         },
                     )
@@ -1848,11 +1791,11 @@ fun SettingsScreen(
                     onClick = { AppSettings.setLiveSongColorGradient(!liveSongColorGradient) },
                 )
             }
-            val expressiveUiTitle = "Material 3 Expressive UI"
-            row(expressiveUiTitle, "expressive", "m3e", "spring", "wavy", "morph") {
+            val expressiveMotionTitle = "Expressive Spring Motion"
+            row(expressiveMotionTitle, "expressive", "m3e", "spring", "wavy", "morph") {
                 SettingsRow(
                     icon = SfIcons.AutoAwesome,
-                    title = expressiveUiTitle,
+                    title = expressiveMotionTitle,
                     trailing = {
                         IosSwitch(
                             checked = expressiveUiEnabled,
@@ -1863,11 +1806,11 @@ fun SettingsScreen(
                 )
             }
             val homeScreenWidgetsTitle = "Home Screen Widgets"
-            row(homeScreenWidgetsTitle, "widget", "widgets", "cassette", "retro", "material", "home screen", "preview") {
+            row(homeScreenWidgetsTitle, "widget", "widgets", "material", "glass", "lyrics", "stats", "home screen", "preview") {
                 SettingsRow(
                     icon = SfIcons.Apps,
                     title = homeScreenWidgetsTitle,
-                    subtitle = "Vinyl Deck, Material 3 Expressive & Classic widgets",
+                    subtitle = "Material 3, Liquid Glass, Lyrics, Stats & Pill widgets",
                     onClick = { showWidgetsSheet = true },
                 )
             }
@@ -1949,7 +1892,7 @@ fun SettingsScreen(
                     onClick = { AppSettings.setProgressiveBlur(!progressiveBlur) },
                 )
             }
-            if (!materialUiMode && !retroMode && liquidGlassSupported) {
+            if (!materialUiMode && liquidGlassSupported) {
                 val liquidGlassTitle = "Liquid Glass"
                 row(liquidGlassTitle, "glass", "liquid", "refraction", "blur", "appearance", "effects") {
                     SettingsRow(
@@ -2015,6 +1958,7 @@ fun SettingsScreen(
                     title = playerThemeTitle,
                     subtitle = playerTheme.description(),
                 )
+                Spacer(Modifier.height(6.dp))
                 SegmentedControl(
                     options = PlayerTheme.entries.map { it.localizedLabel() },
                     selectedIndex = PlayerTheme.entries.indexOf(playerTheme),
@@ -3737,14 +3681,12 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
 @Composable
 private fun SettingsCategoryList(
     onOpen: (SettingsCategory) -> Unit,
-    onOpenShapes: () -> Unit = {},
     onOpenPlayer: () -> Unit = {},
     onOpenMiniPlayer: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenTipsAndTricks: () -> Unit = {},
     onRestartTutorial: () -> Unit = {},
 ) {
-    // Unified clean categorized hierarchy matching 20366.jpg & 20386.jpg (Zero Subtitles)
     // 1. Look & Feel
     SettingsGroup(header = "Look & Feel", topSpacing = 10.dp) {
         SettingsRow(
@@ -3752,13 +3694,6 @@ private fun SettingsCategoryList(
             iconBadgeColor = Color(0xFFC084FC),
             title = "Theme",
             onClick = { onOpen(SettingsCategory.APPEARANCE) },
-        )
-        RowDivider()
-        SettingsRow(
-            icon = Icons.Rounded.Draw,
-            iconBadgeColor = Color(0xFFF472B6),
-            title = "Shapes",
-            onClick = onOpenShapes,
         )
         RowDivider()
         SettingsRow(

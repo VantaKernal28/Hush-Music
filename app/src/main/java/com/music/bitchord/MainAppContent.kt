@@ -122,8 +122,6 @@ import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.music.bitchord.ui.components.expressive.ExpressiveMiniPlayer
 import com.music.bitchord.ui.components.expressive.ExpressiveNavBar
-import com.music.bitchord.ui.components.retro.RetroMiniPlayer
-import com.music.bitchord.ui.components.retro.RetroNavBar
 import com.music.bitchord.ui.theme.UiStyleMode
 import com.music.bitchord.ui.theme.currentUiStyleMode
 import com.music.bitchord.ui.components.menuAnchor
@@ -501,6 +499,8 @@ private fun RouteDestinationPage(
         AppRoute.Replay -> ReplayScreen(
             state = feeds.replay,
             holder = feeds.account?.name.orEmpty(),
+            accountHistory = (feeds.historyState as? com.music.bitchord.data.model.UiState.Success)?.data.orEmpty(),
+            signedIn = feeds.signedIn,
             onPeriodChange = feeds.setReplayPeriod,
             onOpenStory = { overlays.replayStory = it },
             onPlaySong = { song ->
@@ -1681,7 +1681,7 @@ private fun BoxScope.MainBottomChrome(
     } else {
         MaterialTheme.colorScheme.background
     }
-    if (chrome.materialUiMode || chrome.retroMode) {
+    if (chrome.materialUiMode) {
         BottomFadeScrim(
             withMiniPlayer = player.song != null,
             pageColor = chromePageColor,
@@ -1705,7 +1705,7 @@ private fun BoxScope.MainBottomChrome(
         }
     }
 
-    val resolvedMode = UiStyleMode.resolve(chrome.materialUiMode, chrome.retroMode)
+    val resolvedMode = UiStyleMode.resolve(chrome.materialUiMode)
     AnimatedContent(
         targetState = resolvedMode,
         transitionSpec = {
@@ -1730,45 +1730,6 @@ private fun BoxScope.MainBottomChrome(
         }
         val pull = playerDock.playerSheetMotion.takeIf { !playerDock.reducePlayerMotion }
         when (mode) {
-            UiStyleMode.RETRO_HARDWARE -> Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                QueueActionNoticeHost(overlays.queueNotice)
-                player.song?.let { song ->
-                    RetroMiniPlayer(
-                        song = song,
-                        isPlaying = player.isPlaying,
-                        isLoading = playback.playPauseBusy,
-                        onPlayPause = { playback.togglePlayPause() },
-                        onNext = { controller?.seekToNextMediaItem() },
-                        onPrevious = { controller?.seekToPrevious() },
-                        onExpand = onExpand,
-                        controlsLocked = playback.controlsLocked,
-                        onBlockedControl = playback.showHostOnlyNotice,
-                        dock = playerDock.activeDock,
-                        pull = pull,
-                        progressProvider = {
-                            if (player.durationMs > 0L) {
-                                player.position.positionMs.toFloat() / player.durationMs.toFloat()
-                            } else {
-                                0f
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .spotlightAnchor(SpotlightAnchorIds.MINI_PLAYER),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                }
-                RetroNavBar(
-                    tabs = scroll.tabs,
-                    selectedIndex = overlays.selectedTab,
-                    onTabSelected = onTabSelected,
-                )
-            }
             UiStyleMode.MATERIAL_EXPRESSIVE -> Column(
                 modifier = Modifier
                     .fillMaxWidth()

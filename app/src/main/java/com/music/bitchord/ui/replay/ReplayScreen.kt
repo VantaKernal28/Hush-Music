@@ -2,7 +2,9 @@ package com.music.bitchord.ui.replay
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -38,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -95,6 +99,9 @@ fun ReplayScreen(
     state: ReplayState,
     /** The signed-in account name embossed on the Replay cards. */
     holder: String,
+    /** Recent listening history synced from the logged-in YouTube Music account. */
+    accountHistory: List<Song> = emptyList(),
+    signedIn: Boolean = false,
     onPeriodChange: (ReplayPeriod) -> Unit,
     onOpenStory: (ReplayStoryPage) -> Unit,
     onPlaySong: (Song) -> Unit,
@@ -114,7 +121,10 @@ fun ReplayScreen(
 ) {
     val context = LocalContext.current
     val summary = state.summary
+    val ytAccountSongs = remember(accountHistory) { deriveAccountTopSongs(accountHistory) }
+    val ytAccountArtists = remember(accountHistory) { deriveAccountTopArtists(accountHistory) }
     val leadArtwork = summary?.songs?.firstOrNull()?.song?.thumbnailUrl
+        ?: ytAccountSongs.firstOrNull()?.song?.thumbnailUrl
     val palette = rememberArtworkColors(leadArtwork)
     val topSongs = stringResource(R.string.top_songs)
     val topArtists = stringResource(R.string.top_artists)
@@ -174,7 +184,7 @@ fun ReplayScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
         ) {
-            item("heading") { Heading(state, onPeriodChange, dark) }
+            item("heading") { Heading(state, signedIn && ytAccountSongs.isNotEmpty(), onPeriodChange, dark) }
 
             when {
                 state.loading && summary == null -> item("loading") {
@@ -182,7 +192,21 @@ fun ReplayScreen(
                         CircularProgressIndicator(color = textColor.copy(alpha = 0.6f))
                     }
                 }
-                summary == null || summary.isEmpty -> item("empty") { EmptyReplay(state.period, dark) }
+                (summary == null || summary.isEmpty) && ytAccountSongs.isEmpty() -> item("empty") {
+                    EmptyReplay(state.period, dark)
+                }
+                summary == null || summary.isEmpty -> {
+                    item("yt-wrap-banner") {
+                        YtWrapStatusBanner(holder = holder, trackCount = accountHistory.size, dark = dark)
+                    }
+                    ytAccountCharts(
+                        songs = ytAccountSongs,
+                        artists = ytAccountArtists,
+                        dark = dark,
+                        onPlaySong = onPlaySong,
+                        onOpenArtist = onOpenArtist,
+                    )
+                }
                 else -> {
                     item("cards") {
                         ReplayCardRow(
@@ -247,6 +271,16 @@ fun ReplayScreen(
                     }
 
                     item("habits") { Habits(summary, dark) }
+                    if (ytAccountSongs.isNotEmpty()) {
+                        item("yt-charts-gap") { Spacer(Modifier.height(14.dp)) }
+                        ytAccountCharts(
+                            songs = ytAccountSongs,
+                            artists = ytAccountArtists,
+                            dark = dark,
+                            onPlaySong = onPlaySong,
+                            onOpenArtist = onOpenArtist,
+                        )
+                    }
                     item("share") {
                         ReplayActionRow(
                             Icons.Rounded.IosShare,
@@ -265,11 +299,39 @@ fun ReplayScreen(
 // ── Heading ─────────────────────────────────────────────────────────────────
 
 @Composable
-private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, dark: Boolean) {
+private fun Heading(
+    state: ReplayState,
+    hasYtSync: Boolean,
+    onPeriodChange: (ReplayPeriod) -> Unit,
+    dark: Boolean,
+) {
     val context = LocalContext.current
     val textColor = if (dark) Color.White else Color.Black
     Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
-        Spacer(Modifier.height(48.dp))
+        Spacer(Modifier.height(44.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(textColor.copy(alpha = 0.10f))
+                .border(0.75.dp, textColor.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_hush_transparent_logo),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = "HUSH MUSIC WRAP",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.W800,
+                letterSpacing = 1.sp,
+                color = textColor,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
         Text(
             text = stringResource(R.string.replay),
             style = MaterialTheme.typography.displayLarge,
@@ -277,9 +339,12 @@ private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, 
             color = textColor,
         )
         Text(
-            text = state.summary?.localizedLabel(context) ?: state.period.localizedChip(context),
+            text = buildString {
+                append(state.summary?.localizedLabel(context) ?: state.period.localizedChip(context))
+                if (hasYtSync) append(" · YouTube Music Charts Synced")
+            },
             style = MaterialTheme.typography.titleMedium,
-            color = textColor.copy(alpha = 0.6f),
+            color = textColor.copy(alpha = 0.65f),
         )
         Spacer(Modifier.height(14.dp))
         PeriodPicker(state.period, onPeriodChange, dark)
@@ -647,3 +712,136 @@ private fun EmptyReplay(period: ReplayPeriod, dark: Boolean) {
  * top ten is a list.
  */
 private const val CHART_LENGTH = 5
+
+private data class AccountSongEntry(val song: Song, val row: ReplayRow)
+
+private data class AccountArtistEntry(val row: ReplayRow, val browseId: String?)
+
+private fun deriveAccountTopSongs(history: List<Song>): List<AccountSongEntry> {
+    if (history.isEmpty()) return emptyList()
+    val counts = LinkedHashMap<String, Pair<Song, Int>>()
+    history.forEach { song ->
+        val existing = counts[song.videoId]
+        if (existing == null) {
+            counts[song.videoId] = song to 1
+        } else {
+            counts[song.videoId] = existing.first to (existing.second + 1)
+        }
+    }
+    return counts.values
+        .sortedByDescending { it.second }
+        .take(CHART_LENGTH)
+        .mapIndexed { idx, (song, count) ->
+            AccountSongEntry(
+                song = song,
+                row = ReplayRow(
+                    rank = idx + 1,
+                    key = "yt-song-${song.videoId}-$idx",
+                    title = song.title,
+                    subtitle = song.artist,
+                    artworkUrl = song.thumbnailUrl,
+                    ms = (song.durationSeconds ?: 180) * 1_000L * count,
+                    plays = count,
+                ),
+            )
+        }
+}
+
+private fun deriveAccountTopArtists(history: List<Song>): List<AccountArtistEntry> {
+    if (history.isEmpty()) return emptyList()
+    val map = LinkedHashMap<String, MutableList<Song>>()
+    history.forEach { song ->
+        val primary = song.artist.split(",", "&", "feat.", "ft.", "·").firstOrNull()?.trim().orEmpty()
+        if (primary.isNotEmpty()) {
+            map.getOrPut(primary) { mutableListOf() }.add(song)
+        }
+    }
+    return map.entries
+        .sortedByDescending { it.value.size }
+        .take(CHART_LENGTH)
+        .mapIndexed { idx, (artistName, tracks) ->
+            val sample = tracks.first()
+            val artistRef = sample.artists.firstOrNull { it.name.equals(artistName, ignoreCase = true) }
+                ?: sample.artists.firstOrNull()
+            AccountArtistEntry(
+                row = ReplayRow(
+                    rank = idx + 1,
+                    key = "yt-artist-$artistName-$idx",
+                    title = artistName,
+                    subtitle = "${tracks.size} recent YT Music tracks",
+                    artworkUrl = sample.thumbnailUrl,
+                    ms = tracks.sumOf { (it.durationSeconds ?: 180) * 1_000L },
+                    plays = tracks.size,
+                ),
+                browseId = artistRef?.id,
+            )
+        }
+}
+
+@Composable
+private fun YtWrapStatusBanner(holder: String, trackCount: Int, dark: Boolean) {
+    val textColor = if (dark) Color.White else Color.Black
+    Row(
+        modifier = Modifier
+            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 6.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(textColor.copy(alpha = 0.08f))
+            .border(0.75.dp, textColor.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_hush_transparent_logo),
+            contentDescription = null,
+            modifier = Modifier.size(28.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (holder.isNotBlank()) "$holder · YouTube Music Wrap" else "YouTube Music Account Wrap",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.W700,
+                color = textColor,
+            )
+            Text(
+                text = "Built from $trackCount recent streams on your signed-in account. Local device minutes populate stories as you play.",
+                style = MaterialTheme.typography.bodySmall,
+                color = textColor.copy(alpha = 0.65f),
+            )
+        }
+    }
+}
+
+private fun LazyListScope.ytAccountCharts(
+    songs: List<AccountSongEntry>,
+    artists: List<AccountArtistEntry>,
+    dark: Boolean,
+    onPlaySong: (Song) -> Unit,
+    onOpenArtist: (String?, String) -> Unit,
+) {
+    if (songs.isNotEmpty()) {
+        chart(
+            key = "yt-songs",
+            title = "YouTube Music Top Songs",
+            rows = songs.map { it.row },
+            dark = dark,
+            onClick = { index ->
+                songs.getOrNull(index)?.song?.let(onPlaySong)
+            },
+        )
+    }
+    if (artists.isNotEmpty()) {
+        chart(
+            key = "yt-artists",
+            title = "YouTube Music Top Artists",
+            rows = artists.map { it.row },
+            dark = dark,
+            circular = true,
+            onClick = { index ->
+                val artist = artists.getOrNull(index) ?: return@chart
+                onOpenArtist(artist.browseId, artist.row.title)
+            },
+        )
+    }
+}

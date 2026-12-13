@@ -68,6 +68,7 @@ import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.CircularProgressIndicator
@@ -787,6 +788,7 @@ internal fun PlayerActionRow(
     onListenTogether: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
     onOpenListenTogetherMembers: () -> Unit,
+    onOpenMixer: (() -> Unit)? = null,
 ) {
     val materialUi by PlayerSettings.materialUiMode.collectAsStateWithLifecycle()
     if (materialUi) {
@@ -976,6 +978,15 @@ internal fun PlayerActionRow(
                                     else -> Haptic.Select
                                 },
                             )
+                            if (onOpenMixer != null) {
+                                PillDivider()
+                                PillSegment(
+                                    icon = Icons.Rounded.Tune,
+                                    contentDescription = "Remix Studio",
+                                    onClick = onOpenMixer,
+                                    haptic = Haptic.Select,
+                                )
+                            }
                         }
                     }
                 }

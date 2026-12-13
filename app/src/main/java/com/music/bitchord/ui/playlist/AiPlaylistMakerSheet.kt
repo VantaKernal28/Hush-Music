@@ -1,11 +1,29 @@
 package com.music.bitchord.ui.playlist
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,15 +37,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,7 +57,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,14 +68,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.YtMusicRepository
@@ -83,11 +114,120 @@ import java.util.Locale
 
 private val COUNT_PRESETS: List<Int?> = listOf(null, 5, 10, 15, 20)
 
+private val GEMINI_SPECTRUM = listOf(
+    Color(0xFF4285F4),
+    Color(0xFF9B72CB),
+    Color(0xFFD96570),
+    Color(0xFFF4B400),
+    Color(0xFF34A853),
+    Color(0xFF4285F4),
+)
+
+private val SUGGESTION_PROMPTS = listOf(
+    "Late night R&B drive" to "Velvet Midnight Drive",
+    "10 upbeat indie & synth pop" to "Neon Indie Pulse",
+    "Songs like Blinding Lights" to "After Hours Synth",
+    "Deep focus lo-fi & ambient" to "Quiet Study Glow",
+)
+
+private sealed interface AiChatTurn {
+    val id: String
+
+    data class UserPrompt(override val id: String, val text: String) : AiChatTurn
+    data class AssistantError(override val id: String, val message: String) : AiChatTurn
+    data class AssistantPlaylist(
+        override val id: String,
+        val prompt: String,
+        val title: String,
+        val songs: MutableList<Song>,
+    ) : AiChatTurn
+}
+
 /**
- * Compact centered frosted Squircle Playlist Maker.
- * Combines real neural curation + multi-strategy YouTube Music playlist, artist radio,
- * and acoustic similarity queues to curate real matching songs on demand.
+ * Animated Gemini-style four-point star sparkle orb with fluid sweep glow.
  */
+@Composable
+private fun GeminiSparkleOrb(
+    size: Dp = 36.dp,
+    spinning: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "geminiOrb")
+    val angleDeg by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (spinning) 1800 else 5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "geminiSweepAngle",
+    )
+    val pulse by transition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (spinning) 700 else 1800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "geminiPulse",
+    )
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer {
+                scaleX = pulse
+                scaleY = pulse
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val r = this.size.minDimension / 2f
+            val center = Offset(r, r)
+            val rad = angleDeg * (PI / 180.0)
+            val start = Offset(
+                x = center.x + (r * cos(rad)).toFloat(),
+                y = center.y + (r * sin(rad)).toFloat(),
+            )
+            val end = Offset(
+                x = center.x - (r * cos(rad)).toFloat(),
+                y = center.y - (r * sin(rad)).toFloat(),
+            )
+            val brush = Brush.linearGradient(
+                colors = listOf(Color(0xFF4285F4), Color(0xFF9B72CB), Color(0xFFD96570), Color(0xFFF4B400)),
+                start = start,
+                end = end,
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF9B72CB).copy(alpha = 0.28f), Color.Transparent),
+                    center = center,
+                    radius = r,
+                ),
+                radius = r,
+                center = center,
+            )
+            // Classic 4-point Gemini sparkle path
+            val arm = r * 0.68f
+            val waist = r * 0.19f
+            val path = Path().apply {
+                moveTo(center.x, center.y - arm)
+                quadraticTo(center.x + waist * 0.4f, center.y - waist * 0.4f, center.x + arm, center.y)
+                quadraticTo(center.x + waist * 0.4f, center.y + waist * 0.4f, center.x, center.y + arm)
+                quadraticTo(center.x - waist * 0.4f, center.y + waist * 0.4f, center.x - arm, center.y)
+                quadraticTo(center.x - waist * 0.4f, center.y - waist * 0.4f, center.x, center.y - arm)
+                close()
+            }
+            drawPath(path = path, brush = brush)
+        }
+    }
+}
+
+/**
+ * Gemini-inspired conversational Playlist Maker chat box with fluid animations,
+ * clickable prompt suggestions, multi-turn prompt refinement, and instant Save / Play actions.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AiPlaylistMakerSheet(
     availableSongs: List<Song>,
@@ -98,29 +238,51 @@ fun AiPlaylistMakerSheet(
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     var customPrompt by remember { mutableStateOf("") }
+    var lastSubmittedPrompt by remember { mutableStateOf("") }
     var selectedCount by remember { mutableStateOf<Int?>(null) }
     var isGenerating by remember { mutableStateOf(false) }
-    var hasGenerated by remember { mutableStateOf(false) }
-    var playlistTitle by remember { mutableStateOf("Custom Playlist") }
-    var statusError by remember { mutableStateOf<String?>(null) }
-    var shuffleSeed by remember { mutableStateOf(0) }
-    val curatedSongs = remember { mutableStateListOf<Song>() }
+    var shuffleSeed by remember { mutableIntStateOf(0) }
+    var turnCounter by remember { mutableIntStateOf(0) }
+    val chatTurns = remember { mutableStateListOf<AiChatTurn>() }
+    val listState = rememberLazyListState()
 
-    fun generatePlaylist(rawInput: String, variationSeed: Int = 0) {
+    val shimmerTransition = rememberInfiniteTransition(label = "geminiBorderSweep")
+    val borderSweepAngle by shimmerTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isGenerating) 1600 else 6000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "borderAngle",
+    )
+
+    LaunchedEffect(chatTurns.size, isGenerating) {
+        val total = chatTurns.size + if (isGenerating) 1 else 0
+        if (total > 0) {
+            listState.animateScrollToItem(total - 1)
+        }
+    }
+
+    fun generatePlaylist(rawInput: String, variationSeed: Int = 0, appendUserTurn: Boolean = true) {
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty() || isGenerating) return
         focusManager.clearFocus()
+        lastSubmittedPrompt = trimmed
+        if (appendUserTurn) {
+            turnCounter += 1
+            chatTurns.add(AiChatTurn.UserPrompt(id = "u_$turnCounter", text = trimmed))
+            customPrompt = ""
+        }
 
         scope.launch {
             isGenerating = true
-            statusError = null
-
             try {
                 val intent = parsePromptIntent(trimmed, selectedCount)
                 val targetCount = intent.targetCount
-
                 val outcome = withContext(Dispatchers.IO) {
                     curateSmartPlaylist(
                         intent = intent,
@@ -128,19 +290,35 @@ fun AiPlaylistMakerSheet(
                         variationSeed = variationSeed,
                     )
                 }
-
-                curatedSongs.clear()
-                curatedSongs.addAll(outcome.songs.take(targetCount))
-
-                playlistTitle = outcome.title.ifBlank { deriveEditorialTitle(intent.cleanTopic) }
-
-                if (curatedSongs.isEmpty()) {
-                    statusError = "Couldn't reach any close tracks for that prompt. Check connection or name an artist, mood, or song."
+                val picked = outcome.songs.take(targetCount).toMutableList()
+                val title = outcome.title.ifBlank { deriveEditorialTitle(intent.cleanTopic) }
+                turnCounter += 1
+                if (picked.isEmpty()) {
+                    chatTurns.add(
+                        AiChatTurn.AssistantError(
+                            id = "e_$turnCounter",
+                            message = "No close tracks matched \"$trimmed\". Try naming an artist, mood, or track.",
+                        ),
+                    )
+                } else {
+                    chatTurns.add(
+                        AiChatTurn.AssistantPlaylist(
+                            id = "a_$turnCounter",
+                            prompt = trimmed,
+                            title = title,
+                            songs = picked,
+                        ),
+                    )
                 }
             } catch (_: Throwable) {
-                statusError = "Unable to curate playlist right now. Check connection and retry."
+                turnCounter += 1
+                chatTurns.add(
+                    AiChatTurn.AssistantError(
+                        id = "e_$turnCounter",
+                        message = "Unable to curate right now. Check your connection and retry.",
+                    ),
+                )
             } finally {
-                hasGenerated = true
                 isGenerating = false
             }
         }
@@ -150,20 +328,20 @@ fun AiPlaylistMakerSheet(
         onDismiss = onDismiss,
         hazeState = hazeState,
         reduceBlur = reduceBlur,
-        title = "Playlist Maker",
-        subtitle = "Real AI + YouTube Music Curation",
-        maxWidth = 376.dp,
-        maxHeight = 590.dp,
-        headerEnd = if (hasGenerated && customPrompt.isNotBlank() && !isGenerating) {
+        title = "Hush AI Studio",
+        subtitle = "Gemini-Powered Conversational Curation",
+        maxWidth = 420.dp,
+        maxHeight = 640.dp,
+        headerEnd = if (lastSubmittedPrompt.isNotBlank() && !isGenerating) {
             {
                 Box(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
                         .clickable {
                             shuffleSeed += 1
-                            generatePlaylist(customPrompt, variationSeed = shuffleSeed)
+                            generatePlaylist(lastSubmittedPrompt, variationSeed = shuffleSeed, appendUserTurn = false)
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -182,73 +360,352 @@ fun AiPlaylistMakerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 10.dp),
+                .padding(top = 6.dp),
         ) {
-            OutlinedTextField(
-                value = customPrompt,
-                onValueChange = { customPrompt = it },
-                placeholder = {
-                    Text(
-                        "e.g. 8 late night R&B, songs like Blinding Lights...",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                },
-                trailingIcon = {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (customPrompt.isNotBlank()) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceVariant,
+            // Conversational Chat Canvas
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 260.dp, max = 390.dp)
+                    .weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(vertical = 6.dp),
+            ) {
+                if (chatTurns.isEmpty() && !isGenerating) {
+                    item(key = "gemini_welcome") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.Start,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                GeminiSparkleOrb(size = 38.dp, spinning = false)
+                                Column {
+                                    Text(
+                                        text = "What should we play next?",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "Describe a mood, artist, activity, or seed track.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = "TRY A SUGGESTION",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            .expressiveClickable(enabled = customPrompt.isNotBlank() && !isGenerating) {
-                                shuffleSeed = 0
-                                generatePlaylist(customPrompt)
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (isGenerating) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = "Create",
-                                tint = if (customPrompt.isNotBlank()) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.size(17.dp),
-                            )
+
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                SUGGESTION_PROMPTS.forEach { (promptText, labelTitle) ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                            .border(
+                                                width = 1.dp,
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                                shape = RoundedCornerShape(16.dp),
+                                            )
+                                            .expressiveClickable {
+                                                shuffleSeed = 0
+                                                generatePlaylist(promptText)
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                text = labelTitle,
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                            Text(
+                                                text = "\"$promptText\"",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        shuffleSeed = 0
-                        generatePlaylist(customPrompt)
-                    },
-                ),
-                modifier = Modifier.fillMaxWidth(),
-                shape = ContinuousCornerShape(18.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                ),
-                singleLine = true,
-            )
+                } else {
+                    items(chatTurns, key = { it.id }) { turn ->
+                        when (turn) {
+                            is AiChatTurn.UserPrompt -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(
+                                                RoundedCornerShape(
+                                                    topStart = 20.dp,
+                                                    topEnd = 6.dp,
+                                                    bottomStart = 20.dp,
+                                                    bottomEnd = 20.dp,
+                                                ),
+                                            )
+                                            .background(MaterialTheme.colorScheme.primaryContainer)
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    ) {
+                                        Text(
+                                            text = turn.text,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                    }
+                                }
+                            }
+
+                            is AiChatTurn.AssistantError -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    GeminiSparkleOrb(size = 26.dp, spinning = false)
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f))
+                                            .padding(12.dp),
+                                    ) {
+                                        Text(
+                                            text = turn.message,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                        )
+                                    }
+                                }
+                            }
+
+                            is AiChatTurn.AssistantPlaylist -> {
+                                val trackSnapshot = remember { mutableStateListOf<Song>().apply { addAll(turn.songs) } }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    GeminiSparkleOrb(size = 26.dp, spinning = false, modifier = Modifier.padding(top = 4.dp))
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(ContinuousCornerShape(20.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                            .border(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                                ContinuousCornerShape(20.dp),
+                                            )
+                                            .padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = turn.title,
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    text = "${trackSnapshot.size} curated tracks",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                                                    .clickable(enabled = !isGenerating) {
+                                                        shuffleSeed += 1
+                                                        generatePlaylist(turn.prompt, variationSeed = shuffleSeed, appendUserTurn = false)
+                                                    }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            ) {
+                                                Text(
+                                                    text = "Remix",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                            }
+                                        }
+
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            trackSnapshot.forEachIndexed { idx, song ->
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(ContinuousCornerShape(12.dp))
+                                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.55f else 0.85f))
+                                                        .padding(6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    AsyncImage(
+                                                        model = song.thumbnailUrl,
+                                                        contentDescription = null,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier
+                                                            .size(36.dp)
+                                                            .clip(ContinuousCornerShape(8.dp)),
+                                                    )
+                                                    Spacer(Modifier.width(9.dp))
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = song.title,
+                                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                        Text(
+                                                            text = song.artist,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                    IconButton(
+                                                        onClick = { trackSnapshot.removeAt(idx) },
+                                                        modifier = Modifier.size(26.dp),
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Close,
+                                                            contentDescription = "Remove",
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                                            modifier = Modifier.size(15.dp),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                    .expressiveClickable(enabled = trackSnapshot.isNotEmpty()) {
+                                                        onCreatePlaylist(
+                                                            turn.title,
+                                                            trackSnapshot.map { it.videoId },
+                                                            trackSnapshot.toList(),
+                                                            false,
+                                                        )
+                                                        onDismiss()
+                                                    }
+                                                    .padding(vertical = 9.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                    Icon(Icons.Rounded.Save, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+                                                    Text("Save", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1.3f)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary)
+                                                    .expressiveClickable(enabled = trackSnapshot.isNotEmpty()) {
+                                                        onCreatePlaylist(
+                                                            turn.title,
+                                                            trackSnapshot.map { it.videoId },
+                                                            trackSnapshot.toList(),
+                                                            true,
+                                                        )
+                                                        onDismiss()
+                                                    }
+                                                    .padding(vertical = 9.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+                                                    Text("Save & Play", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onPrimary)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (isGenerating) {
+                    item(key = "gemini_thinking") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GeminiSparkleOrb(size = 28.dp, spinning = true)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(
+                                                Color(0xFF4285F4).copy(alpha = 0.16f),
+                                                Color(0xFF9B72CB).copy(alpha = 0.14f),
+                                                Color(0xFFD96570).copy(alpha = 0.10f),
+                                            ),
+                                        ),
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                            ) {
+                                Text(
+                                    text = "Thinking & matching tracks across Hush...",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             Spacer(Modifier.height(10.dp))
 
-            // Track count preset row
+            // Compact Track Count Selector Row
             LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -264,7 +721,7 @@ fun AiPlaylistMakerSheet(
                     val selected = selectedCount == count
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
+                            .clip(CircleShape)
                             .background(
                                 if (selected) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
@@ -273,15 +730,15 @@ fun AiPlaylistMakerSheet(
                                 width = 1.dp,
                                 color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
                                 else Color.Transparent,
-                                shape = RoundedCornerShape(50),
+                                shape = CircleShape,
                             )
                             .clickable {
                                 selectedCount = count
-                                if (customPrompt.isNotBlank() && hasGenerated) {
-                                    generatePlaylist(customPrompt, variationSeed = shuffleSeed)
+                                if (lastSubmittedPrompt.isNotBlank() && !isGenerating) {
+                                    generatePlaylist(lastSubmittedPrompt, variationSeed = shuffleSeed, appendUserTurn = false)
                                 }
                             }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 11.dp, vertical = 5.dp),
                     ) {
                         Text(
                             text = if (count == null) "Auto" else "$count",
@@ -297,208 +754,98 @@ fun AiPlaylistMakerSheet(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
-            if (hasGenerated || isGenerating) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = playlistTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = if (isGenerating) {
-                            "Curating real tracks across artists & playlists..."
-                        } else {
-                            "${curatedSongs.size} curated tracks"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Spacer(Modifier.height(8.dp))
-            }
-
-            // Results container (compact Squircle container inside centered card)
+            // Animated Gemini Input Box with Subtle Multi-Stop Sweep Rim
+            val radSweep = borderSweepAngle * (PI / 180.0)
+            val inputShape = RoundedCornerShape(24.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 132.dp, max = 264.dp)
-                    .clip(ContinuousCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f))
-                    .padding(8.dp),
-                contentAlignment = Alignment.Center,
+                    .clip(inputShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(
+                        width = if (isGenerating || customPrompt.isNotBlank()) 1.5.dp else 1.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFF4285F4).copy(alpha = 0.72f),
+                                Color(0xFF9B72CB).copy(alpha = 0.72f),
+                                Color(0xFFD96570).copy(alpha = 0.65f),
+                                Color(0xFFF4B400).copy(alpha = 0.65f),
+                            ),
+                            start = Offset(
+                                (150 * cos(radSweep)).toFloat(),
+                                (150 * sin(radSweep)).toFloat(),
+                            ),
+                            end = Offset(
+                                (150 * cos(radSweep + PI)).toFloat(),
+                                (150 * sin(radSweep + PI)).toFloat(),
+                            ),
+                        ),
+                        shape = inputShape,
+                    ),
             ) {
-                when {
-                    isGenerating && curatedSongs.isEmpty() -> Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(26.dp),
-                            strokeWidth = 2.5.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                OutlinedTextField(
+                    value = customPrompt,
+                    onValueChange = { customPrompt = it },
+                    placeholder = {
                         Text(
-                            text = "Curating playlist...",
+                            "Ask Hush AI for any mood, artist, or mix...",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-
-                    curatedSongs.isEmpty() -> Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.QueueMusic,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                            modifier = Modifier.size(30.dp),
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = statusError
-                                ?: "Try an artist mix, \"songs like <track>\", a mood & era, or comma-separated songs.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-
-                    else -> LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        itemsIndexed(curatedSongs, key = { index, song -> "${song.videoId}_$index" }) { index, song ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(ContinuousCornerShape(14.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                                    .padding(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                AsyncImage(
-                                    model = song.thumbnailUrl,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(ContinuousCornerShape(10.dp)),
+                    },
+                    trailingIcon = {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (customPrompt.isNotBlank()) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant,
                                 )
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = song.title,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = song.artist,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { curatedSongs.removeAt(index) },
-                                    modifier = Modifier.size(30.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Remove",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
+                                .expressiveClickable(enabled = customPrompt.isNotBlank() && !isGenerating) {
+                                    shuffleSeed = 0
+                                    generatePlaylist(customPrompt)
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isGenerating) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = if (customPrompt.isNotBlank()) Icons.AutoMirrored.Rounded.Send else Icons.Rounded.AutoAwesome,
+                                    contentDescription = "Ask Hush AI",
+                                    tint = if (customPrompt.isNotBlank()) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(17.dp),
+                                )
                             }
                         }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .expressiveClickable(enabled = curatedSongs.isNotEmpty()) {
-                            onCreatePlaylist(
-                                playlistTitle,
-                                curatedSongs.map { it.videoId },
-                                curatedSongs.toList(),
-                                false,
-                            )
-                            onDismiss()
-                        }
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Save,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(17.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "Save",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1.35f)
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.primary)
-                        .expressiveClickable(enabled = curatedSongs.isNotEmpty()) {
-                            onCreatePlaylist(
-                                playlistTitle,
-                                curatedSongs.map { it.videoId },
-                                curatedSongs.toList(),
-                                true,
-                            )
-                            onDismiss()
-                        }
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(19.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "Save & Play",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    }
-                }
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(
+                        onSend = {
+                            shuffleSeed = 0
+                            generatePlaylist(customPrompt)
+                        },
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = inputShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                    ),
+                    singleLine = true,
+                )
             }
         }
     }

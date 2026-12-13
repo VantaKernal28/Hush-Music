@@ -38,12 +38,12 @@ val HushPeach = Color(0xFFFFAB91)
 val HushDeepLavender = Color(0xFFB388FF)
 val HushViolet = Color(0xFF7E57C2)
 
-// Deep charcoal / AMOLED surfaces
-val HushAmoledDark = Color(0xFF0A0A0C)
-val HushCharcoalSurface = Color(0xFF121214)
-val HushSurfaceVariant = Color(0xFF1E1E24)
-val HushCardSurface = Color(0xFF26262E)
-val HushOutline = Color(0xFF32323C)
+// Elevated graphite surfaces for stable 1.2 clarity & brightness
+val HushAmoledDark = Color(0xFF0F1015)
+val HushCharcoalSurface = Color(0xFF171820)
+val HushSurfaceVariant = Color(0xFF232530)
+val HushCardSurface = Color(0xFF2B2D3A)
+val HushOutline = Color(0xFF3A3C4A)
 
 // Multi-stop gradient for cards, hero accents, and brand badges
 val HushSunsetGradient = listOf(
@@ -157,13 +157,15 @@ private val LightColors = lightColorScheme(
     onSecondary = Color.White,
     tertiary = HushDeepLavender,
     onTertiary = Color.White,
-    background = Color(0xFFFAF9F8),
-    onBackground = Color(0xFF121214),
+    background = Color(0xFFFBFBFD),
+    onBackground = Color(0xFF121216),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF121214),
-    surfaceVariant = Color(0xFFF2F0F4),
-    onSurfaceVariant = Color(0xFF6A6A74),
-    outline = Color(0xFFE0DEE4),
+    onSurface = Color(0xFF121216),
+    surfaceVariant = Color(0xFFF0EFF5),
+    onSurfaceVariant = Color(0xFF5C5C68),
+    surfaceContainer = Color(0xFFF2F1F7),
+    surfaceContainerHigh = Color(0xFFEBEAEF),
+    outline = Color(0xFFDFDDE6),
 )
 
 val SFProDisplay = FontFamily(
@@ -265,98 +267,55 @@ fun BitChordTheme(
     val currentAccentId by AppSettings.themeAccent.collectAsStateWithLifecycle()
     val resolvedAccent = resolveAccentColor(currentAccentId, darkTheme)
     val materialUiMode by AppSettings.materialUiMode.collectAsStateWithLifecycle()
-    val retroMode by AppSettings.retroMode.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val baseScheme = if (darkTheme) DarkColors else LightColors
     val standardScheme = baseScheme.copy(
         primary = resolvedAccent,
-        primaryContainer = resolvedAccent.copy(alpha = if (darkTheme) 0.22f else 0.16f),
+        primaryContainer = resolvedAccent.copy(alpha = if (darkTheme) 0.26f else 0.18f),
         onPrimaryContainer = if (darkTheme) Color.White else Color.Black,
-        secondary = resolvedAccent.copy(alpha = 0.85f),
-        secondaryContainer = resolvedAccent.copy(alpha = if (darkTheme) 0.16f else 0.10f),
+        secondary = resolvedAccent.copy(alpha = 0.88f),
+        secondaryContainer = resolvedAccent.copy(alpha = if (darkTheme) 0.18f else 0.12f),
     )
 
-    val retroScheme = if (darkTheme) {
-        DarkColors.copy(
-            background = Color(0xFF141416),
-            surface = Color(0xFF141416),
-            surfaceVariant = Color(0xFF28292E),
-            surfaceContainer = Color(0xFF1C1D20),
-            surfaceContainerHigh = Color(0xFF242529),
-            primary = Color(0xFFD95B26),
-            onPrimary = Color(0xFFF5F2EB),
-            primaryContainer = Color(0xFFD95B26).copy(alpha = 0.24f),
-            onPrimaryContainer = Color(0xFFEDE8DF),
-            secondary = Color(0xFFB8B2A6),
-            secondaryContainer = Color(0xFF2A2B2F),
-            onSecondaryContainer = Color(0xFFEDE8DF),
-            onSurface = Color(0xFFEDE8DF),
-            onSurfaceVariant = Color(0xFFA7A298),
-            outline = Color(0xFF3A3B40),
-            outlineVariant = Color(0xFF2E2F34),
-        )
-    } else {
-        LightColors.copy(
-            background = Color(0xFFEBE6DB),
-            surface = Color(0xFFEBE6DB),
-            surfaceVariant = Color(0xFFDDD7CA),
-            surfaceContainer = Color(0xFFE3DDD0),
-            surfaceContainerHigh = Color(0xFFD7D0C2),
-            primary = Color(0xFFC85A32),
-            onPrimary = Color(0xFFF7F4EC),
-            primaryContainer = Color(0xFFC85A32).copy(alpha = 0.18f),
-            onPrimaryContainer = Color(0xFF1E2024),
-            secondary = Color(0xFF4A4D54),
-            secondaryContainer = Color(0xFFD4CEC0),
-            onSecondaryContainer = Color(0xFF1E2024),
-            onSurface = Color(0xFF1E2024),
-            onSurfaceVariant = Color(0xFF565960),
-            outline = Color(0xFFB8B1A3),
-            outlineVariant = Color(0xFFC9C2B4),
-        )
-    }
-
-    val colorScheme = if (retroMode) {
-        retroScheme
-    } else if (materialUiMode) {
+    val colorScheme = if (materialUiMode) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val dyn = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             dyn.copy(
                 primary = resolvedAccent,
-                primaryContainer = resolvedAccent.copy(alpha = if (darkTheme) 0.28f else 0.20f),
+                primaryContainer = resolvedAccent.copy(alpha = if (darkTheme) 0.30f else 0.22f),
                 onPrimaryContainer = if (darkTheme) Color.White else Color.Black,
-                secondaryContainer = resolvedAccent.copy(alpha = if (darkTheme) 0.18f else 0.12f),
+                secondaryContainer = resolvedAccent.copy(alpha = if (darkTheme) 0.20f else 0.14f),
                 onSecondaryContainer = if (darkTheme) Color.White else Color.Black,
             )
         } else {
             if (darkTheme) {
                 DarkColors.copy(
-                    background = Color(0xFF131317),
-                    surface = Color(0xFF131317),
-                    surfaceVariant = Color(0xFF464650),
-                    surfaceContainer = Color(0xFF201F24),
-                    surfaceContainerHigh = Color(0xFF2A292E),
+                    background = Color(0xFF16161C),
+                    surface = Color(0xFF16161C),
+                    surfaceVariant = Color(0xFF464652),
+                    surfaceContainer = Color(0xFF222129),
+                    surfaceContainerHigh = Color(0xFF2C2B34),
                     primary = resolvedAccent,
-                    primaryContainer = resolvedAccent.copy(alpha = 0.28f),
+                    primaryContainer = resolvedAccent.copy(alpha = 0.30f),
                     onPrimaryContainer = Color.White,
-                    secondary = resolvedAccent.copy(alpha = 0.85f),
+                    secondary = resolvedAccent.copy(alpha = 0.88f),
                     secondaryContainer = Color(0xFF44445F),
-                    onSecondaryContainer = Color(0xFFE2DFFF),
-                    onSurface = Color(0xFFE5E1E7),
-                    onSurfaceVariant = Color(0xFFC8C5D1),
+                    onSecondaryContainer = Color(0xFFE6E3FF),
+                    onSurface = Color(0xFFECE9F0),
+                    onSurfaceVariant = Color(0xFFCCC9D6),
                 )
             } else {
                 LightColors.copy(
-                    background = Color(0xFFFAF8FF),
-                    surface = Color(0xFFFAF8FF),
-                    surfaceVariant = Color(0xFFE4E1EE),
-                    surfaceContainer = Color(0xFFECE8F5),
-                    surfaceContainerHigh = Color(0xFFE4E0EE),
+                    background = Color(0xFFFCFAFF),
+                    surface = Color(0xFFFCFAFF),
+                    surfaceVariant = Color(0xFFE6E3F0),
+                    surfaceContainer = Color(0xFFEEECF7),
+                    surfaceContainerHigh = Color(0xFFE6E3F0),
                     primary = resolvedAccent,
                     primaryContainer = resolvedAccent.copy(alpha = 0.22f),
                     onPrimaryContainer = Color(0xFF121052),
-                    secondary = resolvedAccent.copy(alpha = 0.85f),
+                    secondary = resolvedAccent.copy(alpha = 0.88f),
                     secondaryContainer = Color(0xFFDFDCFE),
                     onSecondaryContainer = Color(0xFF191931),
                     onSurface = Color(0xFF1B1B20),

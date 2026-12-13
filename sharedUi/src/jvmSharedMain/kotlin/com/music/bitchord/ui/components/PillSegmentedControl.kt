@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -19,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -28,11 +30,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.ui.graphics.fadingEdges
@@ -85,34 +89,38 @@ fun PillSegmentedControl(
         val inset = with(density) { TRACK_PADDING.toPx() }
         val labelPadding = with(density) { LABEL_PADDING.toPx() }
         val viewport = constraints.maxWidth.toFloat()
-        val room = viewport - inset * 2f
+        val room = (viewport - inset * 2f).coerceAtLeast(1f)
         val natural = remember(options, style, measurer, density) {
             options.map { label ->
                 measurer.measure(label, style, maxLines = 1, softWrap = false).size.width + labelPadding * 2f
             }
         }
+        val equalFit = natural.max() * options.size <= room
         val needed = natural.sum()
-        val scrolls = needed > room
-        val widths = when {
-            scrolls -> natural
-            natural.max() * options.size <= room -> List(options.size) { room / options.size }
-            else -> natural.map { it + (room - needed) / options.size }
-        }
-        val starts = widths.runningFold(inset) { start, width -> start + width }
-        val contentWidth = if (scrolls) needed + inset * 2f else viewport
+        val scrolls = needed > room && !equalFit
+
+        val measuredBounds = remember(options) { mutableStateMapOf<Int, Pair<Float, Float>>() }
+        val fallbackWidth = (room / options.size.coerceAtLeast(1))
+        val targetStart = selected?.let { idx ->
+            measuredBounds[idx]?.first ?: (inset + fallbackWidth * idx)
+        } ?: 0f
+        val targetWidth = selected?.let { idx ->
+            measuredBounds[idx]?.second ?: fallbackWidth
+        } ?: 0f
 
         val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else spring(PILL_DAMPING, Spring.StiffnessMediumLow)
-        val pillStart by animateFloatAsState(selected?.let(starts::get) ?: 0f, motion, label = "segmentStart")
-        val pillWidth by animateFloatAsState(selected?.let(widths::get) ?: 0f, motion, label = "segmentWidth")
+        val pillStart by animateFloatAsState(targetStart, motion, label = "segmentStart")
+        val pillWidth by animateFloatAsState(targetWidth, motion, label = "segmentWidth")
 
         val scroll = rememberScrollState()
-        // The selection centred, as far as the ends allow: there at once the
-        // first time, slid there after.
         val placed = remember { booleanArrayOf(false) }
         LaunchedEffect(selected, natural, viewport) {
             if (!scrolls || selected == null) return@LaunchedEffect
             val max = snapshotFlow { scroll.maxValue }.first { it > 0 }
-            val centred = (starts[selected] + widths[selected] / 2f - viewport / 2f).roundToInt().coerceIn(0, max)
+            val bounds = measuredBounds[selected]
+            val segStart = bounds?.first ?: 0f
+            val segW = bounds?.second ?: natural[selected]
+            val centred = (segStart + segW / 2f - viewport / 2f).roundToInt().coerceIn(0, max)
             if (placed[0] && !reduceAnimation) scroll.animateScrollTo(centred) else scroll.scrollTo(centred)
             placed[0] = true
         }
@@ -122,8 +130,6 @@ fun PillSegmentedControl(
                 .fillMaxWidth()
                 .then(
                     if (scrolls) {
-                        // Out at whichever edge has more beyond it, deepening as
-                        // that edge's overflow grows to a fade's width.
                         val fadePx = with(density) { EDGE_FADE.toPx() }
                         Modifier
                             .fadingEdges(
@@ -139,58 +145,58 @@ fun PillSegmentedControl(
         ) {
             Box(
                 Modifier
-                    .width(with(density) { contentWidth.toDp() })
-                    .padding(vertical = TRACK_PADDING),
+                    .then(if (scrolls) Modifier else Modifier.fillMaxWidth())
+                    .padding(TRACK_PADDING),
             ) {
-                if (selected != null) {
+                if (selected != null && pillWidth > 0f) {
                     Box(
                         Modifier
                             .matchParentSize()
-                            // Read here rather than in composition, so the slide
-                            // relays this box out and recomposes nothing.
-                            .layout { measurable, constraints ->
+                            .layout { measurable, layerConstraints ->
                                 val width = pillWidth.roundToInt().coerceAtLeast(0)
-                                val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
-                                layout(constraints.maxWidth, constraints.maxHeight) {
-                                    placeable.place(pillStart.roundToInt(), 0)
+                                val placeable = measurable.measure(Constraints.fixed(width, layerConstraints.maxHeight))
+                                layout(layerConstraints.maxWidth, layerConstraints.maxHeight) {
+                                    placeable.place((pillStart - inset).roundToInt().coerceAtLeast(0), 0)
                                 }
                             }
                             .clip(PillShape)
                             .background(pillColor),
                     )
                 }
-                options.forEachIndexed { index, label ->
-                    Box(
-                        modifier = Modifier
-                            .atX(starts[index])
-                            .width(with(density) { widths[index].toDp() })
-                            .clickable(enabled = enabled, interactionSource = null, indication = null) {
-                                if (index != selected) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelect(index)
+                Row(
+                    modifier = if (scrolls) Modifier else Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    options.forEachIndexed { index, label ->
+                        Box(
+                            modifier = Modifier
+                                .then(if (scrolls) Modifier else Modifier.weight(1f))
+                                .onGloballyPositioned { coords ->
+                                    measuredBounds[index] = coords.positionInParent().x + inset to coords.size.width.toFloat()
                                 }
-                            }
-                            .padding(vertical = LABEL_VERTICAL_PADDING),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            style = style,
-                            color = labelColor,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
+                                .clickable(enabled = enabled, interactionSource = null, indication = null) {
+                                    if (index != selected) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelect(index)
+                                    }
+                                }
+                                .padding(horizontal = if (scrolls) LABEL_PADDING else 8.dp, vertical = LABEL_VERTICAL_PADDING),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = style,
+                                color = labelColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
         }
     }
-}
-
-/** Placed [x] pixels along. */
-private fun Modifier.atX(x: Float): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(placeable.width, placeable.height) { placeable.place(IntOffset(x.roundToInt(), 0)) }
 }
 
 private val TrackShape = SquirclePillShape()

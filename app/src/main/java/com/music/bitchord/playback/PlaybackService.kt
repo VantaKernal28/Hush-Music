@@ -1465,11 +1465,11 @@ class PlaybackService : MediaLibraryService() {
         QualityUpgrade.forgetLastSession()
 
         setMediaNotificationProvider(
-            DefaultMediaNotificationProvider.Builder(this)
-                .setChannelId(CHANNEL_ID)
-                .setChannelName(R.string.playback_channel_name)
-                .build()
-                .apply { setSmallIcon(R.drawable.ic_notification_logo) },
+            OriginIslandNotificationProvider(
+                context = this,
+                channelId = CHANNEL_ID,
+                channelNameRes = R.string.playback_channel_name,
+            ),
         )
 
         // Both the player screen and notification route their Shuffle command
@@ -4216,11 +4216,9 @@ class PlaybackService : MediaLibraryService() {
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
         .setHandleAudioBecomingNoisy(ownsSession)
-        // Keeps the CPU awake while this player is playing. Normal output gets
-        // that from Android's audio server, but direct USB and AAudio exclusive
-        // feed the DAC from this process, and without it a screen-off phone
-        // suspends mid-track and the stream underruns.
-        .setWakeMode(C.WAKE_MODE_LOCAL)
+        // Keeps both CPU and Wi-Fi awake while streaming or screen-off, matching Spotify's
+        // background reliability while direct USB/AAudio also stay underrun-free.
+        .setWakeMode(C.WAKE_MODE_NETWORK)
         // Back restarts the track once you're this far into it; only a
         // press before that steps to the previous one.
         .setMaxSeekToPreviousPositionMs(BACK_RESTARTS_AFTER_MS)
@@ -9102,6 +9100,9 @@ class PlaybackService : MediaLibraryService() {
                 .buildUpon()
                 .setSubtitle(subtitleText)
                 .build()
+            val lyricOnly = if (subtitleText.startsWith("♪ ")) subtitleText.removePrefix("♪ ") else null
+            com.music.bitchord.widget.MediaWidgetSnapshot.saveLyricLine(this, lyricOnly)
+            com.music.bitchord.widget.LyricsWidget.refresh(this)
         }
     }
 

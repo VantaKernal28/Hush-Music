@@ -221,7 +221,6 @@ private fun ColumnScope.SetupStep(
     onNext: () -> Unit,
 ) {
     val materialUi by AppSettings.materialUiMode.collectAsStateWithLifecycle()
-    val retroMode by AppSettings.retroMode.collectAsStateWithLifecycle()
     val themeMode by AppSettings.themeMode.collectAsStateWithLifecycle()
 
     StepHeader(stepIndex = 0, totalSteps = 2)
@@ -242,38 +241,27 @@ private fun ColumnScope.SetupStep(
         SectionLabel("INTERFACE")
         Spacer(Modifier.height(10.dp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                InterfaceOptionCard(
-                    title = "Material 3",
-                    subtitle = "Squircles & tonal surfaces",
-                    selected = materialUi && !retroMode,
-                    onClick = {
-                        AppSettings.setRetroMode(false)
-                        AppSettings.setMaterialUiMode(true)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                InterfaceOptionCard(
-                    title = "Liquid Glass",
-                    subtitle = "Translucent optical depth",
-                    selected = !materialUi && !retroMode,
-                    onClick = {
-                        AppSettings.setRetroMode(false)
-                        AppSettings.setMaterialUiMode(false)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             InterfaceOptionCard(
-                title = "Retro Hardware",
-                subtitle = "Vinyl & open-reel studio hardware",
-                selected = retroMode,
-                onClick = { AppSettings.setRetroMode(true) },
-                modifier = Modifier.fillMaxWidth(),
+                title = "Material 3",
+                subtitle = "Expressive tonal surfaces",
+                selected = materialUi,
+                onClick = {
+                    AppSettings.setMaterialUiMode(true)
+                },
+                modifier = Modifier.weight(1f),
+            )
+            InterfaceOptionCard(
+                title = "Liquid Glass",
+                subtitle = "Translucent optical depth",
+                selected = !materialUi,
+                onClick = {
+                    AppSettings.setMaterialUiMode(false)
+                },
+                modifier = Modifier.weight(1f),
             )
         }
 

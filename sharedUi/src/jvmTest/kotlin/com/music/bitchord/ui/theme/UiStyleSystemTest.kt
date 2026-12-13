@@ -14,17 +14,15 @@ import org.junit.Test
 
 class UiStyleSystemTest {
     @Test
-    fun resolvePrecedenceSeparatesAllThreeModes() {
-        assertEquals(UiStyleMode.LIQUID_GLASS, UiStyleMode.resolve(materialUiMode = false, retroMode = false))
-        assertEquals(UiStyleMode.MATERIAL_EXPRESSIVE, UiStyleMode.resolve(materialUiMode = true, retroMode = false))
-        assertEquals(UiStyleMode.RETRO_HARDWARE, UiStyleMode.resolve(materialUiMode = false, retroMode = true))
-        assertEquals(UiStyleMode.RETRO_HARDWARE, UiStyleMode.resolve(materialUiMode = true, retroMode = true))
+    fun resolvePrecedenceSeparatesBothModes() {
+        assertEquals(UiStyleMode.LIQUID_GLASS, UiStyleMode.resolve(materialUiMode = false))
+        assertEquals(UiStyleMode.MATERIAL_EXPRESSIVE, UiStyleMode.resolve(materialUiMode = true))
     }
 
     @Test
     fun modeFlagsAreMutuallyExclusive() {
         for (mode in UiStyleMode.entries) {
-            val activeCount = listOf(mode.isGlass, mode.isMaterial, mode.isRetro).count { it }
+            val activeCount = listOf(mode.isGlass, mode.isMaterial).count { it }
             assertEquals("Expected exactly one active flag for $mode", 1, activeCount)
         }
     }

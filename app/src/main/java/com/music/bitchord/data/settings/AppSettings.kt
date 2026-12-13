@@ -551,8 +551,8 @@ object AppSettings {
     /** Preferred UI refresh rate while [highPerformanceMode] is enabled. */
     val performanceRefreshRate = MutableStateFlow(DEFAULT_PERFORMANCE_REFRESH_RATE)
 
-    /** Stop playback when the app is swiped away from the recent apps screen. */
-    val stopOnTaskRemoved = MutableStateFlow(true)
+    /** Stop playback when the app is swiped away from the recent apps screen (off by default like Spotify). */
+    val stopOnTaskRemoved = MutableStateFlow(false)
 
     /** Hides the volume slider on the main player, leaving the rest of the layout to reflow. */
     val hideVolumeBar = MutableStateFlow(false)
@@ -1198,7 +1198,10 @@ object AppSettings {
         expressiveMode.value = prefs.getBoolean(KEY_EXPRESSIVE_MODE, false)
         expressiveUiEnabled.value = prefs.getBoolean(KEY_EXPRESSIVE_UI_ENABLED, true)
         materialUiMode.value = prefs.getBoolean(KEY_MATERIAL_UI_MODE, true)
-        retroMode.value = prefs.getBoolean(KEY_RETRO_MODE, false)
+        if (prefs.getBoolean(KEY_RETRO_MODE, false)) {
+            prefs.edit().putBoolean(KEY_RETRO_MODE, false).apply()
+        }
+        retroMode.value = false
         appLanguageTag.value = prefs.getString(KEY_APP_LANGUAGE_TAG, null)?.takeIf { it.isNotBlank() }
         pauseOnZeroVolume.value = prefs.getBoolean(KEY_PAUSE_ON_ZERO_VOLUME, false)
         useSystemVolume.value = prefs.getBoolean(KEY_USE_SYSTEM_VOLUME, true)
@@ -1229,7 +1232,7 @@ object AppSettings {
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
             prefs.getInt(KEY_PERFORMANCE_REFRESH_RATE, DEFAULT_PERFORMANCE_REFRESH_RATE),
         )
-        stopOnTaskRemoved.value = prefs.getBoolean(KEY_STOP_ON_TASK_REMOVED, true)
+        stopOnTaskRemoved.value = prefs.getBoolean(KEY_STOP_ON_TASK_REMOVED, false)
         hideVolumeBar.value = prefs.getBoolean(KEY_HIDE_VOLUME_BAR, false)
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         hideSongStatus.value = prefs.getBoolean(KEY_HIDE_SONG_STATUS, false)
@@ -1691,19 +1694,11 @@ object AppSettings {
     fun setMaterialUiMode(value: Boolean) {
         materialUiMode.value = value
         prefs.edit().putBoolean(KEY_MATERIAL_UI_MODE, value).apply()
-        if (value && retroMode.value) {
-            retroMode.value = false
-            prefs.edit().putBoolean(KEY_RETRO_MODE, false).apply()
-        }
     }
 
     fun setRetroMode(value: Boolean) {
-        retroMode.value = value
-        prefs.edit().putBoolean(KEY_RETRO_MODE, value).apply()
-        if (value && materialUiMode.value) {
-            materialUiMode.value = false
-            prefs.edit().putBoolean(KEY_MATERIAL_UI_MODE, false).apply()
-        }
+        retroMode.value = false
+        prefs.edit().putBoolean(KEY_RETRO_MODE, false).apply()
     }
 
     fun setAppLanguageTag(tag: String?) {

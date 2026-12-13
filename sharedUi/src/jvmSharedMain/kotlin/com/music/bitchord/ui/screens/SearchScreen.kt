@@ -6,7 +6,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.ui.theme.HushModeActionPill
 import com.music.bitchord.ui.theme.HushModeTag
-import com.music.bitchord.ui.theme.RetroLiveOrange
 import com.music.bitchord.ui.theme.currentUiStyleMode
 import com.music.bitchord.ui.theme.hushAdaptivePanel
 import com.music.bitchord.ui.theme.rememberHushModeChrome
@@ -363,7 +362,7 @@ fun SearchScreen(
                                 val uiMode = currentUiStyleMode()
                                 val chrome = rememberHushModeChrome(uiMode)
                                 Text(
-                                    text = if (uiMode.isRetro) title.uppercase() else title,
+                                    text = title,
                                     modifier = Modifier.padding(
                                         start = PAGE_GUTTER,
                                         end = PAGE_GUTTER,
@@ -371,11 +370,10 @@ fun SearchScreen(
                                         bottom = 6.dp,
                                     ),
                                     style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = if (uiMode.isRetro) FontFamily.Monospace else chrome.titleFontFamily,
+                                        fontFamily = chrome.titleFontFamily,
                                         fontWeight = if (uiMode.isMaterial) FontWeight.Bold else FontWeight.SemiBold,
-                                        letterSpacing = if (uiMode.isRetro) 1.1.sp else 0.sp,
                                     ),
-                                    color = if (uiMode.isRetro) RetroLiveOrange else MaterialTheme.colorScheme.onSurface,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }
@@ -538,7 +536,6 @@ private fun TopResultCard(
     val tokens = rememberHushModeTokens(uiMode)
     val chrome = rememberHushModeChrome(uiMode)
     val artShape = when {
-        uiMode.isRetro -> RoundedCornerShape(8.dp)
         uiMode.isMaterial -> tokens.cardInnerShape
         else -> RoundedCornerShape(14.dp)
     }
@@ -558,8 +555,8 @@ private fun TopResultCard(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             HushModeTag(
-                label = if (uiMode.isRetro) "33 RPM · TOP HIT" else "Top hit",
-                accent = uiMode.isRetro || uiMode.isMaterial,
+                label = "Top hit",
+                accent = uiMode.isMaterial,
             )
             RowMoreButton(
                 onClick = onLongPress,
@@ -593,7 +590,7 @@ private fun TopResultCard(
                 Text(
                     text = song.artist,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = if (uiMode.isRetro) FontFamily.Monospace else chrome.labelFontFamily,
+                        fontFamily = chrome.labelFontFamily,
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

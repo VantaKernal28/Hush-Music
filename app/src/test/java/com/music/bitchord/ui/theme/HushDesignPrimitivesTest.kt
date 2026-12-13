@@ -63,46 +63,13 @@ class HushDesignPrimitivesTest {
     }
 
     @Test
-    fun `retro hardware enforces chamfered panels monospace tags and live orange accent`() {
-        val darkRetro = resolveHushModeChrome(
-            mode = UiStyleMode.RETRO_HARDWARE,
-            isDark = true,
-            primary = primary,
-            surfaceContainerHigh = darkSurface,
-            outlineVariant = outline,
-        )
-        val lightRetro = resolveHushModeChrome(
-            mode = UiStyleMode.RETRO_HARDWARE,
-            isDark = false,
-            primary = primary,
-            surfaceContainerHigh = lightSurface,
-            outlineVariant = outline,
-        )
-
-        assertEquals(RoundedCornerShape(12.dp), darkRetro.panelShape)
-        assertEquals(RoundedCornerShape(6.dp), darkRetro.chipShape)
-        assertEquals(RoundedCornerShape(8.dp), darkRetro.buttonShape)
-        assertEquals(RetroLiveOrange, darkRetro.accentColor)
-        assertEquals(FontFamily.Monospace, darkRetro.labelFontFamily)
-        assertEquals(RetroChassisDark, darkRetro.panelFill)
-        assertEquals(RetroChassisLight, lightRetro.panelFill)
-    }
-
-    @Test
     fun `every ui mode produces distinct surface and corner geometry`() {
         val glass = resolveHushModeChrome(UiStyleMode.LIQUID_GLASS, true, primary, darkSurface, outline)
         val m3e = resolveHushModeChrome(UiStyleMode.MATERIAL_EXPRESSIVE, true, primary, darkSurface, outline)
-        val retro = resolveHushModeChrome(UiStyleMode.RETRO_HARDWARE, true, primary, darkSurface, outline)
 
         assertNotEquals(glass.panelShape, m3e.panelShape)
-        assertNotEquals(m3e.panelShape, retro.panelShape)
-        assertNotEquals(glass.panelFill, retro.panelFill)
         assertNotEquals(UiStyleMode.LIQUID_GLASS.artworkCornerDp(), UiStyleMode.MATERIAL_EXPRESSIVE.artworkCornerDp())
-        assertNotEquals(UiStyleMode.MATERIAL_EXPRESSIVE.artworkCornerDp(), UiStyleMode.RETRO_HARDWARE.artworkCornerDp())
-        assertNotEquals(UiStyleMode.LIQUID_GLASS.featureCardCornerDp(), UiStyleMode.RETRO_HARDWARE.featureCardCornerDp())
-        assertFalse(UiStyleMode.LIQUID_GLASS.usesMachinedHardwareCorners())
-        assertFalse(UiStyleMode.MATERIAL_EXPRESSIVE.usesMachinedHardwareCorners())
-        assertTrue(UiStyleMode.RETRO_HARDWARE.usesMachinedHardwareCorners())
+        assertNotEquals(UiStyleMode.LIQUID_GLASS.featureCardCornerDp(), UiStyleMode.MATERIAL_EXPRESSIVE.featureCardCornerDp())
     }
 
     @Test
@@ -131,6 +98,6 @@ class HushDesignPrimitivesTest {
     fun `contrast ink selects dark ink on bright surfaces and white on dark surfaces`() {
         assertEquals(Color(0xFF141418), contrastInkFor(Color(0xFFE5DEFF)))
         assertEquals(Color.White, contrastInkFor(Color(0xFF1A1B22)))
-        assertEquals(Color.White, contrastInkFor(RetroLiveOrange))
+        assertEquals(Color.White, contrastInkFor(Color(0xFFD95B26)))
     }
 }

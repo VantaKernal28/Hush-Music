@@ -506,10 +506,6 @@ private fun artworkPageSurface(
     }
 
     return when (uiMode) {
-        UiStyleMode.RETRO_HARDWARE -> Modifier
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), shape)
         UiStyleMode.MATERIAL_EXPRESSIVE -> Modifier
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))

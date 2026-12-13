@@ -288,7 +288,6 @@ private fun TopPickCard(
     val uiMode = currentUiStyleMode()
     val actualShape = when (uiMode) {
         UiStyleMode.MATERIAL_EXPRESSIVE -> SquircleShape(28.dp)
-        UiStyleMode.RETRO_HARDWARE -> RoundedCornerShape(12.dp)
         UiStyleMode.LIQUID_GLASS -> TopPickShape
     }
     Box(

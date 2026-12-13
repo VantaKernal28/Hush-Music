@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_wrap_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_pill_background">
+
+    <ImageView
+        android:id="@+id/widget_wrap_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_wrap_label"
+        android:scaleType="fitXY" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="@string/widget_open_bitchord"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_hush_transparent_logo" />
+
+            <TextView
+                android:id="@+id/widget_wrap_badge"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="@font/sf_pro_display_bold"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="HUSH WRAP · THIS MONTH"
+                android:textColor="#CCE6EAFA"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/widget_wrap_plays"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/sf_pro_display_medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="0 plays"
+                android:textColor="#FFD5D8EA"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_wrap_minutes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/sf_pro_display_bold"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="0 min listened"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/widget_wrap_top_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/sf_pro_display_medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Top artist: Start listening in Hush"
+            android:textColor="#D4E1E7F5"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/widget_wrap_top_song"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/sf_pro_display_medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Top song: Play tracks to fill your chart"
+            android:textColor="#A6CBD4E6"
+            android:textSize="12sp" />
+    </LinearLayout>
+</FrameLayout>

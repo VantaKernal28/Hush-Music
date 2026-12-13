@@ -64,13 +64,7 @@ val LocalPullToRefreshEnabled = staticCompositionLocalOf { true }
 
 /**
  * Material 3 Expressive (M3E) UI Mode state across the entire UI tree.
- * When enabled, switches to 12 M3E shapes, spring physics, and Pixel Round typography.
+ * When enabled, switches to M3E squircles, spring physics, and emphasized typography.
  */
 val LocalMaterialUiMode = staticCompositionLocalOf { false }
-
-/**
- * Retro Hardware UI Mode state across the entire UI tree.
- * When enabled, switches to minimalist analog cassette / brushed-metal & bone hardware aesthetics.
- */
-val LocalRetroMode = staticCompositionLocalOf { false }
 

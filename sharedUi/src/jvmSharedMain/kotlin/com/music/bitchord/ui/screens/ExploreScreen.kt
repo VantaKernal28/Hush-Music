@@ -1,11 +1,15 @@
 package com.music.bitchord.ui.screens
 
 import androidx.compose.foundation.border
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import com.music.bitchord.ui.components.expressive.SquircleShape
 import com.music.bitchord.ui.theme.HushCompactHeaderRow
 import com.music.bitchord.ui.theme.HushModeTag
-import com.music.bitchord.ui.theme.RetroLiveOrange
+import com.music.bitchord.ui.theme.contrastInkFor
 import com.music.bitchord.ui.theme.rememberHushModeChrome
 
 import com.music.bitchord.sharedui.resources.*
@@ -97,24 +101,18 @@ fun ExploreScreen(
                 if (showTitle) {
                     item {
                         val uiMode = currentUiStyleMode()
-                        val chrome = rememberHushModeChrome(uiMode)
                         HushCompactHeaderRow(
                             title = stringResource(Res.string.explore),
-                            retroTag = "CRATE · MOODS & GENRES",
                             trailing = {
                                 HushModeTag(
-                                    label = when {
-                                        uiMode.isRetro -> "VINYL"
-                                        uiMode.isMaterial -> "M3E"
-                                        else -> "MIXES"
-                                    },
-                                    accent = uiMode.isRetro,
+                                    label = if (uiMode.isMaterial) "MOODS · M3E" else "MIXES",
+                                    accent = uiMode.isMaterial,
                                 )
                             },
                             modifier = Modifier.padding(
                                 start = PAGE_GUTTER,
                                 end = PAGE_GUTTER,
-                                top = if (chrome.mode.isRetro) 6.dp else 4.dp,
+                                top = 4.dp,
                                 bottom = 12.dp,
                             ),
                         )
@@ -172,56 +170,95 @@ private fun MoodGenreCard(
     modifier: Modifier = Modifier,
 ) {
     val uiMode = currentUiStyleMode()
-    val tokens = rememberHushModeTokens(uiMode)
     val chrome = rememberHushModeChrome(uiMode)
-    val cardShape = when {
-        uiMode.isRetro -> RoundedCornerShape(10.dp)
-        uiMode.isMaterial -> tokens.cardInnerShape
-        else -> MOOD_CARD_SHAPE
+
+    if (uiMode.isMaterial) {
+        val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val tone = remember(item.stripeColor, item.title) { moodTone(item) }
+        val tonalSurface = remember(tone.stripe, isDark) {
+            if (isDark) {
+                lerp(MaterialTheme.colorScheme.surfaceContainerHigh, tone.stripe, 0.30f)
+            } else {
+                lerp(MaterialTheme.colorScheme.surfaceContainerHigh, tone.stripe, 0.22f)
+            }
+        }
+        val titleInk = contrastInkFor(tonalSurface)
+        val expressiveShape = remember { SquircleShape(22.dp) }
+
+        Box(
+            modifier = modifier
+                .aspectRatio(MOOD_CARD_ASPECT)
+                .clip(expressiveShape)
+                .background(tonalSurface)
+                .border(
+                    width = 1.dp,
+                    color = tone.stripe.copy(alpha = if (isDark) 0.42f else 0.32f),
+                    shape = expressiveShape,
+                )
+                .expressiveClickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(end = 8.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 22.dp, height = 4.dp)
+                            .clip(CircleShape)
+                            .background(tone.stripe),
+                    )
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.2).sp,
+                        ),
+                        color = titleInk,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                item.thumbnailUrl?.let { artwork ->
+                    AsyncImage(
+                        model = artwork,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(58.dp)
+                            .rotate(-6f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(
+                                1.5.dp,
+                                if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f),
+                                RoundedCornerShape(14.dp),
+                            ),
+                    )
+                }
+            }
+        }
+        return
     }
-    val clickModifier = if (uiMode.isMaterial) {
-        Modifier.expressiveClickable(onClick = onClick)
-    } else {
-        Modifier.clickable(onClick = onClick)
-    }
+
     Box(
         modifier = modifier
             .aspectRatio(MOOD_CARD_ASPECT)
-            .clip(cardShape)
-            .then(
-                when {
-                    uiMode.isGlass -> Modifier.border(0.75.dp, chrome.rimBrush, cardShape)
-                    uiMode.isRetro -> Modifier.border(chrome.rimWidth, chrome.rimBrush, cardShape)
-                    else -> Modifier.border(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f), cardShape)
-                },
-            )
-            .then(clickModifier),
+            .clip(MOOD_CARD_SHAPE)
+            .border(0.75.dp, chrome.rimBrush, MOOD_CARD_SHAPE)
+            .clickable(onClick = onClick),
     ) {
         MoodGenreSleeve(
             item = item,
             modifier = Modifier.matchParentSize(),
         )
-        if (uiMode.isRetro) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color.Black.copy(alpha = 0.56f))
-                    .padding(horizontal = 5.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = "LP",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 9.sp,
-                        letterSpacing = 0.8.sp,
-                    ),
-                    color = RetroLiveOrange,
-                )
-            }
-        }
     }
 }
 

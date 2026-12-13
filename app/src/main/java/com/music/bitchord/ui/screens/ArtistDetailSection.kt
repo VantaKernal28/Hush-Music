@@ -140,7 +140,6 @@ import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.player.CanvasArtworkPlayer
 import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.theme.HushModeTag
-import com.music.bitchord.ui.theme.RetroLiveOrange
 import com.music.bitchord.ui.theme.contrastInkFor
 import com.music.bitchord.ui.theme.currentUiStyleMode
 import com.music.bitchord.ui.theme.hushAdaptivePanel
@@ -508,29 +507,6 @@ internal fun ArtistActionRow(
                 }
             }
 
-            uiMode.isRetro -> {
-                val deckPlayShape = RoundedCornerShape(12.dp)
-                val deckContainer = playColor ?: RetroLiveOrange
-                val deckInk = contrastInkFor(deckContainer)
-                Box(
-                    modifier = Modifier
-                        .size(ARTIST_PLAY_BUTTON)
-                        .alpha(if (playEnabled) 1f else DISABLED_ACTION_ALPHA)
-                        .clip(deckPlayShape)
-                        .background(deckContainer, deckPlayShape)
-                        .border(1.dp, chrome.rimBrush, deckPlayShape)
-                        .clickable(enabled = playEnabled) { onPlay() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = BitChordIcons.Play,
-                        contentDescription = stringResource(R.string.play),
-                        tint = deckInk,
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
-            }
-
             else -> {
                 val circleColor = playColor ?: palette.onBackground
                 PlayCircle(
@@ -632,18 +608,15 @@ internal fun CircleIconButton(
     val chrome = rememberHushModeChrome(uiMode)
     val veil = artistVeilColors(palette)
     val buttonShape = when {
-        uiMode.isRetro -> RoundedCornerShape(10.dp)
         uiMode.isMaterial -> RoundedCornerShape(18.dp)
         else -> CircleShape
     }
     val fillColor = when {
-        accentActive && uiMode.isRetro -> RetroLiveOrange.copy(alpha = 0.22f)
         accentActive && uiMode.isMaterial -> MaterialTheme.colorScheme.secondaryContainer
         uiMode.isGlass -> veil.fill
         else -> chrome.elevatedFill
     }
     val inkTint = when {
-        accentActive && uiMode.isRetro -> RetroLiveOrange
         accentActive && uiMode.isMaterial -> MaterialTheme.colorScheme.onSecondaryContainer
         uiMode.isGlass -> veil.ink
         else -> MaterialTheme.colorScheme.onSurface
@@ -738,7 +711,6 @@ private fun StatChip(
                 fallbackColor = veil.fill,
             )
             .border(0.75.dp, veil.border, CircleShape)
-        uiMode.isRetro -> modifier.hushAdaptivePanel(chrome = chrome, shape = chrome.chipShape, elevated = true)
         else -> modifier
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f), CircleShape)
@@ -751,15 +723,15 @@ private fun StatChip(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (uiMode.isRetro) RetroLiveOrange else palette.onBackgroundVariant,
+            tint = palette.onBackgroundVariant,
             modifier = Modifier.size(14.dp),
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            text = if (uiMode.isRetro) text.uppercase() else text,
+            text = text,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = if (uiMode.isRetro) FontFamily.Monospace else chrome.labelFontFamily,
-                fontWeight = if (uiMode.isRetro) FontWeight.Bold else FontWeight.Medium,
+                fontFamily = chrome.labelFontFamily,
+                fontWeight = FontWeight.Medium,
             ),
             color = palette.onBackground,
             maxLines = 1,
@@ -907,14 +879,12 @@ internal fun TopReleaseCard(
     val chrome = rememberHushModeChrome(uiMode)
     val shape = remember(uiMode) {
         when {
-            uiMode.isRetro -> RoundedCornerShape(12.dp)
             uiMode.isMaterial -> tokens.cardOuterShape
             else -> RoundedCornerShape(TOP_RELEASE_CORNER).continuous()
         }
     }
     val coverShape = remember(uiMode) {
         when {
-            uiMode.isRetro -> RoundedCornerShape(8.dp)
             uiMode.isMaterial -> tokens.cardInnerShape
             else -> RoundedCornerShape(TOP_RELEASE_CORNER - TOP_RELEASE_INSET).continuous()
         }
@@ -923,7 +893,6 @@ internal fun TopReleaseCard(
     val haptics = rememberHaptics()
     val hasButton = onToggleSaved != null && saved != null
     val cardSurfaceFill = when {
-        uiMode.isRetro -> chrome.panelFill.copy(alpha = 0.92f)
         uiMode.isMaterial -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
         else -> veil.fill
     }
@@ -969,7 +938,7 @@ internal fun TopReleaseCard(
             val secondary = palette.onBackground.copy(alpha = TOP_RELEASE_SECONDARY_ALPHA)
             HushModeTag(
                 label = stringResource(item.recentLabel()),
-                accent = uiMode.isRetro,
+                accent = false,
             )
             Spacer(Modifier.height(5.dp))
             FadingText(
@@ -985,7 +954,7 @@ internal fun TopReleaseCard(
                 Text(
                     text = item.subtitle,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = if (uiMode.isRetro) FontFamily.Monospace else chrome.labelFontFamily,
+                        fontFamily = chrome.labelFontFamily,
                     ),
                     color = secondary,
                     maxLines = 1,
@@ -995,14 +964,13 @@ internal fun TopReleaseCard(
         }
         if (onToggleSaved != null && saved != null) {
             Spacer(Modifier.width(10.dp))
-            val saveShape = if (uiMode.isRetro) RoundedCornerShape(8.dp) else CircleShape
+            val saveShape = CircleShape
             Box(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(saveShape)
                     .background(
                         when {
-                            saved && uiMode.isRetro -> RetroLiveOrange.copy(alpha = 0.20f)
                             saved && uiMode.isMaterial -> MaterialTheme.colorScheme.primaryContainer
                             else -> veil.fill
                         },
@@ -1020,7 +988,7 @@ internal fun TopReleaseCard(
                     contentDescription = stringResource(
                         if (saved) R.string.remove_from_library else R.string.add_to_library,
                     ),
-                    tint = if (saved && uiMode.isRetro) RetroLiveOrange else palette.onBackground,
+                    tint = palette.onBackground,
                     modifier = Modifier.size(17.dp),
                 )
             }
@@ -1052,10 +1020,7 @@ internal fun ArtistSectionCard(
     val uiMode = currentUiStyleMode()
     val tokens = rememberHushModeTokens(uiMode)
     val chrome = rememberHushModeChrome(uiMode)
-    val artShape = when {
-        uiMode.isRetro -> RoundedCornerShape(8.dp)
-        else -> tokens.cardInnerShape
-    }
+    val artShape = tokens.cardInnerShape
     val clickModifier = if (uiMode.isMaterial) {
         modifier.expressiveClickable(onClick = onClick, onLongClick = onLongPress)
     } else {
@@ -1070,13 +1035,7 @@ internal fun ArtistSectionCard(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(artShape)
-                .then(
-                    if (uiMode.isRetro) {
-                        Modifier.border(chrome.rimWidth, chrome.rimBrush, artShape)
-                    } else {
-                        Modifier.thumbnailBorder(artShape)
-                    },
-                )
+                .thumbnailBorder(artShape)
                 .background(palette.elevated),
         )
         Spacer(Modifier.height(7.dp))
@@ -1093,7 +1052,7 @@ internal fun ArtistSectionCard(
             Text(
                 text = item.subtitle,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = if (uiMode.isRetro) FontFamily.Monospace else chrome.labelFontFamily,
+                    fontFamily = chrome.labelFontFamily,
                 ),
                 color = palette.onBackgroundVariant,
                 maxLines = 1,

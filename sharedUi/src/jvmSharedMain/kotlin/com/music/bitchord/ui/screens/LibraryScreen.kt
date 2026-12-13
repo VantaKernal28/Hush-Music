@@ -2,12 +2,20 @@ package com.music.bitchord.ui.screens
 
 import com.music.bitchord.ui.theme.HushCompactHeaderRow
 import com.music.bitchord.ui.theme.HushModeTag
+import com.music.bitchord.ui.theme.contrastInkFor
+import com.music.bitchord.ui.theme.hushSurfaceCard
 import com.music.bitchord.ui.theme.rememberHushModeChrome
+import com.music.bitchord.ui.theme.rememberHushModeTokens
+import com.music.bitchord.ui.components.expressive.SquircleShape
 
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -32,9 +40,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -45,8 +53,6 @@ import com.music.bitchord.ui.components.expressive.expressiveClickable
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.theme.currentUiStyleMode
-import com.music.bitchord.ui.theme.hushSurfaceCard
-import com.music.bitchord.ui.theme.rememberHushModeTokens
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import com.music.bitchord.ui.components.ShelfRow
@@ -164,25 +170,15 @@ fun LibraryScreen(
                             .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        val chrome = rememberHushModeChrome(uiMode)
                         HushCompactHeaderRow(
                             title = stringResource(Res.string.library),
-                            retroTag = "33 RPM · RECORD COLLECTION",
                             trailing = {
                                 HushModeTag(
-                                    label = when {
-                                        uiMode.isRetro -> "VINYL & REEL"
-                                        uiMode.isMaterial -> "M3E"
-                                        else -> "COLLECTION"
-                                    },
-                                    accent = uiMode.isRetro,
+                                    label = if (uiMode.isMaterial) "M3E" else "COLLECTION",
+                                    accent = uiMode.isMaterial,
                                 )
                             },
-                            modifier = Modifier.padding(top = if (chrome.mode.isRetro) 2.dp else 0.dp),
                         )
-                        if (uiMode.isRetro) {
-                            RetroVinylArchiveBanner()
-                        }
                     }
                 }
             }
@@ -286,54 +282,103 @@ data class LibraryLink(val item: ShelfItem, val icon: ImageVector, val logo: Dra
  */
 @Composable
 private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
-    Column(Modifier.padding(top = 4.dp, bottom = 22.dp)) {
+    val uiMode = currentUiStyleMode()
+    val tokens = rememberHushModeTokens(uiMode)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER)
+            .padding(top = 6.dp, bottom = 22.dp)
+            .hushSurfaceCard(
+                tokens = tokens,
+                shape = if (uiMode.isMaterial) SquircleShape(24.dp) else RoundedCornerShape(18.dp),
+                fillColor = if (uiMode.isMaterial) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                } else if (isDark) {
+                    Color.White.copy(alpha = 0.06f)
+                } else {
+                    Color(0xFFF6F7FB)
+                },
+            ),
+    ) {
         links.forEachIndexed { index, link ->
+            val iconShape = if (uiMode.isMaterial) SquircleShape(14.dp) else RoundedCornerShape(12.dp)
+            val badgeColors = when (link.item.browseId) {
+                "local:downloads" -> if (isDark) listOf(Color(0xFF1E3A8A), Color(0xFF3B82F6)) else listOf(Color(0xFFDBEAFE), Color(0xFFBFDBFE))
+                "local:all" -> if (isDark) listOf(Color(0xFF065F46), Color(0xFF10B981)) else listOf(Color(0xFFD1FAE5), Color(0xFFA7F3D0))
+                "local:cache" -> if (isDark) listOf(Color(0xFF581C87), Color(0xFFA855F7)) else listOf(Color(0xFFF3E8FF), Color(0xFFE9D5FF))
+                else -> if (isDark) listOf(Color(0xFF312E81), Color(0xFF6366F1)) else listOf(Color(0xFFE0E7FF), Color(0xFFC7D2FE))
+            }
+            val iconTint = if (isDark) Color.White else Color(0xFF141824)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 54.dp)
+                    .heightIn(min = 62.dp)
                     .clickable { onClick(link.item) }
-                    .padding(horizontal = PAGE_GUTTER),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                if (link.logo != null) {
-                    // A mark, not a glyph: white on dark, black on light, with
-                    // its cut-outs left clear.
-                    Icon(
-                        painter = painterResource(link.logo),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(LINK_ICON_SIZE),
-                    )
-                } else {
-                    Icon(
-                        imageVector = link.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(LINK_ICON_SIZE),
-                    )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(iconShape)
+                        .background(Brush.linearGradient(badgeColors))
+                        .border(
+                            0.75.dp,
+                            if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f),
+                            iconShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (link.logo != null) {
+                        Icon(
+                            painter = painterResource(link.logo),
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = link.icon,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
                 }
-                Spacer(Modifier.width(LINK_ICON_GAP))
-                Text(
-                    text = link.item.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = link.item.title,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    link.item.subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+                        Text(
+                            text = sub,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 Icon(
                     imageVector = BitChordIcons.ChevronRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     modifier = Modifier.size(20.dp),
                 )
             }
             if (index < links.lastIndex) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(start = PAGE_GUTTER + LINK_ICON_SIZE + LINK_ICON_GAP),
+                    modifier = Modifier.padding(start = 68.dp, end = 14.dp),
                     thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                 )
             }
         }
@@ -523,9 +568,9 @@ private fun HomeShelf.sortedForLibrary(sort: LibrarySort): HomeShelf = when (sor
 
 /**
  * Mode-aware Library card:
- * - Retro Hardware Mode renders the physical cassette card ([CassetteShelfCard]).
  * - Material Expressive uses sculptural tonal containers and spring squish touch feedback.
- * - Liquid Glass renders edge-to-edge sleeve art with crisp subtle chrome.
+ * - Liquid Glass renders crisp light/dark-adaptive frosted sleeve art.
+ * - Custom artwork placeholders ensure uploaded media & artwork-free folders read crisply in both Light & Dark modes.
  */
 @Composable
 private fun LibraryShelfCard(
@@ -536,17 +581,13 @@ private fun LibraryShelfCard(
     isPinned: Boolean = false,
 ) {
     val uiMode = currentUiStyleMode()
-    if (uiMode.isRetro) {
-        VinylShelfCard(
-            item = item,
-            onClick = onClick,
-            onLongPress = onLongPress,
-            modifier = modifier,
-            isPinned = isPinned,
-        )
-        return
-    }
     val tokens = rememberHushModeTokens(uiMode)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isUploaded = remember(item.title, item.subtitle, item.browseId) {
+        item.title.contains("upload", ignoreCase = true) ||
+            item.subtitle?.contains("upload", ignoreCase = true) == true ||
+            item.browseId?.contains("upload", ignoreCase = true) == true
+    }
     val interactionModifier = if (uiMode.isMaterial) {
         modifier
             .expressiveClickable(onClick = onClick, onLongClick = onLongPress)
@@ -564,7 +605,7 @@ private fun LibraryShelfCard(
                     .hushSurfaceCard(
                         tokens = tokens,
                         shape = tokens.cardOuterShape,
-                        fillColor = tokens.containerColor.copy(alpha = 0.65f),
+                        fillColor = tokens.containerColor,
                     )
                     .padding(8.dp)
             } else {
@@ -572,24 +613,58 @@ private fun LibraryShelfCard(
             },
         ),
     ) {
+        val artBg = when {
+            isDark -> Color(0xFF21232E)
+            else -> Color(0xFFEEEFF6)
+        }
+        val ringColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
+        val primary = MaterialTheme.colorScheme.primary
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(tokens.cardInnerShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .background(artBg)
                 .then(
-                    if (uiMode.isGlass) Modifier.thumbnailBorder(tokens.cardInnerShape)
-                    else Modifier.border(tokens.borderWidth, tokens.borderBrush, tokens.cardInnerShape),
+                    if (uiMode.isGlass) {
+                        Modifier.border(
+                            0.75.dp,
+                            if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f),
+                            tokens.cardInnerShape,
+                        )
+                    } else {
+                        Modifier.border(tokens.borderWidth, tokens.borderBrush, tokens.cardInnerShape)
+                    },
                 ),
             contentAlignment = Alignment.Center,
         ) {
             if (item.thumbnailUrl.isNullOrBlank()) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val accent = if (isUploaded) Color(0xFF0EA5E9) else primary
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            if (isDark) {
+                                listOf(accent.copy(alpha = 0.24f), artBg)
+                            } else {
+                                listOf(accent.copy(alpha = 0.16f), Color(0xFFF8F9FC))
+                            },
+                        ),
+                    )
+                    drawCircle(
+                        color = ringColor,
+                        radius = size.minDimension * 0.42f,
+                        style = Stroke(width = 2f),
+                    )
+                    drawCircle(
+                        color = accent.copy(alpha = if (isDark) 0.26f else 0.18f),
+                        radius = size.minDimension * 0.24f,
+                    )
+                }
                 Icon(
-                    imageVector = Icons.Rounded.LibraryMusic,
+                    imageVector = if (isUploaded) Icons.Rounded.CloudUpload else Icons.Rounded.LibraryMusic,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    modifier = Modifier.size(30.dp),
+                    tint = if (isDark) Color.White else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(32.dp),
                 )
             } else {
                 AsyncImage(
@@ -611,7 +686,7 @@ private fun LibraryShelfCard(
                         .align(Alignment.TopStart)
                         .padding(7.dp)
                         .clip(RoundedCornerShape(percent = 50))
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f))
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f))
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
@@ -622,192 +697,6 @@ private fun LibraryShelfCard(
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        item.subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
-            Text(
-                text = sub,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/**
- * Minimalist Retro Cassette Header Banner for LibraryScreen.
- */
-@Composable
-private fun RetroVinylArchiveBanner() {
-    val accent = Color(0xFFD95B26)
-    val shellBg = MaterialTheme.colorScheme.surfaceContainer
-    val bezel = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(shellBg)
-            .border(1.dp, bezel, RoundedCornerShape(14.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(6.dp))
-                .background(accent)
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "HUSH · VINYL & REEL ARCHIVE",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                ),
-                color = Color.White,
-            )
-            Text(
-                text = "C-90",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                ),
-                color = Color.White,
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF141518))
-                .border(1.dp, bezel, RoundedCornerShape(8.dp))
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF282A2F))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape),
-            )
-            Text(
-                text = "SAVED TAPES & COLLECTIONS",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 0.8.sp,
-                ),
-                color = Color.White.copy(alpha = 0.72f),
-            )
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF282A2F))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape),
-            )
-        }
-    }
-}
-
-/**
- * Retro Cassette-styled Library card with top burnt-orange/tonal label strip,
- * dual spool dots, and recessed cassette artwork window.
- */
-@Composable
-private fun VinylShelfCard(
-    item: ShelfItem,
-    onClick: () -> Unit,
-    onLongPress: (() -> Unit)? = null,
-    modifier: Modifier = Modifier.width(SHELF_CARD_WIDTH),
-    isPinned: Boolean = false,
-) {
-    val shellShape = RoundedCornerShape(12.dp)
-    val windowShape = RoundedCornerShape(7.dp)
-    val accent = Color(0xFFD95B26)
-    val bezel = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-
-    Column(
-        modifier = modifier
-            .clip(shellShape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, bezel, shellShape)
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-            .contextClick(onLongPress)
-            .padding(8.dp),
-    ) {
-        // Cassette top label bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(4.dp))
-                .background(if (isPinned) accent else MaterialTheme.colorScheme.surfaceContainerHigh)
-                .padding(horizontal = 6.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = if (isPinned) "PINNED" else "LP · REEL",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = if (isPinned) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(if (isPinned) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)),
-                )
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(if (isPinned) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)),
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(windowShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(1.dp, bezel, windowShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (item.thumbnailUrl.isNullOrBlank()) {
-                Icon(
-                    imageVector = Icons.Rounded.LibraryMusic,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    modifier = Modifier.size(30.dp),
-                )
-            } else {
-                AsyncImage(
-                    model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         item.subtitle?.takeIf { it.isNotBlank() }?.let { sub ->

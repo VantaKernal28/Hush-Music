@@ -148,7 +148,6 @@ internal class MainChromeState(
     var progressiveBlur by mutableStateOf(false)
     var expressiveUiEnabled by mutableStateOf(true)
     var materialUiMode by mutableStateOf(false)
-    var retroMode by mutableStateOf(false)
     var modeMorphScale by mutableStateOf(1f)
     var modeMorphBlur by mutableStateOf(0.dp)
     var modeMorphAlpha by mutableStateOf(1f)
@@ -181,9 +180,8 @@ internal fun rememberMainChromeState(appBackdrop: LayerBackdrop): MainChromeStat
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val expressiveUiEnabled by AppSettings.expressiveUiEnabled.collectAsStateWithLifecycle()
     val rawMaterialUiMode by AppSettings.materialUiMode.collectAsStateWithLifecycle()
-    val retroMode by AppSettings.retroMode.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val uiMode = com.music.bitchord.ui.theme.UiStyleMode.resolve(rawMaterialUiMode, retroMode)
+    val uiMode = com.music.bitchord.ui.theme.UiStyleMode.resolve(rawMaterialUiMode)
     val glassActive = LocalLiquidGlassEnabled.current && uiMode.isGlass && isGlassSupported()
 
     var isFirstModeCheck by remember { mutableStateOf(true) }
@@ -220,7 +218,6 @@ internal fun rememberMainChromeState(appBackdrop: LayerBackdrop): MainChromeStat
     state.progressiveBlur = progressiveBlur
     state.expressiveUiEnabled = expressiveUiEnabled
     state.materialUiMode = uiMode.isMaterial
-    state.retroMode = uiMode.isRetro
     state.modeMorphScale = modeMorphScale
     state.modeMorphBlur = modeMorphBlur
     state.modeMorphAlpha = modeMorphAlpha

@@ -748,19 +748,6 @@
                 android:resource="@xml/widget_media_pill" />
         </receiver>
 
-        <!-- Retro Analog Cassette Tape Widget -->
-        <receiver
-            android:name=".widget.CassetteWidget"
-            android:exported="false"
-            android:label="@string/widget_cassette_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_cassette_info" />
-        </receiver>
-
         <!-- Material 3 Expressive Widget -->
         <receiver
             android:name=".widget.M3Widget"
@@ -785,6 +772,45 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_classic_info" />
+        </receiver>
+
+        <!-- Live Synced Lyrics Widget -->
+        <receiver
+            android:name=".widget.LyricsWidget"
+            android:exported="false"
+            android:label="@string/widget_lyrics_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_lyrics_info" />
+        </receiver>
+
+        <!-- Monthly Hush Wrap Stats Widget -->
+        <receiver
+            android:name=".widget.WrapStatsWidget"
+            android:exported="false"
+            android:label="@string/widget_wrap_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_wrap_stats_info" />
+        </receiver>
+
+        <!-- Quick Mix & Shuffle Control Widget -->
+        <receiver
+            android:name=".widget.QuickMixWidget"
+            android:exported="false"
+            android:label="@string/widget_quick_mix_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_mix_info" />
         </receiver>
 
         <!-- The transport buttons. Reached only by this app's own PendingIntents. -->

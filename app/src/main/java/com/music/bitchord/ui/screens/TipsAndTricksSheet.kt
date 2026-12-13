@@ -66,32 +66,32 @@ fun TipsAndTricksSheet(
         TipItem(
             title = "Cover Tap Lyrics & Hush Cards",
             category = "NOW PLAYING",
-            description = "Tap album art in Material UI mode to flip smoothly into synced lyrics, pinch (< 0.88x) to return to the artwork, or tap Share to style a Spotify/Apple-inspired Hush Lyrics Picture with custom album shapes.",
+            description = "Tap album art in Material UI mode to flip smoothly into synced lyrics with live English translation and romanization, or tap Share to style a Hush Lyrics Card.",
             icon = Icons.Rounded.MusicNote,
             accentColor = Color(0xFFF472B6),
         ),
         TipItem(
             title = "Remix Studio & 2-Song Mix",
             category = "AUDIO FX",
-            description = "Open Remix Studio for Slowed + Reverb, Nightcore, or Vaporwave FX, layer a second live song simultaneously on Deck B, or save your mix as a WAV file locally. Effects auto-reset when the next song plays.",
+            description = "Open Remix Studio from either Liquid Glass or Material UI player for Slowed + Reverb, Nightcore, or Vaporwave FX, layer a second live song on Deck B, or export a WAV mix.",
             icon = Icons.Rounded.Tune,
             accentColor = Color(0xFF34D399),
             actionLabel = onOpenMixer?.let { "Open Studio" },
             onAction = onOpenMixer,
         ),
         TipItem(
-            title = "Playlist Maker",
+            title = "Gemini AI Playlist Maker",
             category = "DISCOVERY",
-            description = "Tap the Playlist Maker button to curate bespoke playlists tailored to exact artists, moods, or track counts. The button fades out softly whenever you search.",
+            description = "Tap Playlist Maker to open a conversational Gemini-styled creator chat. Describe any mood, genre, or era and turn generated playlists into real playable queues.",
             icon = Icons.Rounded.AutoAwesome,
             accentColor = Color(0xFFFBBF24),
             actionLabel = onOpenAiMaker?.let { "Open Maker" },
             onAction = onOpenAiMaker,
         ),
         TipItem(
-            title = "StandBy Display Mode",
-            category = "HORIZON CLOCK",
-            description = "Rotate your phone sideways while docked or charging to enter Apple StandBy-style Display Mode with a giant live clock and ambient rotating artwork.",
+            title = "OriginOS 6 Island & Live Controls",
+            category = "SYSTEM SYNC",
+            description = "Enjoy uninterrupted background playback synced directly to OriginOS 6 Origin Island, Android system media capsules, and expandable Home Screen Widgets.",
             icon = Icons.Rounded.Schedule,
             accentColor = Color(0xFF38BDF8),
         ),
@@ -103,9 +103,9 @@ fun TipsAndTricksSheet(
             accentColor = Color(0xFFA78BFA),
         ),
         TipItem(
-            title = "Material UI & Retro Studio",
+            title = "Liquid Glass & Material 3 Expressive",
             category = "APPEARANCE",
-            description = "Switch between Liquid Glass, Material 3 Expressive squircles, and Vinyl & Reel studio decks in Appearance.",
+            description = "Switch seamlessly between translucent Liquid Glass and tactile Material 3 Expressive with full feature parity across both modes.",
             icon = Icons.Rounded.Palette,
             accentColor = Color(0xFF60A5FA),
             actionLabel = onOpenAppearance?.let { "Customize" },
@@ -147,10 +147,10 @@ fun TipsAndTricksSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .border(
                             1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
                             RoundedCornerShape(18.dp),
                         )
                         .padding(14.dp),

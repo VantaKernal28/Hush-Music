@@ -113,18 +113,11 @@ fun ExpressiveMiniPlayer(
     val albumArtShapeName by AppSettings.expressiveAlbumArtShape.collectAsStateWithLifecycle()
     val frostedGlassIntensity by AppSettings.m3eFrostedGlassIntensity.collectAsStateWithLifecycle()
 
-    val shape = remember(materialUi, miniPlayerShapeName, expressiveUiEnabled) {
-        if (!materialUi) {
-            RoundedCornerShape(percent = 50)
-        } else if (!expressiveUiEnabled) {
-            RoundedCornerShape(24.dp)
+    val shape = remember(materialUi) {
+        if (materialUi) {
+            SquircleShape(24.dp)
         } else {
-            when (miniPlayerShapeName) {
-                "Pill", "Stadium Pill" -> RoundedCornerShape(percent = 50)
-                "Architectural Arch" -> RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
-                "Squircle" -> RoundedCornerShape(22.dp)
-                else -> RoundedCornerShape(24.dp)
-            }
+            RoundedCornerShape(percent = 50)
         }
     }
 
@@ -252,13 +245,13 @@ fun ExpressiveMiniPlayer(
                 label = "miniArtWidth",
             )
             val artCornerRadius = if (showsPicture) 12.dp else 13.dp
-            val miniArtClipShape = remember(materialUi, expressiveUiEnabled, albumArtShapeName, showsPicture, artCornerRadius) {
-                if (materialUi && expressiveUiEnabled && !showsPicture && !com.music.bitchord.ui.components.expressive.M3EShapes.isRotationalName(albumArtShapeName)) {
-                    com.music.bitchord.ui.components.expressive.M3EShapes.fromName(albumArtShapeName)
-                } else {
-                    RoundedCornerShape(artCornerRadius)
-                }
-            }
+    val miniArtClipShape = remember(materialUi, showsPicture, artCornerRadius) {
+        if (materialUi && !showsPicture) {
+            SquircleShape(14.dp)
+        } else {
+            RoundedCornerShape(artCornerRadius)
+        }
+    }
 
             Box(
                 modifier = Modifier

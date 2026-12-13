@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -110,33 +111,38 @@ fun ReplayCreditCard(
 ) {
     val palette = rememberArtworkColors(artworkUrl)
     val uiMode = currentUiStyleMode()
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val isM3E = uiMode.isMaterial
-    val isRetro = uiMode.isRetro
     val actualCardShape = when (uiMode) {
         UiStyleMode.MATERIAL_EXPRESSIVE -> SquircleShape(28.dp)
-        UiStyleMode.RETRO_HARDWARE -> RoundedCornerShape(14.dp)
         UiStyleMode.LIQUID_GLASS -> CardShape
     }
     val cardBg = when (uiMode) {
         UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.surfaceContainerHigh
-        UiStyleMode.RETRO_HARDWARE -> MaterialTheme.colorScheme.surfaceContainer
-        UiStyleMode.LIQUID_GLASS -> Color(0xFF14151A)
+        UiStyleMode.LIQUID_GLASS -> if (isDark) Color(0xFF15161E) else Color(0xFFF5F6FA)
     }
-    val titleTint = if (isM3E || isRetro) MaterialTheme.colorScheme.onSurface else Color.White
-    val subtitleTint = if (isM3E || isRetro) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.68f)
+    val titleTint = when {
+        isM3E -> MaterialTheme.colorScheme.onSurface
+        isDark -> Color.White
+        else -> Color(0xFF141418)
+    }
+    val subtitleTint = when {
+        isM3E -> MaterialTheme.colorScheme.onSurfaceVariant
+        isDark -> Color.White.copy(alpha = 0.72f)
+        else -> Color(0xFF545664)
+    }
 
     Box(
         modifier = modifier
             .aspectRatio(CARD_RATIO)
-            .shadow(if (isM3E) 4.dp else if (isRetro) 2.dp else 12.dp, actualCardShape, clip = false)
+            .shadow(if (isM3E) 4.dp else 10.dp, actualCardShape, clip = false)
             .clip(actualCardShape)
             .background(cardBg)
             .border(
-                width = if (isRetro) 1.dp else 0.5.dp,
+                width = 0.75.dp,
                 color = when (uiMode) {
                     UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                    UiStyleMode.RETRO_HARDWARE -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-                    UiStyleMode.LIQUID_GLASS -> Color.White.copy(alpha = 0.18f)
+                    UiStyleMode.LIQUID_GLASS -> if (isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.10f)
                 },
                 shape = actualCardShape,
             )
@@ -145,7 +151,7 @@ fun ReplayCreditCard(
                 else Modifier.clickable(onClick = onClick)
             ),
     ) {
-        if (!isM3E && !isRetro) {
+        if (!isM3E) {
             MeshGradientBackground(
                 palette = palette,
                 trackKey = artworkUrl ?: label,
@@ -156,10 +162,17 @@ fun ReplayCreditCard(
                 Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.24f),
-                            1.0f to Color.Black.copy(alpha = 0.62f),
-                        ),
+                        if (isDark) {
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = 0.20f),
+                                1.0f to Color.Black.copy(alpha = 0.58f),
+                            )
+                        } else {
+                            Brush.verticalGradient(
+                                0.0f to Color.White.copy(alpha = 0.74f),
+                                1.0f to Color.White.copy(alpha = 0.56f),
+                            )
+                        },
                     ),
             )
         }
@@ -172,32 +185,28 @@ fun ReplayCreditCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .clip(if (isRetro) RoundedCornerShape(6.dp) else CircleShape)
+                        .clip(CircleShape)
                         .background(
                             when (uiMode) {
                                 UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.primaryContainer
-                                UiStyleMode.RETRO_HARDWARE -> MaterialTheme.colorScheme.primary
-                                UiStyleMode.LIQUID_GLASS -> Color.White.copy(alpha = 0.14f)
-                            }
+                                UiStyleMode.LIQUID_GLASS -> if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.07f)
+                            },
                         )
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text(
                         text = stringResource(Res.string.your_listening_experience),
-                        style = MaterialTheme.typography.labelSmall.let {
-                            if (isRetro) it.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold) else it
-                        },
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = when (uiMode) {
                             UiStyleMode.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.onPrimaryContainer
-                            UiStyleMode.RETRO_HARDWARE -> MaterialTheme.colorScheme.onPrimary
-                            UiStyleMode.LIQUID_GLASS -> Color.White.copy(alpha = 0.90f)
+                            UiStyleMode.LIQUID_GLASS -> if (isDark) Color.White.copy(alpha = 0.92f) else Color(0xFF141418)
                         },
                     )
                 }
                 Spacer(Modifier.width(10.dp))
                 Image(
-                    painter = painterResource(if (isM3E) Res.drawable.ic_hush_transparent_logo else Res.drawable.ic_logo),
+                    painter = painterResource(if (isM3E || !isDark) Res.drawable.ic_hush_transparent_logo else Res.drawable.ic_logo),
                     contentDescription = null,
                     modifier = Modifier.size(if (isM3E) 26.dp else 24.dp),
                 )
@@ -227,18 +236,20 @@ fun ReplayCreditCard(
             // sits where a card's number sits — across the middle — instead of
             // leaving the whole upper half of a full-width card empty.
             Spacer(Modifier.weight(0.85f))
+            val useDarkInkOnCard = !isDark || isM3E
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
                     Embossed(
                         text = holder.ifBlank { stringResource(Res.string.default_replay_holder) }
                             .uppercase(Locale.getDefault()),
                         size = 13.sp,
+                        darkInk = useDarkInkOnCard && MaterialTheme.colorScheme.surface.luminance() > 0.5f,
                     )
                     if (detail != null) {
                         Text(
                             text = detail,
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.6f),
+                            color = subtitleTint,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -253,16 +264,14 @@ fun ReplayCreditCard(
                             fontSize = 7.sp,
                             lineHeight = 8.sp,
                             letterSpacing = 0.8.sp,
-                            color = Color.White.copy(alpha = 0.55f),
-                            // Both lines to the right edge, not just the block.
-                            // Column alignment places the text *box*; inside it
-                            // the two lines still set from the left, which left
-                            // "MEMBER / SINCE" hanging a few pixels off the date
-                            // under it — the one misalignment on the card that
-                            // catches the eye every time.
+                            color = subtitleTint,
                             textAlign = TextAlign.End,
                         )
-                        Embossed(text = memberSince, size = 12.sp)
+                        Embossed(
+                            text = memberSince,
+                            size = 12.sp,
+                            darkInk = useDarkInkOnCard && MaterialTheme.colorScheme.surface.luminance() > 0.5f,
+                        )
                     }
                 }
             }
@@ -280,7 +289,7 @@ fun ReplayCreditCard(
  * above.
  */
 @Composable
-private fun Embossed(text: String, size: TextUnit) {
+private fun Embossed(text: String, size: TextUnit, darkInk: Boolean = false) {
     Text(
         text = text,
         style = TextStyle(
@@ -288,8 +297,8 @@ private fun Embossed(text: String, size: TextUnit) {
             fontWeight = FontWeight.W600,
             fontSize = size,
             letterSpacing = 1.6.sp,
-            brush = PolishedInk,
-            shadow = EmbossShadow,
+            brush = if (darkInk) DarkEngravedInk else PolishedInk,
+            shadow = if (darkInk) LightEmbossShadow else EmbossShadow,
         ),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -339,6 +348,18 @@ fun InitialTile(text: String, size: Dp, shape: Shape) {
         )
     }
 }
+
+/** Dark engraved ink used when rendering light-mode glass or M3E Replay cards. */
+private val DarkEngravedInk = Brush.verticalGradient(
+    listOf(Color(0xFF141418), Color(0xFF282A36), Color(0xFF3A3D4D)),
+)
+
+/** Soft highlight shadow beneath dark embossed ink on light cards. */
+private val LightEmbossShadow = Shadow(
+    color = Color(0x66FFFFFF),
+    offset = Offset(0f, 1.5f),
+    blurRadius = 2f,
+)
 
 /** The fill on every raised line: bright along the top edge, cooler below. */
 private val PolishedInk = Brush.verticalGradient(
