@@ -39,7 +39,8 @@ class ModeUiTokensContractTest {
         )
 
         assertEquals(RoundedCornerShape(14.dp), glass.cardOuterShape)
-        assertEquals(SquircleShape(24.dp), m3e.cardOuterShape)
+        assertTrue(m3e.cardOuterShape is SquircleShape)
+        assertEquals(24.dp, (m3e.cardOuterShape as SquircleShape).cornerRadius)
         assertEquals(RoundedCornerShape(12.dp), retro.cardOuterShape)
 
         assertEquals(RoundedCornerShape(12.dp), glass.cardInnerShape)
