@@ -376,14 +376,16 @@ internal fun SpotifyMixTimelinePanel(
                         }
                         .padding(horizontal = 7.dp, vertical = 3.dp),
                 ) {
+                    val secondaryAccent = MaterialTheme.colorScheme.secondary
                     Text(
                         text = "${mixOverlapSeconds.toInt()}s Overlap",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                        color = DJ_RING_CYAN,
+                        color = secondaryAccent,
                     )
                 }
             }
 
+            val onPrimaryAccent = contrastInkFor(primary)
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
@@ -396,14 +398,14 @@ internal fun SpotifyMixTimelinePanel(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) SPOTIFY_GREEN else Color.Transparent)
+                            .background(if (selected) primary else Color.Transparent)
                             .clickable { RemixStudioController.setMixCustomMode(custom) }
                             .padding(horizontal = 9.dp, vertical = 4.dp),
                     ) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = if (selected) Color.Black else Color.White.copy(alpha = 0.72f),
+                            color = if (selected) onPrimaryAccent else Color.White.copy(alpha = 0.72f),
                         )
                     }
                 }
