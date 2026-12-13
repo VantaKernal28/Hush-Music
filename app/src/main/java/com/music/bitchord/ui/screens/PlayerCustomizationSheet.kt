@@ -230,7 +230,6 @@ fun PlayerCustomizationSheet(
                     }
                 }
             }
-            }
 
             // Appearance & Visuals
             Text(
