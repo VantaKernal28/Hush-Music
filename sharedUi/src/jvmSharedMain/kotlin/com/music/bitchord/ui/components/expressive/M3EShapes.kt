@@ -98,21 +98,29 @@ object M3EShapes {
 
     fun get(key: String): Shape = get(key.hashCode())
 
-    fun fromName(name: String): Shape = when (name) {
-        "8-Leaf Clover", "Wavy Octagon" -> WavyOctagon8
-        "Flower", "12-Lobe Scallop" -> Scallop12
-        "Sunny", "Sunny Radiance" -> Sunny
-        "4-Sided Cookie", "4-Lobe Clover" -> Clover4
+    fun fromName(name: String): Shape = rotatingFromName(name, rotationDegrees = 0f)
+
+    fun rotatingFromName(name: String, rotationDegrees: Float): Shape = when (name) {
+        "8-Leaf Clover", "Wavy Octagon" ->
+            ScallopedFlowerShape(lobes = 8, innerRadiusRatio = 0.82f, rotationDegrees = rotationDegrees)
+        "Flower", "12-Lobe Scallop" ->
+            ScallopedFlowerShape(lobes = 12, innerRadiusRatio = 0.85f, rotationDegrees = rotationDegrees)
+        "Sunny", "Sunny Radiance" ->
+            ScallopedFlowerShape(lobes = 16, innerRadiusRatio = 0.88f, rotationDegrees = rotationDegrees)
+        "4-Sided Cookie", "4-Lobe Clover" ->
+            ScallopedFlowerShape(lobes = 4, innerRadiusRatio = 0.76f, rotationDegrees = rotationDegrees)
         "Puffy", "Organic Blob" -> OrganicBlob
-        "Gem", "Diamond" -> Gem
+        "Gem", "Diamond" ->
+            RoundedPolygonShape(sides = 4, cornerRadiusRatio = 0.2f, rotationDegrees = rotationDegrees)
         "Heart" -> Heart
         "Pill", "Stadium Pill" -> Pill
-        "Squircle" -> Squircle
+        "Squircle", "Full Screen", "Rounded" -> SquircleShape(32.dp)
         "Architectural Arch" -> Arch
-        "Hexagon" -> Hexagon
-        "Starburst" -> Starburst
+        "Hexagon" -> RoundedPolygonShape(sides = 6, rotationDegrees = rotationDegrees)
+        "Starburst" ->
+            ScallopedFlowerShape(lobes = 6, innerRadiusRatio = 0.70f, rotationDegrees = rotationDegrees)
         "Circle" -> Circle
-        else -> WavyOctagon8
+        else -> ScallopedFlowerShape(lobes = 12, innerRadiusRatio = 0.85f, rotationDegrees = rotationDegrees)
     }
 
     fun isRotationalName(name: String): Boolean = when (name) {
@@ -189,6 +197,7 @@ fun Modifier.m3eBreathing(
 class RoundedPolygonShape(
     val sides: Int = 6,
     val cornerRadiusRatio: Float = 0.2f,
+    val rotationDegrees: Float = 0f,
 ) : Shape {
     override fun createOutline(
         size: Size,
@@ -201,11 +210,12 @@ class RoundedPolygonShape(
         if (radius <= 0f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
 
         val angleStep = (2.0 * PI / sides).toFloat()
+        val rotRad = (rotationDegrees * (PI / 180.0)).toFloat()
         val trim = cornerRadiusRatio.coerceIn(0.02f, 0.48f)
         val path = Path()
 
         val vertices = Array(sides) { i ->
-            val angle = i * angleStep - (PI / 2.0).toFloat()
+            val angle = i * angleStep - (PI / 2.0).toFloat() + rotRad
             Offset(
                 x = centerX + radius * cos(angle),
                 y = centerY + radius * sin(angle),

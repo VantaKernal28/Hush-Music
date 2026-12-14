@@ -1306,51 +1306,56 @@ private fun BoxScope.MainTopChrome(
         }
     }
 
-    FrostedTopBar(
-        title = resolveTopBarTitle(nav, overlays, feeds, scroll),
-        transparentBackdrop = true,
-        artworkPageChrome = true,
-        backButtonHazeState = chrome.hazeState,
-        trailingTitle = if (currentDetail != null && nav.detailActiveShelf != null) currentDetail.title else null,
-        scrolled = {
-            when {
-                route == AppRoute.Replay -> scroll.replayScrolled
-                route != null -> true
-                currentDetail != null && nav.detailActiveShelf != null -> true
-                currentDetail != null -> scroll.detailScrolled
-                feeds.selectedMoodGenre != null -> true
-                else -> scroll.scrolled || overlays.selectedTab == TAB_SEARCH
-            }
-        },
-        refreshing = scroll.currentFeed != null && scroll.currentFeed in scroll.refreshing,
-        pullFraction = { scroll.currentPull?.distanceFraction ?: 0f },
-        onBack = when {
-            isSettingsPage -> null
-            route != null || currentDetail != null || feeds.selectedMoodGenre != null -> goBack
-            else -> null
-        },
-        modifier = Modifier.align(Alignment.TopCenter),
-        accessory = if (
-            overlays.selectedTab == TAB_SEARCH &&
-            route == null &&
-            currentDetail == null &&
-            feeds.selectedMoodGenre == null
-        ) {
-            {
-                MainTopBarSearchAccessory(overlays = overlays, feeds = feeds, viewModel = viewModel)
-            }
-        } else {
-            null
-        },
-        actions = {
-            MainTopBarActions(
-                overlays = overlays,
-                nav = nav,
-                feeds = feeds,
-                viewModel = viewModel,
-            )
-        },
-    )
+    val settingsOwnsHeader = route == AppRoute.Settings ||
+        route is AppRoute.SettingsSection ||
+        (route != null && AppRoute.Settings in nav.navigator && route !is AppRoute.SettingsChoice)
+
+    if (!settingsOwnsHeader) {
+        FrostedTopBar(
+            title = resolveTopBarTitle(nav, overlays, feeds, scroll),
+            transparentBackdrop = true,
+            artworkPageChrome = true,
+            backButtonHazeState = chrome.hazeState,
+            trailingTitle = if (currentDetail != null && nav.detailActiveShelf != null) currentDetail.title else null,
+            scrolled = {
+                when {
+                    route == AppRoute.Replay -> scroll.replayScrolled
+                    route != null -> true
+                    currentDetail != null && nav.detailActiveShelf != null -> true
+                    currentDetail != null -> scroll.detailScrolled
+                    feeds.selectedMoodGenre != null -> true
+                    else -> scroll.scrolled || overlays.selectedTab == TAB_SEARCH
+                }
+            },
+            refreshing = scroll.currentFeed != null && scroll.currentFeed in scroll.refreshing,
+            pullFraction = { scroll.currentPull?.distanceFraction ?: 0f },
+            onBack = when {
+                route != null || currentDetail != null || feeds.selectedMoodGenre != null -> goBack
+                else -> null
+            },
+            modifier = Modifier.align(Alignment.TopCenter),
+            accessory = if (
+                overlays.selectedTab == TAB_SEARCH &&
+                route == null &&
+                currentDetail == null &&
+                feeds.selectedMoodGenre == null
+            ) {
+                {
+                    MainTopBarSearchAccessory(overlays = overlays, feeds = feeds, viewModel = viewModel)
+                }
+            } else {
+                null
+            },
+            actions = {
+                MainTopBarActions(
+                    overlays = overlays,
+                    nav = nav,
+                    feeds = feeds,
+                    viewModel = viewModel,
+                )
+            },
+        )
+    }
 }
 
 @Composable

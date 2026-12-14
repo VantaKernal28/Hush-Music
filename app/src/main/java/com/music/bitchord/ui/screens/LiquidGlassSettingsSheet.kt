@@ -361,7 +361,7 @@ private fun LiquidGlassLivePreview(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(176.dp)
+            .height(224.dp)
             .clip(previewShape)
             .border(
                 width = 1.dp,

@@ -564,7 +564,7 @@ private fun MaterialMenuBarLivePreview(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(148.dp)
+            .height(176.dp)
             .clip(previewShape)
             .border(
                 1.dp,

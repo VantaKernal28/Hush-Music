@@ -75,6 +75,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -845,7 +846,9 @@ private fun SharedTransitionScope.ExpandedTabs(
         // The bar's glass is exported for the lens to refract.
         CompositionLocalProvider(LocalGlassExport provides barGlass) {
             Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
+                    .then(if (sizes.barHeight != Dp.Unspecified) Modifier.heightIn(min = sizes.barHeight) else Modifier)
                     .shadow(
                         shape = shapes.tabBarShape,
                         elevation = elevations.expandedElevation
@@ -1261,6 +1264,7 @@ data class FloatingTabBarSizes(
     val tabSpacing: Dp,
     val inlineComponentSpacing: Dp = componentSpacing,
     val inlineBarPadding: PaddingValues = PaddingValues(),
+    val barHeight: Dp = Dp.Unspecified,
 )
 
 /**
@@ -1326,6 +1330,7 @@ object FloatingTabBarDefaults {
         tabSpacing: Dp = 0.dp,
         inlineComponentSpacing: Dp = componentSpacing,
         inlineBarPadding: PaddingValues = PaddingValues(),
+        barHeight: Dp = Dp.Unspecified,
     ): FloatingTabBarSizes = FloatingTabBarSizes(
         tabBarContentPadding = tabBarContentPadding,
         tabInlineContentPadding = tabInlineContentPadding,
@@ -1334,6 +1339,7 @@ object FloatingTabBarDefaults {
         tabSpacing = tabSpacing,
         inlineComponentSpacing = inlineComponentSpacing,
         inlineBarPadding = inlineBarPadding,
+        barHeight = barHeight,
     )
 
     /**

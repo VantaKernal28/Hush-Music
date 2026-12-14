@@ -45,7 +45,7 @@ import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.lyrics_loading_lines
 import com.music.bitchord.sharedui.resources.lyrics_not_available
 import com.music.bitchord.ui.components.expressive.M3EShapes
-import com.music.bitchord.ui.components.expressive.m3eRotating
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Box
@@ -278,9 +278,10 @@ fun RhythmPlayerContent(
     val dockGlass = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f)
     val activeDockContainer = primaryAccent
     val activeDockContent = playBtnContent
+    val isAmoled = isDark && MaterialTheme.colorScheme.background == Color.Black
     val accentBg = primaryAccent
     val accentFg = playBtnContent
-    val sheetBg = if (isDark) Color(0xFF141418) else Color(0xFFF4F3F7)
+    val sheetBg = if (isAmoled) Color.Black else if (isDark) Color(0xFF141418) else Color(0xFFF4F3F7)
     val sheetCardBg = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
     val sheetPillBg = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f)
     val sheetHandle = if (isDark) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.20f)
@@ -290,12 +291,12 @@ fun RhythmPlayerContent(
     val abActiveForTrack = abLoopTrackId == song.videoId && (abLoopStartMs != null || abLoopEndMs != null)
 
     val playerArtShapeName by PlayerSettings.expressivePlayerArtShape.collectAsStateWithLifecycle()
-    val isFullScreenPoster = playerArtShapeName == "Full Screen"
+    val isFullScreenPoster = false
     val albumShape = remember(playerArtShapeName) {
-        if (isFullScreenPoster) M3EShapes.Scallop12 else M3EShapes.fromName(playerArtShapeName)
+        M3EShapes.fromName(playerArtShapeName)
     }
     val albumRotational = remember(playerArtShapeName) {
-        !isFullScreenPoster && M3EShapes.isRotationalName(playerArtShapeName)
+        M3EShapes.isRotationalName(playerArtShapeName)
     }
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val pauseShrinkScale by animateFloatAsState(
@@ -305,38 +306,76 @@ fun RhythmPlayerContent(
     )
 
     // True Beat-Spike Energy Detection: smoother spring curve (1.0f -> 1.045f)
+    // and beat-synced outer shape rotation while the artwork inside stays upright at 0°.
     val beatTimestamp by AudioBeatDetector.beatTimestamp.collectAsStateWithLifecycle()
     val beatEnergy by AudioBeatDetector.beatEnergy.collectAsStateWithLifecycle()
     val beatAnim = remember { Animatable(1.0f) }
+    val shapeBeatSpin = remember { Animatable(0f) }
+    var shapeOrbitalDeg by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(isPlaying, albumRotational, reduceAnimation) {
+        if (!isPlaying || !albumRotational || reduceAnimation) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(16L)
+            shapeOrbitalDeg = (shapeOrbitalDeg + 0.14f) % 360f
+        }
+    }
 
     LaunchedEffect(beatTimestamp, reduceAnimation) {
         if (reduceAnimation) {
             beatAnim.snapTo(1f)
             return@LaunchedEffect
         }
-        if (beatTimestamp > 0L && isPlaying && beatImpulseEnabled) {
+        if (beatTimestamp > 0L && isPlaying && (beatImpulseEnabled || albumRotational)) {
             // Compensate for ExoPlayer -> AudioTrack hardware buffer latency (~105ms)
-            // so the visual pulse locks onto the audible kick rather than firing early.
+            // so the visual pulse & outer shape rotation lock onto the audible kick.
             kotlinx.coroutines.delay(105L)
-            val targetScale = 1.0f + 0.042f * beatEnergy.coerceIn(0.45f, 1.0f)
-            beatAnim.animateTo(
-                targetValue = targetScale,
-                animationSpec = spring(
-                    dampingRatio = 1.0f,
-                    stiffness = 2400f,
-                ),
-            )
-            beatAnim.animateTo(
-                targetValue = 1.0f,
-                animationSpec = spring(
-                    dampingRatio = 0.72f,
-                    stiffness = 260f,
-                ),
-            )
+            val energy = beatEnergy.coerceIn(0.45f, 1.0f)
+            if (beatImpulseEnabled) {
+                launch {
+                    val targetScale = 1.0f + 0.042f * energy
+                    beatAnim.animateTo(
+                        targetValue = targetScale,
+                        animationSpec = spring(
+                            dampingRatio = 1.0f,
+                            stiffness = 2400f,
+                        ),
+                    )
+                    beatAnim.animateTo(
+                        targetValue = 1.0f,
+                        animationSpec = spring(
+                            dampingRatio = 0.72f,
+                            stiffness = 260f,
+                        ),
+                    )
+                }
+            }
+            if (albumRotational) {
+                launch {
+                    val kickDeg = 14f + 18f * energy
+                    shapeBeatSpin.animateTo(
+                        targetValue = shapeBeatSpin.targetValue + kickDeg,
+                        animationSpec = spring(
+                            dampingRatio = 0.66f,
+                            stiffness = 240f,
+                        ),
+                    )
+                }
+            }
         }
     }
 
     val effectiveArtScale = if (isPlaying && beatImpulseEnabled && !reduceAnimation) beatAnim.value else 1.0f
+    val shapeRotationDeg = if (albumRotational && !reduceAnimation) {
+        (shapeOrbitalDeg + shapeBeatSpin.value) % 360f
+    } else {
+        0f
+    }
+    val displayAlbumShape = if (albumRotational && !reduceAnimation) {
+        M3EShapes.rotatingFromName(playerArtShapeName, shapeRotationDeg)
+    } else {
+        albumShape
+    }
 
     // Modal sheet visibility states
     val playerHaze = remember { HazeState() }
@@ -397,29 +436,29 @@ fun RhythmPlayerContent(
         }
     }
 
-    val gradientTop = remember(paletteDominant, paletteVibrant, liveSongGradientEnabled, isDark) {
+    val gradientTop = remember(paletteDominant, paletteVibrant, liveSongGradientEnabled, isDark, isAmoled) {
         if (!liveSongGradientEnabled) {
-            if (isDark) Color(0xFF141418) else Color(0xFFF6F5F9)
+            if (isAmoled) Color.Black else if (isDark) Color(0xFF141418) else Color(0xFFF6F5F9)
         } else if (isDark) {
-            lerp(Color(0xFF101116), paletteVibrant, 0.44f)
+            lerp(if (isAmoled) Color.Black else Color(0xFF101116), paletteVibrant, if (isAmoled) 0.34f else 0.44f)
         } else {
             lerp(Color(0xFFF7F6FA), paletteVibrant, 0.24f)
         }
     }
-    val gradientMid = remember(paletteDominant, paletteAmbient, liveSongGradientEnabled, isDark) {
+    val gradientMid = remember(paletteDominant, paletteAmbient, liveSongGradientEnabled, isDark, isAmoled) {
         if (!liveSongGradientEnabled) {
-            if (isDark) Color(0xFF0E0E12) else Color(0xFFEEEBF4)
+            if (isAmoled) Color.Black else if (isDark) Color(0xFF0E0E12) else Color(0xFFEEEBF4)
         } else if (isDark) {
-            lerp(Color(0xFF0C0D11), paletteDominant, 0.36f)
+            lerp(if (isAmoled) Color.Black else Color(0xFF0C0D11), paletteDominant, if (isAmoled) 0.24f else 0.36f)
         } else {
             lerp(Color(0xFFF1EFF7), paletteDominant, 0.18f)
         }
     }
-    val gradientBottom = remember(paletteAmbient, paletteDominant, liveSongGradientEnabled, isDark) {
+    val gradientBottom = remember(paletteAmbient, paletteDominant, liveSongGradientEnabled, isDark, isAmoled) {
         if (!liveSongGradientEnabled) {
-            if (isDark) Color(0xFF0A0A0D) else Color(0xFFE7E4EE)
+            if (isAmoled) Color.Black else if (isDark) Color(0xFF0A0A0D) else Color(0xFFE7E4EE)
         } else if (isDark) {
-            lerp(Color(0xFF08090C), paletteAmbient, 0.28f)
+            lerp(if (isAmoled) Color.Black else Color(0xFF08090C), paletteAmbient, if (isAmoled) 0.16f else 0.28f)
         } else {
             lerp(Color(0xFFEBE8F2), paletteAmbient, 0.14f)
         }
@@ -710,9 +749,9 @@ fun RhythmPlayerContent(
                                                 scaleX = effectiveArtScale
                                                 scaleY = effectiveArtScale
                                             }
-                                            .clip(albumShape)
+                                            .clip(displayAlbumShape)
                                             .background(if (isDark) Color(0xFF242428) else Color(0xFFE2E0E6))
-                                            .border(1.5.dp, Color.White.copy(alpha = 0.12f), albumShape)
+                                            .border(1.5.dp, Color.White.copy(alpha = 0.12f), displayAlbumShape)
                                             .clickable { showInlineLyrics = true },
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -1115,13 +1154,9 @@ fun RhythmPlayerContent(
                                             radius = size.minDimension * 0.62f,
                                         )
                                     }
-                                    .m3eRotating(
-                                        enabled = isPlaying && albumRotational && !reduceAnimation,
-                                        durationMs = 36000,
-                                    )
-                                    .clip(albumShape)
+                                    .clip(displayAlbumShape)
                                     .background(if (isDark) Color(0xFF242428) else Color(0xFFE2E0E6))
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), albumShape)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), displayAlbumShape)
                                     .pointerInput(song.videoId) {
                                         detectHorizontalDragGestures(
                                             onDragEnd = {
@@ -2871,9 +2906,14 @@ private fun RhythmEditControlsCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                listOf("Flower" to "M3E Flower", "Full Screen" to "Full Screen").forEach { (key, label) ->
-                    val selected = (key == "Full Screen" && playerArtShapeName == "Full Screen") ||
-                        (key == "Flower" && playerArtShapeName != "Full Screen")
+                listOf(
+                    "Flower" to "Flower",
+                    "8-Leaf Clover" to "Clover",
+                    "Squircle" to "Rounded",
+                    "Circle" to "Disc",
+                ).forEach { (key, label) ->
+                    val normalized = if (playerArtShapeName == "Full Screen" || playerArtShapeName == "Rounded") "Squircle" else playerArtShapeName
+                    val selected = normalized == key
                     Box(
                         modifier = Modifier
                             .weight(1f)

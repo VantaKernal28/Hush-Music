@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
@@ -261,6 +262,12 @@ fun GlassNavBar(
             accessoryBackgroundColor = Color.Transparent,
             indicatorColor = indicatorTint,
         ),
+        shapes = FloatingTabBarDefaults.shapes(
+            tabBarShape = pillShape,
+            tabShape = pillShape,
+            standaloneTabShape = if (navBarCornerRadius >= 26) CircleShape else pillShape,
+            accessoryShape = pillShape,
+        ),
         // Flat, because the glass is not. Every surface here already draws its
         // own [Shadow.Default] as part of the backdrop pass, and the library's
         // Modifier.shadow on top of that is a second offscreen layer and a
@@ -289,6 +296,7 @@ fun GlassNavBar(
                 end = (INLINE_GUTTER - outerGutter).coerceAtLeast(0.dp),
                 bottom = INLINE_LIFT,
             ),
+            barHeight = navBarHeight.dp,
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.

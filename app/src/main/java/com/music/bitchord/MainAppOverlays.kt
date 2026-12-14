@@ -185,6 +185,9 @@ internal fun PlaylistAndMixModalsHost(
         AiPlaylistMakerSheet(
             availableSongs = availableSongs,
             onDismiss = { overlays.showAiPlaylistMaker = false },
+            onPlaySong = { chosen ->
+                playback.play(listOf(chosen), 0)
+            },
             onCreatePlaylist = { title, songIds, songs, playImmediately ->
                 if (playImmediately && songs.isNotEmpty()) playback.play(songs, 0)
                 viewModel.createPlaylistWithVideoIds(

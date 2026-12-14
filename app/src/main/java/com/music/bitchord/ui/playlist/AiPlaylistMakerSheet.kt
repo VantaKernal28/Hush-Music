@@ -1,21 +1,12 @@
 package com.music.bitchord.ui.playlist
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,7 +65,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
@@ -86,10 +78,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.BrowseType
@@ -97,7 +85,6 @@ import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.WatchTarget
-import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.ContinuousCornerShape
 import com.music.bitchord.ui.components.expressive.expressiveClickable
 import com.music.bitchord.ui.theme.PixelRoundFontFamily
@@ -118,28 +105,33 @@ import java.util.Locale
 private val COUNT_PRESETS: List<Int?> = listOf(null, 5, 10, 15, 20)
 
 private val SUGGESTION_PROMPTS = listOf(
-    "Late night R&B drive" to ("Velvet Midnight" to "Warm low-end · 90s/20s R&B"),
-    "10 upbeat indie & synth pop" to ("Neon Pulse" to "Driving 118 BPM · Synths"),
-    "Songs like Blinding Lights" to ("After Hours Synth" to "80s arc · High energy"),
-    "Deep focus lo-fi & ambient" to ("Quiet Study" to "Soft warmth · Instrumental"),
+    "Late night R&B drive" to "Velvet Midnight",
+    "10 upbeat indie & synth pop" to "Neon Pulse",
+    "Songs like Blinding Lights" to "After Hours",
+    "Deep focus lo-fi & ambient" to "Quiet Study",
 )
 
 private sealed interface AiChatTurn {
     val id: String
 
     data class UserPrompt(override val id: String, val text: String) : AiChatTurn
+    data class AssistantChat(
+        override val id: String,
+        val message: String,
+        val followUps: List<String> = emptyList(),
+    ) : AiChatTurn
     data class AssistantError(override val id: String, val message: String) : AiChatTurn
     data class AssistantPlaylist(
         override val id: String,
         val prompt: String,
         val title: String,
+        val comment: String = "",
         val songs: MutableList<Song>,
+        val followUps: List<String> = emptyList(),
     ) : AiChatTurn
 }
 
-/**
- * Animated Gemini-style four-point star sparkle orb with fluid sweep glow.
- */
+/** Flat, gradient-free four-point star emblem that softly spins while active. */
 @Composable
 private fun GeminiSparkleOrb(
     size: Dp = 36.dp,
@@ -147,74 +139,30 @@ private fun GeminiSparkleOrb(
     modifier: Modifier = Modifier,
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val tertiary = MaterialTheme.colorScheme.tertiary
-    val secondary = MaterialTheme.colorScheme.secondary
-    val angleState: androidx.compose.runtime.State<Float>?
-    val pulseState: androidx.compose.runtime.State<Float>?
-    if (spinning) {
-        val transition = rememberInfiniteTransition(label = "geminiOrb")
-        angleState = transition.animateFloat(
+    val angleState = if (spinning) {
+        rememberInfiniteTransition(label = "hushAiSpin").animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1800, easing = LinearEasing),
+                animation = tween(durationMillis = 1600, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
-            label = "geminiSweepAngle",
+            label = "orbAngle",
         )
-        pulseState = transition.animateFloat(
-            initialValue = 0.94f,
-            targetValue = 1.06f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 700, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "geminiPulse",
-        )
-    } else {
-        angleState = null
-        pulseState = null
-    }
+    } else null
     val sparklePath = remember { Path() }
 
     Box(
         modifier = modifier
             .size(size)
-            .graphicsLayer {
-                val p = pulseState?.value ?: 1f
-                scaleX = p
-                scaleY = p
-            },
+            .graphicsLayer { rotationZ = angleState?.value ?: 0f },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             val r = this.size.minDimension / 2f
             val center = Offset(r, r)
-            val rad = (angleState?.value ?: 35f) * (PI / 180.0)
-            val start = Offset(
-                x = center.x + (r * cos(rad)).toFloat(),
-                y = center.y + (r * sin(rad)).toFloat(),
-            )
-            val end = Offset(
-                x = center.x - (r * cos(rad)).toFloat(),
-                y = center.y - (r * sin(rad)).toFloat(),
-            )
-            val brush = Brush.linearGradient(
-                colors = listOf(primary, tertiary, secondary, primary),
-                start = start,
-                end = end,
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(primary.copy(alpha = 0.34f), Color.Transparent),
-                    center = center,
-                    radius = r,
-                ),
-                radius = r,
-                center = center,
-            )
-            val arm = r * 0.68f
-            val waist = r * 0.19f
+            val arm = r * 0.72f
+            val waist = r * 0.20f
             sparklePath.reset()
             sparklePath.moveTo(center.x, center.y - arm)
             sparklePath.quadraticTo(center.x + waist * 0.4f, center.y - waist * 0.4f, center.x + arm, center.y)
@@ -222,25 +170,22 @@ private fun GeminiSparkleOrb(
             sparklePath.quadraticTo(center.x - waist * 0.4f, center.y + waist * 0.4f, center.x - arm, center.y)
             sparklePath.quadraticTo(center.x - waist * 0.4f, center.y - waist * 0.4f, center.x, center.y - arm)
             sparklePath.close()
-            drawPath(path = sparklePath, brush = brush)
+            drawPath(path = sparklePath, color = primary)
         }
     }
 }
 
-/**
- * Gemini-inspired conversational Playlist Maker chat box with fluid animations,
- * clickable prompt suggestions, multi-turn prompt refinement, and instant Save / Play actions.
- */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AiPlaylistMakerSheet(
     availableSongs: List<Song>,
     onDismiss: () -> Unit,
     onCreatePlaylist: (title: String, songIds: List<String>, songs: List<Song>, playImmediately: Boolean) -> Unit,
+    onPlaySong: ((Song) -> Unit)? = null,
     hazeState: HazeState? = null,
 ) {
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
-    val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     var customPrompt by remember { mutableStateOf("") }
@@ -252,22 +197,6 @@ fun AiPlaylistMakerSheet(
     val chatTurns = remember { mutableStateListOf<AiChatTurn>() }
     val listState = rememberLazyListState()
 
-    val borderSweepAngle = if (isGenerating) {
-        val shimmerTransition = rememberInfiniteTransition(label = "geminiBorderSweep")
-        val anim by shimmerTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "borderAngle",
-        )
-        anim
-    } else {
-        42f
-    }
-
     LaunchedEffect(chatTurns.size, isGenerating) {
         val total = chatTurns.size + if (isGenerating) 1 else 0
         if (total > 0) {
@@ -275,7 +204,7 @@ fun AiPlaylistMakerSheet(
         }
     }
 
-    fun generatePlaylist(rawInput: String, variationSeed: Int = 0, appendUserTurn: Boolean = true) {
+    fun submitTurn(rawInput: String, variationSeed: Int = 0, appendUserTurn: Boolean = true) {
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty() || isGenerating) return
         focusManager.clearFocus()
@@ -286,44 +215,88 @@ fun AiPlaylistMakerSheet(
             customPrompt = ""
         }
 
+        val recentHistory = chatTurns.takeLast(8).mapNotNull { turn ->
+            when (turn) {
+                is AiChatTurn.UserPrompt -> "user" to turn.text
+                is AiChatTurn.AssistantChat -> "assistant" to turn.message
+                is AiChatTurn.AssistantPlaylist -> "assistant" to "Created playlist ${turn.title}: ${turn.songs.take(5).joinToString { it.title }}"
+                is AiChatTurn.AssistantError -> null
+            }
+        }
+
         scope.launch {
             isGenerating = true
             try {
                 val intent = parsePromptIntent(trimmed, selectedCount)
-                val targetCount = intent.targetCount
-                val outcome = withContext(Dispatchers.IO) {
-                    curateSmartPlaylist(
-                        intent = intent,
-                        localPool = availableSongs,
+                val reply = withContext(Dispatchers.IO) {
+                    requestAiConversation(
+                        history = recentHistory,
+                        prompt = trimmed,
+                        requestedCount = intent.targetCount,
                         variationSeed = variationSeed,
                     )
                 }
-                val picked = outcome.songs.take(targetCount).toMutableList()
-                val title = outcome.title.ifBlank { deriveEditorialTitle(intent.cleanTopic) }
-                turnCounter += 1
-                if (picked.isEmpty()) {
+
+                val wantsPlaylist = when {
+                    intent.explicitSongs.size >= 2 -> true
+                    reply?.mode == "playlist" -> true
+                    reply?.mode == "chat" -> false
+                    else -> looksLikePlaylistRequest(trimmed)
+                }
+
+                if (!wantsPlaylist && reply != null && reply.reply.isNotBlank()) {
+                    turnCounter += 1
                     chatTurns.add(
-                        AiChatTurn.AssistantError(
-                            id = "e_$turnCounter",
-                            message = "No close tracks matched \"$trimmed\". Try naming an artist, mood, or track.",
+                        AiChatTurn.AssistantChat(
+                            id = "c_$turnCounter",
+                            message = reply.reply,
+                            followUps = reply.followUps.ifEmpty {
+                                listOf("Build a playlist from this", "Recommend 5 songs")
+                            },
                         ),
                     )
                 } else {
-                    chatTurns.add(
-                        AiChatTurn.AssistantPlaylist(
-                            id = "a_$turnCounter",
-                            prompt = trimmed,
-                            title = title,
-                            songs = picked,
-                        ),
-                    )
+                    val outcome = withContext(Dispatchers.IO) {
+                        curateSmartPlaylist(
+                            intent = intent,
+                            localPool = availableSongs,
+                            variationSeed = variationSeed,
+                            prePlanned = reply?.tracks?.takeIf { it.isNotEmpty() }?.let {
+                                AiTracklistPlan(title = reply.title.ifBlank { deriveEditorialTitle(intent.cleanTopic) }, tracks = it)
+                            },
+                        )
+                    }
+                    val picked = outcome.songs.take(intent.targetCount).toMutableList()
+                    val title = outcome.title.ifBlank { deriveEditorialTitle(intent.cleanTopic) }
+                    turnCounter += 1
+                    if (picked.isEmpty()) {
+                        val fallbackChat = offlineChatFallback(trimmed)
+                        chatTurns.add(
+                            AiChatTurn.AssistantChat(
+                                id = "c_$turnCounter",
+                                message = fallbackChat.first,
+                                followUps = fallbackChat.second,
+                            ),
+                        )
+                    } else {
+                        chatTurns.add(
+                            AiChatTurn.AssistantPlaylist(
+                                id = "a_$turnCounter",
+                                prompt = trimmed,
+                                title = title,
+                                comment = reply?.reply.orEmpty(),
+                                songs = picked,
+                                followUps = reply?.followUps.orEmpty(),
+                            ),
+                        )
+                    }
                 }
             } catch (_: Throwable) {
                 turnCounter += 1
                 chatTurns.add(
                     AiChatTurn.AssistantError(
                         id = "e_$turnCounter",
-                        message = "Unable to curate right now. Check your connection and retry.",
+                        message = "Unable to respond right now. Retry in a moment.",
                     ),
                 )
             } finally {
@@ -335,63 +308,39 @@ fun AiPlaylistMakerSheet(
     BackHandler(onBack = onDismiss)
 
     val primaryAccent = MaterialTheme.colorScheme.primary
-    val tertiaryAccent = MaterialTheme.colorScheme.tertiary
-    val secondaryAccent = MaterialTheme.colorScheme.secondary
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 16.dp),
+        ) {
+            // Minimal flat header
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(260.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                primaryAccent.copy(alpha = if (isDark) 0.16f else 0.09f),
-                                Color.Transparent,
-                            ),
-                        ),
-                    ),
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(horizontal = 16.dp),
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                // Compact accent-balanced top bar
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        GeminiSparkleOrb(size = 30.dp, spinning = isGenerating)
-                        Column {
-                            Text(
-                                text = "Hush AI",
-                                fontFamily = PixelRoundFontFamily,
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onBackground,
-                            )
-                            Text(
-                                text = "Essentia · MERT offline sequencer",
-                                fontFamily = PixelRoundFontFamily,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                color = primaryAccent.copy(alpha = 0.85f),
-                            )
-                        }
-                    }
+                    GeminiSparkleOrb(size = 28.dp, spinning = isGenerating)
+                    Text(
+                        text = "Hush AI",
+                        fontFamily = PixelRoundFontFamily,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -404,7 +353,7 @@ fun AiPlaylistMakerSheet(
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .clickable {
                                     shuffleSeed += 1
-                                    generatePlaylist(lastSubmittedPrompt, variationSeed = shuffleSeed, appendUserTurn = false)
+                                    submitTurn(lastSubmittedPrompt, variationSeed = shuffleSeed, appendUserTurn = false)
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -434,7 +383,6 @@ fun AiPlaylistMakerSheet(
                 }
             }
 
-            // Full-Screen Conversational Chat Canvas
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -444,16 +392,16 @@ fun AiPlaylistMakerSheet(
                 contentPadding = PaddingValues(vertical = 12.dp),
             ) {
                 if (chatTurns.isEmpty() && !isGenerating) {
-                    item(key = "gemini_welcome") {
+                    item(key = "hush_ai_welcome") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 2.dp, vertical = 18.dp),
+                                .padding(horizontal = 2.dp, vertical = 20.dp),
                             horizontalAlignment = Alignment.Start,
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             Text(
-                                text = "What should we mix?",
+                                text = "What should we mix next?",
                                 fontFamily = PixelRoundFontFamily,
                                 style = MaterialTheme.typography.headlineMedium.copy(
                                     fontWeight = FontWeight.Bold,
@@ -461,64 +409,35 @@ fun AiPlaylistMakerSheet(
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
-                            Text(
-                                text = "Describe a scene, BPM, mood, or anchor track — Hush sequences harmonic matches cleanly.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
 
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                SUGGESTION_PROMPTS.chunked(2).forEach { pair ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        pair.forEach { (promptText, meta) ->
-                                            val (labelTitle, subTag) = meta
-                                            Column(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .clip(RoundedCornerShape(18.dp))
-                                                    .background(
-                                                        Brush.linearGradient(
-                                                            listOf(
-                                                                MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                                primaryAccent.copy(alpha = if (isDark) 0.14f else 0.08f),
-                                                            ),
-                                                        ),
-                                                    )
-                                                    .border(
-                                                        width = 1.dp,
-                                                        color = primaryAccent.copy(alpha = 0.28f),
-                                                        shape = RoundedCornerShape(18.dp),
-                                                    )
-                                                    .expressiveClickable {
-                                                        shuffleSeed = 0
-                                                        generatePlaylist(promptText)
-                                                    }
-                                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                            ) {
-                                                Text(
-                                                    text = labelTitle,
-                                                    fontFamily = PixelRoundFontFamily,
-                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                Text(
-                                                    text = subTag,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = primaryAccent.copy(alpha = 0.9f),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
+                                SUGGESTION_PROMPTS.forEach { (promptText, labelTitle) ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                            .border(
+                                                width = 1.dp,
+                                                color = primaryAccent.copy(alpha = 0.25f),
+                                                shape = CircleShape,
+                                            )
+                                            .expressiveClickable {
+                                                shuffleSeed = 0
+                                                submitTurn(promptText)
                                             }
-                                        }
+                                            .padding(horizontal = 15.dp, vertical = 10.dp),
+                                    ) {
+                                        Text(
+                                            text = labelTitle,
+                                            fontFamily = PixelRoundFontFamily,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                 }
                             }
@@ -547,9 +466,64 @@ fun AiPlaylistMakerSheet(
                                     ) {
                                         Text(
                                             text = turn.text,
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                            fontFamily = PixelRoundFontFamily,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                                         )
+                                    }
+                                }
+                            }
+
+                            is AiChatTurn.AssistantChat -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    GeminiSparkleOrb(size = 24.dp, spinning = false, modifier = Modifier.padding(top = 6.dp))
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(ContinuousCornerShape(18.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        ) {
+                                            Text(
+                                                text = turn.message,
+                                                fontFamily = PixelRoundFontFamily,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                        if (turn.followUps.isNotEmpty()) {
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                turn.followUps.forEach { idea ->
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .clip(CircleShape)
+                                                            .background(primaryAccent.copy(alpha = 0.14f))
+                                                            .clickable(enabled = !isGenerating) { submitTurn(idea) }
+                                                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                                                    ) {
+                                                        Text(
+                                                            text = idea,
+                                                            fontFamily = PixelRoundFontFamily,
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                            color = primaryAccent,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -560,12 +534,12 @@ fun AiPlaylistMakerSheet(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.Top,
                                 ) {
-                                    GeminiSparkleOrb(size = 26.dp, spinning = false)
+                                    GeminiSparkleOrb(size = 24.dp, spinning = false)
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(RoundedCornerShape(18.dp))
-                                            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f))
+                                            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f))
                                             .padding(12.dp),
                                     ) {
                                         Text(
@@ -584,7 +558,7 @@ fun AiPlaylistMakerSheet(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.Top,
                                 ) {
-                                    GeminiSparkleOrb(size = 26.dp, spinning = false, modifier = Modifier.padding(top = 4.dp))
+                                    GeminiSparkleOrb(size = 24.dp, spinning = false, modifier = Modifier.padding(top = 4.dp))
                                     Column(
                                         modifier = Modifier
                                             .weight(1f)
@@ -592,7 +566,7 @@ fun AiPlaylistMakerSheet(
                                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                             .border(
                                                 1.dp,
-                                                primaryAccent.copy(alpha = 0.25f),
+                                                primaryAccent.copy(alpha = 0.24f),
                                                 ContinuousCornerShape(20.dp),
                                             )
                                             .padding(12.dp),
@@ -606,15 +580,18 @@ fun AiPlaylistMakerSheet(
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = turn.title,
+                                                    fontFamily = PixelRoundFontFamily,
                                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                                     color = MaterialTheme.colorScheme.onSurface,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
                                                 Text(
-                                                    text = "${trackSnapshot.size} curated tracks",
+                                                    text = if (turn.comment.isNotBlank()) turn.comment else "${trackSnapshot.size} tracks",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
                                                 )
                                             }
                                             Box(
@@ -623,14 +600,14 @@ fun AiPlaylistMakerSheet(
                                                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
                                                     .clickable(enabled = !isGenerating) {
                                                         shuffleSeed += 1
-                                                        generatePlaylist(turn.prompt, variationSeed = shuffleSeed, appendUserTurn = false)
+                                                        submitTurn(turn.prompt, variationSeed = shuffleSeed, appendUserTurn = false)
                                                     }
                                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                                             ) {
                                                 Text(
                                                     text = "Remix",
                                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                    color = MaterialTheme.colorScheme.primary,
+                                                    color = primaryAccent,
                                                 )
                                             }
                                         }
@@ -642,6 +619,7 @@ fun AiPlaylistMakerSheet(
                                                         .fillMaxWidth()
                                                         .clip(ContinuousCornerShape(12.dp))
                                                         .background(MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.55f else 0.85f))
+                                                        .clickable(enabled = onPlaySong != null) { onPlaySong?.invoke(song) }
                                                         .padding(6.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                 ) {
@@ -734,6 +712,32 @@ fun AiPlaylistMakerSheet(
                                                 }
                                             }
                                         }
+
+                                        if (turn.followUps.isNotEmpty()) {
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                turn.followUps.forEach { idea ->
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .clip(CircleShape)
+                                                            .background(primaryAccent.copy(alpha = 0.12f))
+                                                            .clickable(enabled = !isGenerating) { submitTurn(idea) }
+                                                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                                                    ) {
+                                                        Text(
+                                                            text = idea,
+                                                            fontFamily = PixelRoundFontFamily,
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                            color = primaryAccent,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -742,7 +746,7 @@ fun AiPlaylistMakerSheet(
                 }
 
                 if (isGenerating) {
-                    item(key = "gemini_thinking") {
+                    item(key = "hush_ai_thinking") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -750,32 +754,19 @@ fun AiPlaylistMakerSheet(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            GeminiSparkleOrb(size = 28.dp, spinning = true)
+                            GeminiSparkleOrb(size = 24.dp, spinning = true)
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(
-                                                primaryAccent.copy(alpha = 0.18f),
-                                                tertiaryAccent.copy(alpha = 0.14f),
-                                                secondaryAccent.copy(alpha = 0.10f),
-                                            ),
-                                        ),
-                                    )
-                                    .border(
-                                        0.75.dp,
-                                        primaryAccent.copy(alpha = 0.28f),
-                                        RoundedCornerShape(18.dp),
-                                    )
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                             ) {
                                 Text(
-                                    text = "Analyzing acoustic profiles & matching tracks…",
+                                    text = "Thinking…",
                                     fontFamily = PixelRoundFontFamily,
                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -817,7 +808,7 @@ fun AiPlaylistMakerSheet(
                             .clickable {
                                 selectedCount = count
                                 if (lastSubmittedPrompt.isNotBlank() && !isGenerating) {
-                                    generatePlaylist(lastSubmittedPrompt, variationSeed = shuffleSeed, appendUserTurn = false)
+                                    submitTurn(lastSubmittedPrompt, variationSeed = shuffleSeed, appendUserTurn = false)
                                 }
                             }
                             .padding(horizontal = 11.dp, vertical = 5.dp),
@@ -838,32 +829,16 @@ fun AiPlaylistMakerSheet(
 
             Spacer(Modifier.height(10.dp))
 
-            // Animated Accent Input Box with Crisp Google Sans Bold Typography
-            val radSweep = borderSweepAngle * (PI / 180.0)
+            // Flat Solid-Rim Composer Box with Bold Google Sans Input
             val inputShape = RoundedCornerShape(24.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(inputShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.92f else 0.88f))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .border(
-                        width = if (isGenerating || customPrompt.isNotBlank()) 1.75.dp else 1.25.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                primaryAccent.copy(alpha = 0.85f),
-                                tertiaryAccent.copy(alpha = 0.72f),
-                                secondaryAccent.copy(alpha = 0.72f),
-                                primaryAccent.copy(alpha = 0.85f),
-                            ),
-                            start = Offset(
-                                (150 * cos(radSweep)).toFloat(),
-                                (150 * sin(radSweep)).toFloat(),
-                            ),
-                            end = Offset(
-                                (150 * cos(radSweep + PI)).toFloat(),
-                                (150 * sin(radSweep + PI)).toFloat(),
-                            ),
-                        ),
+                        width = if (isGenerating || customPrompt.isNotBlank()) 1.5.dp else 1.dp,
+                        color = if (isGenerating || customPrompt.isNotBlank()) primaryAccent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                         shape = inputShape,
                     ),
             ) {
@@ -878,11 +853,11 @@ fun AiPlaylistMakerSheet(
                     ),
                     placeholder = {
                         Text(
-                            "Ask Hush AI for any mood, artist, or mix...",
+                            "Ask Hush AI",
                             fontFamily = PixelRoundFontFamily,
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.5.sp,
+                                fontSize = 15.sp,
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                         )
@@ -898,7 +873,7 @@ fun AiPlaylistMakerSheet(
                                 )
                                 .expressiveClickable(enabled = customPrompt.isNotBlank() && !isGenerating) {
                                     shuffleSeed = 0
-                                    generatePlaylist(customPrompt)
+                                    submitTurn(customPrompt)
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -926,7 +901,7 @@ fun AiPlaylistMakerSheet(
                     keyboardActions = KeyboardActions(
                         onSend = {
                             shuffleSeed = 0
-                            generatePlaylist(customPrompt)
+                            submitTurn(customPrompt)
                         },
                     ),
                     modifier = Modifier.fillMaxWidth(),
@@ -941,7 +916,6 @@ fun AiPlaylistMakerSheet(
                 )
             }
             Spacer(Modifier.height(10.dp))
-        }
         }
     }
 }
@@ -973,6 +947,119 @@ private data class AiTracklistPlan(
     val title: String,
     val tracks: List<String>,
 )
+
+private data class AiConversationResponse(
+    val mode: String,
+    val title: String,
+    val reply: String,
+    val tracks: List<String>,
+    val followUps: List<String>,
+)
+
+private fun looksLikePlaylistRequest(prompt: String): Boolean {
+    val p = prompt.trim().lowercase(Locale.ROOT)
+    val explicitPlaylistWords = listOf(
+        "playlist", "mix", "songs like", "tracks like", "songs for", "songs by",
+        "tracks for", "queue", "give me", "build me", "create ", "make me",
+    )
+    if (explicitPlaylistWords.any { it in p }) return true
+    if (Regex("\\b\\d{1,2}\\s*(songs?|tracks?|picks?)\\b").containsMatchIn(p)) return true
+    val chatStarters = listOf("hi", "hello", "hey", "who ", "what ", "why ", "how ", "when ", "explain ", "tell me", "thanks")
+    if (chatStarters.any { p.startsWith(it) || p == it.trim() }) return false
+    return false
+}
+
+private fun offlineChatFallback(prompt: String): Pair<String, List<String>> {
+    val p = prompt.lowercase(Locale.ROOT)
+    return when {
+        p.startsWith("hi") || p.startsWith("hello") || p.startsWith("hey") ->
+            "Hey! Ask me about artists, vibes, or tell me a mood to mix together." to listOf(
+                "Late night R&B drive",
+                "10 upbeat synth pop",
+            )
+        else ->
+            "Try asking about an artist, mood, or tell me to build a mix for how you feel right now." to listOf(
+                "Make a playlist for $prompt",
+                "Late night chill mix",
+            )
+    }
+}
+
+private suspend fun curateSmartPlaylist(
+    intent: PromptIntent,
+    localPool: List<Song>,
+    variationSeed: Int,
+    prePlanned: AiTracklistPlan? = null,
+): CuratedPlaylistOutcome = coroutineScope {
+    if (intent.explicitSongs.size >= 2) {
+        val exactTracks = resolveTrackQueries(
+            queries = intent.explicitSongs.take(intent.targetCount),
+            localPool = localPool,
+        )
+        val deduped = deduplicateSongs(exactTracks, maxPerArtist = Int.MAX_VALUE).take(intent.targetCount)
+        return@coroutineScope CuratedPlaylistOutcome(
+            title = deriveEditorialTitle(intent.cleanTopic),
+            songs = deduped,
+        )
+    }
+
+    val aiDeferred = async {
+        prePlanned ?: requestAiTracklistPlan(
+            prompt = intent.rawPrompt,
+            requestedCount = intent.targetCount,
+            variationSeed = variationSeed,
+        )
+    }
+    val ytMusicDeferred = async {
+        curateFromYtMusic(
+            intent = intent,
+            variationSeed = variationSeed,
+        )
+    }
+
+    val aiPlan = aiDeferred.await()
+    val aiResolved = if (aiPlan != null && aiPlan.tracks.isNotEmpty()) {
+        resolveTrackQueries(
+            queries = aiPlan.tracks.take(intent.targetCount + 4),
+            localPool = localPool,
+        )
+    } else {
+        emptyList()
+    }
+
+    val ytCurated = ytMusicDeferred.await()
+
+    val combined = deduplicateSongs(
+        songs = aiResolved + ytCurated,
+        maxPerArtist = if (intent.singleArtistRequested) Int.MAX_VALUE else 2,
+    ).take(intent.targetCount)
+
+    val rawPool = if (combined.isNotEmpty()) {
+        combined
+    } else {
+        offlineMatchedTracks(intent.cleanTopic, localPool, intent.targetCount)
+    }
+    val finalSongs = if (rawPool.size >= 3) {
+        val anchor = rawPool.first()
+        val ordered = com.music.bitchord.playback.smart.HushMusicIntelligence.rankCompatibleTracks(
+            seed = anchor,
+            pool = rawPool.drop(1),
+            vibeHint = intent.cleanTopic,
+            limit = rawPool.size - 1,
+        ).map { it.song }
+        listOf(anchor) + ordered
+    } else {
+        rawPool
+    }
+
+    val resolvedTitle = aiPlan?.title?.takeIf { it.isNotBlank() }
+        ?: deriveEditorialTitle(intent.cleanTopic)
+
+    CuratedPlaylistOutcome(
+        title = resolvedTitle,
+        songs = finalSongs,
+    )
+}
 
 private fun parsePromptIntent(prompt: String, selectedCount: Int?): PromptIntent {
     val explicitCount = parseRequestedTrackCount(prompt) ?: selectedCount
@@ -1071,85 +1158,6 @@ private fun deriveEditorialTitle(topic: String): String {
     return words.joinToString(" ") { w ->
         w.replaceFirstChar { c -> if (c.isLowerCase()) c.titlecase(Locale.getDefault()) else c.toString() }
     }
-}
-
-private suspend fun curateSmartPlaylist(
-    intent: PromptIntent,
-    localPool: List<Song>,
-    variationSeed: Int,
-): CuratedPlaylistOutcome = coroutineScope {
-    // 1) Explicit comma/newline separated song list: resolve each named song cleanly
-    if (intent.explicitSongs.size >= 2) {
-        val exactTracks = resolveTrackQueries(
-            queries = intent.explicitSongs.take(intent.targetCount),
-            localPool = localPool,
-        )
-        val deduped = deduplicateSongs(exactTracks, maxPerArtist = Int.MAX_VALUE).take(intent.targetCount)
-        return@coroutineScope CuratedPlaylistOutcome(
-            title = deriveEditorialTitle(intent.cleanTopic),
-            songs = deduped,
-        )
-    }
-
-    // 2) Run Neural Curator + YouTube Music Multi-Strategy Discovery in parallel!
-    val aiDeferred = async {
-        requestAiTracklistPlan(
-            prompt = intent.rawPrompt,
-            requestedCount = intent.targetCount,
-            variationSeed = variationSeed,
-        )
-    }
-    val ytMusicDeferred = async {
-        curateFromYtMusic(
-            intent = intent,
-            variationSeed = variationSeed,
-        )
-    }
-
-    val aiPlan = aiDeferred.await()
-    val aiResolved = if (aiPlan != null && aiPlan.tracks.isNotEmpty()) {
-        resolveTrackQueries(
-            queries = aiPlan.tracks.take(intent.targetCount + 4),
-            localPool = localPool,
-        )
-    } else {
-        emptyList()
-    }
-
-    val ytCurated = ytMusicDeferred.await()
-
-    // Merge real AI-resolved tracks first, supplemented seamlessly by YouTube Music curated tracks
-    val combined = deduplicateSongs(
-        songs = aiResolved + ytCurated,
-        maxPerArtist = if (intent.singleArtistRequested) Int.MAX_VALUE else 2,
-    ).take(intent.targetCount)
-
-    // Flow-sequence combined tracks using offline MERT + Camelot harmonic compatibility
-    val rawPool = if (combined.isNotEmpty()) {
-        combined
-    } else {
-        offlineMatchedTracks(intent.cleanTopic, localPool, intent.targetCount)
-    }
-    val finalSongs = if (rawPool.size >= 3) {
-        val anchor = rawPool.first()
-        val ordered = com.music.bitchord.playback.smart.HushMusicIntelligence.rankCompatibleTracks(
-            seed = anchor,
-            pool = rawPool.drop(1),
-            vibeHint = intent.cleanTopic,
-            limit = rawPool.size - 1,
-        ).map { it.song }
-        listOf(anchor) + ordered
-    } else {
-        rawPool
-    }
-
-    val resolvedTitle = aiPlan?.title?.takeIf { it.isNotBlank() }
-        ?: deriveEditorialTitle(intent.cleanTopic)
-
-    CuratedPlaylistOutcome(
-        title = resolvedTitle,
-        songs = finalSongs,
-    )
 }
 
 /**
@@ -1319,6 +1327,148 @@ private fun offlineMatchedTracks(topic: String, localPool: List<Song>, limit: In
         .map { it.first }
 }
 
+private fun requestAiConversation(
+    history: List<Pair<String, String>>,
+    prompt: String,
+    requestedCount: Int,
+    variationSeed: Int,
+): AiConversationResponse? {
+    // 1) Try Hush Music lightweight backend /api/ai/chat endpoint first
+    val backendBase = "https://bitchord-67v8.onrender.com"
+    val backendResp = runCatching {
+        val msgs = JSONArray().apply {
+            history.forEach { (role, text) ->
+                put(JSONObject().apply {
+                    put("role", role)
+                    put("content", text)
+                })
+            }
+            if (history.lastOrNull()?.second != prompt) {
+                put(JSONObject().apply {
+                    put("role", "user")
+                    put("content", prompt)
+                })
+            }
+        }
+        val payload = JSONObject().apply {
+            put("messages", msgs)
+            put("count", requestedCount)
+            put("variation", variationSeed)
+        }.toString()
+
+        val conn = (URL("$backendBase/api/ai/chat").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 3500
+            readTimeout = 4500
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("User-Agent", "HushMusic/1.5")
+        }
+        conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode in 200..299) {
+            val rawBody = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }.trim()
+            parseAiConversationJson(rawBody, prompt)
+        } else {
+            null
+        }
+    }.getOrNull()
+    if (backendResp != null) return backendResp
+
+    // 2) Small optimized fast LLM direct fallback
+    val systemPrompt =
+        "You are a concise, friendly music companion. Reply with ONLY valid JSON (no markdown): " +
+            "If the user wants a mix or playlist, reply " +
+            "{\"mode\":\"playlist\",\"title\":\"Short Title\",\"reply\":\"1 short warm sentence\",\"tracks\":[\"Song - Artist\"],\"followUps\":[\"2 short follow-up prompts\"]} " +
+            "with $requestedCount real songs. " +
+            "Otherwise (greeting, question, chat), reply " +
+            "{\"mode\":\"chat\",\"reply\":\"Concise 1-3 sentence answer\",\"followUps\":[\"2 short next prompts\"]}."
+
+    val fastResp = runCatching {
+        val msgs = JSONArray().apply {
+            put(JSONObject().apply {
+                put("role", "system")
+                put("content", systemPrompt)
+            })
+            history.takeLast(6).forEach { (role, text) ->
+                put(JSONObject().apply {
+                    put("role", role)
+                    put("content", text)
+                })
+            }
+            if (history.lastOrNull()?.second != prompt) {
+                put(JSONObject().apply {
+                    put("role", "user")
+                    put("content", prompt)
+                })
+            }
+        }
+        val payload = JSONObject().apply {
+            put("model", "openai-fast")
+            put("jsonMode", true)
+            put("temperature", 0.65)
+            put("max_tokens", 360)
+            put("seed", 42 + variationSeed)
+            put("messages", msgs)
+        }.toString()
+
+        val conn = (URL("https://text.pollinations.ai/openai").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 5500
+            readTimeout = 6500
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("User-Agent", "HushMusic/1.5")
+        }
+        conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode in 200..299) {
+            val rawBody = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }.trim()
+            extractContentFromOpenAiOrRaw(rawBody)?.let { parseAiConversationJson(it, prompt) }
+        } else {
+            null
+        }
+    }.getOrNull()
+    return fastResp
+}
+
+private fun parseAiConversationJson(raw: String, fallbackPrompt: String): AiConversationResponse? {
+    val clean = raw.replace("```json", "").replace("```", "").trim()
+    val start = clean.indexOf('{')
+    val end = clean.lastIndexOf('}')
+    if (start >= 0 && end > start) {
+        val obj = runCatching { JSONObject(clean.substring(start, end + 1)) }.getOrNull()
+        if (obj != null) {
+            val arr = obj.optJSONArray("tracks") ?: obj.optJSONArray("songs") ?: JSONArray()
+            val tracks = buildList {
+                for (i in 0 until arr.length()) {
+                    val item = arr.opt(i)
+                    when (item) {
+                        is String -> item.trim().takeIf { it.isNotBlank() }?.let(::add)
+                        is JSONObject -> {
+                            val t = item.optString("title").ifBlank { item.optString("song") }
+                            val a = item.optString("artist")
+                            if (t.isNotBlank()) add(if (a.isNotBlank()) "$t - $a" else t)
+                        }
+                    }
+                }
+            }
+            val followArr = obj.optJSONArray("followUps") ?: JSONArray()
+            val followUps = buildList {
+                for (i in 0 until followArr.length()) {
+                    followArr.optString(i).trim().takeIf { it.isNotBlank() }?.let(::add)
+                }
+            }
+            val replyText = obj.optString("reply").trim()
+            val mode = obj.optString("mode").trim().ifBlank { if (tracks.isNotEmpty()) "playlist" else "chat" }
+            val title = obj.optString("title").trim().ifBlank { deriveEditorialTitle(cleanSearchPrompt(fallbackPrompt)) }
+            return AiConversationResponse(mode = mode, title = title, reply = replyText, tracks = tracks, followUps = followUps)
+        }
+    }
+    if (clean.isNotBlank() && !clean.startsWith("[")) {
+        return AiConversationResponse(mode = "chat", title = "", reply = clean, tracks = emptyList(), followUps = emptyList())
+    }
+    return null
+}
+
 private fun requestAiTracklistPlan(
     prompt: String,
     requestedCount: Int,
@@ -1330,10 +1480,9 @@ private fun requestAiTracklistPlan(
             "List EXACTLY $requestedCount real, well-known songs matching the user prompt" +
             if (variationSeed > 0) " (fresh variation #$variationSeed)." else "."
 
-    // 1) OpenAI-compatible POST endpoint
     val openAiResult = runCatching {
         val payload = JSONObject().apply {
-            put("model", "openai")
+            put("model", "openai-fast")
             put("jsonMode", true)
             put("seed", 42 + variationSeed)
             val msgs = JSONArray().apply {

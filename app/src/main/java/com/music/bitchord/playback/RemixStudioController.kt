@@ -149,7 +149,7 @@ object RemixStudioController {
     private val _aiDjVibe = MutableStateFlow("Auto Flow")
     val aiDjVibe: StateFlow<String> = _aiDjVibe.asStateFlow()
 
-    private val _aiDjCueText = MutableStateFlow("Tap the DJ ring to switch vibes or cue a seamless mix")
+    private val _aiDjCueText = MutableStateFlow("Tap to match mood & cue mix")
     val aiDjCueText: StateFlow<String> = _aiDjCueText.asStateFlow()
 
     interface ServiceDelegate {
@@ -353,6 +353,7 @@ object RemixStudioController {
 
     fun setMixCustomMode(custom: Boolean) {
         _mixCustomMode.value = custom
+        AppSettings.setSmartFadeEnabled(!custom)
     }
 
     fun setMixStyle(style: SpotifyMixStyle) {

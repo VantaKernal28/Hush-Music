@@ -267,6 +267,7 @@ fun BitChordTheme(
     val currentAccentId by AppSettings.themeAccent.collectAsStateWithLifecycle()
     val resolvedAccent = resolveAccentColor(currentAccentId, darkTheme)
     val materialUiMode by AppSettings.materialUiMode.collectAsStateWithLifecycle()
+    val amoledBlack by AppSettings.amoledBlack.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val baseScheme = if (darkTheme) DarkColors else LightColors
@@ -278,7 +279,7 @@ fun BitChordTheme(
         secondaryContainer = resolvedAccent.copy(alpha = if (darkTheme) 0.18f else 0.12f),
     )
 
-    val colorScheme = if (materialUiMode) {
+    val rawColorScheme = if (materialUiMode) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val dyn = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             dyn.copy(
@@ -324,6 +325,26 @@ fun BitChordTheme(
             }
         }
     } else standardScheme
+
+    val colorScheme = if (darkTheme && amoledBlack) {
+        rawColorScheme.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceDim = Color.Black,
+            surfaceBright = Color(0xFF141416),
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color(0xFF060608),
+            surfaceContainer = Color(0xFF0A0A0D),
+            surfaceContainerHigh = Color(0xFF121216),
+            surfaceContainerHighest = Color(0xFF1A1A1E),
+            surfaceVariant = Color(0xFF151519),
+            onBackground = Color.White,
+            onSurface = Color(0xFFF4F4F6),
+            onSurfaceVariant = Color(0xFFA0A0AA),
+        )
+    } else {
+        rawColorScheme
+    }
 
     val customFontPath by AppSettings.customFontPath.collectAsStateWithLifecycle()
     val customTypography = remember(customFontPath) {

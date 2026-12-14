@@ -198,9 +198,14 @@ fun PlayerCustomizationSheet(
                     .padding(bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                listOf("Flower" to "M3E Flower", "Full Screen" to "Full Screen").forEach { (key, label) ->
-                    val isSelected = (key == "Full Screen" && posterStyle == "Full Screen") ||
-                        (key == "Flower" && posterStyle != "Full Screen")
+                listOf(
+                    "Flower" to "Flower",
+                    "8-Leaf Clover" to "Clover",
+                    "Squircle" to "Rounded",
+                    "Circle" to "Disc",
+                ).forEach { (key, label) ->
+                    val normalized = if (posterStyle == "Full Screen" || posterStyle == "Rounded") "Squircle" else posterStyle
+                    val isSelected = normalized == key
                     val primary = MaterialTheme.colorScheme.primary
                     Box(
                         modifier = Modifier
@@ -226,6 +231,7 @@ fun PlayerCustomizationSheet(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = if (isSelected) primary else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
                         )
                     }
                 }

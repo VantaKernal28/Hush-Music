@@ -186,19 +186,17 @@ internal const val STRETCH = 0.16f
  */
 internal const val SQUASH = 0.5f
 
-/** Shared Menu Bar & Tabs shape resolver honored by M3 bars and non-glass containers. */
+/** Shared Menu Bar & Tabs shape resolver honored by M3 bars, previews and non-glass containers. */
 internal fun resolveNavBarShape(shapeName: String, cornerRadiusDp: Int): Shape = when (shapeName) {
-    "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
     "Squircle Dock" -> SquircleShape(cornerRadiusDp.dp)
-    "Elevated Capsule", "Expressive Clover-Edge" -> RoundedCornerShape(cornerRadiusDp.coerceAtLeast(16).dp)
+    "Elevated Capsule", "Expressive Clover-Edge" -> RoundedCornerShape(cornerRadiusDp.coerceAtLeast(12).dp)
     else -> RoundedCornerShape(cornerRadiusDp.dp)
 }
 
 /** [CornerBasedShape] variant required by Liquid Glass lens shaders (`ContinuousCornerShape` squircle). */
 internal fun resolveLiquidGlassNavBarShape(shapeName: String, cornerRadiusDp: Int): CornerBasedShape = when (shapeName) {
-    "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
     "Squircle Dock" -> ContinuousCornerShape(cornerRadiusDp.dp)
-    "Elevated Capsule", "Expressive Clover-Edge" -> RoundedCornerShape(cornerRadiusDp.coerceAtLeast(16).dp)
+    "Elevated Capsule", "Expressive Clover-Edge" -> RoundedCornerShape(cornerRadiusDp.coerceAtLeast(12).dp)
     else -> RoundedCornerShape(cornerRadiusDp.dp)
 }
 

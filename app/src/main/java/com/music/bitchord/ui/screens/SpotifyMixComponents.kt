@@ -40,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +48,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -63,6 +63,9 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.playback.MixCurveMode
 import com.music.bitchord.playback.RemixStudioController
 import com.music.bitchord.playback.SpotifyMixStyle
+import com.music.bitchord.playback.smart.EnergySample
+import com.music.bitchord.playback.smart.HushMusicIntelligence
+import com.music.bitchord.ui.theme.PixelRoundFontFamily
 import com.music.bitchord.ui.theme.contrastInkFor
 import kotlin.math.PI
 import kotlin.math.abs
@@ -99,16 +102,8 @@ internal fun SpotifyAiDjCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        accentPrimary.copy(alpha = 0.14f),
-                        accentSecondary.copy(alpha = 0.08f),
-                        surfaceBox,
-                    ),
-                ),
-            )
-            .border(1.dp, accentPrimary.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
+            .background(surfaceBox)
+            .border(1.dp, accentPrimary.copy(alpha = 0.24f), RoundedCornerShape(20.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -124,20 +119,20 @@ internal fun SpotifyAiDjCard(
                 accentTertiary = accentTertiary,
                 onClick = { onTriggerAiDj("Surprise Mix") },
             )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = "AI DJ X",
+                        text = "AutoMix",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                         color = Color.White,
                     )
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(accentPrimary.copy(alpha = 0.20f))
+                            .background(accentPrimary.copy(alpha = 0.18f))
                             .padding(horizontal = 7.dp, vertical = 2.dp),
                     ) {
                         Text(
@@ -151,8 +146,8 @@ internal fun SpotifyAiDjCard(
                 Text(
                     text = cueText,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.78f),
-                    maxLines = 2,
+                    color = Color.White.copy(alpha = 0.72f),
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -221,9 +216,12 @@ internal fun SpotifyAiDjCard(
             Box(modifier = Modifier.weight(1f)) {
                 if (promptText.isEmpty()) {
                     Text(
-                        text = "Ask AI DJ for a vibe (e.g. midnight drive, afrobeats)…",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.45f),
+                        text = "Mix vibe or mood...",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = PixelRoundFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = Color.White.copy(alpha = 0.48f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -232,7 +230,11 @@ internal fun SpotifyAiDjCard(
                     value = promptText,
                     onValueChange = onPromptChange,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodySmall.copy(color = Color.White),
+                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = PixelRoundFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    ),
                     cursorBrush = SolidColor(accentPrimary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = {
@@ -291,18 +293,16 @@ private fun AiDjOrbButton(
             val r = size.minDimension / 2f
             drawCircle(color = Color(0xFF0E1014), radius = r)
             drawCircle(
-                brush = Brush.sweepGradient(
-                    listOf(accentPrimary, accentSecondary, accentTertiary, accentPrimary),
-                ),
+                color = accentPrimary.copy(alpha = 0.45f * pulse),
                 radius = r - 3f,
-                style = Stroke(width = 7f * pulse, cap = StrokeCap.Round),
+                style = Stroke(width = 5f, cap = StrokeCap.Round),
             )
             drawArc(
-                color = Color.White.copy(alpha = 0.72f),
+                color = accentPrimary,
                 startAngle = spinDeg,
-                sweepAngle = 72f,
+                sweepAngle = 96f,
                 useCenter = false,
-                style = Stroke(width = 4f, cap = StrokeCap.Round),
+                style = Stroke(width = 5f, cap = StrokeCap.Round),
             )
         }
         if (busy) {
@@ -338,6 +338,20 @@ internal fun SpotifyMixTimelinePanel(
     val effBpmB = (metaB.bpm * deckBSpeed).toInt()
     val harmonicClose = abs(effBpmA - effBpmB) <= 4 || metaA.camelot == metaB.camelot
 
+    LaunchedEffect(deckASong?.videoId, deckBSong?.videoId, mixCustomMode) {
+        if (!mixCustomMode && deckASong != null && deckBSong != null) {
+            val plan = RemixStudioController.planSmartAutoMix(deckASong, deckBSong)
+            SpotifyMixStyle.entries.firstOrNull { it.id == plan.recommendedStyleId }
+                ?.let { RemixStudioController.setMixStyle(it) }
+            MixCurveMode.entries.firstOrNull { it.name == plan.recommendedCurveName }
+                ?.let { RemixStudioController.setMixCurveMode(it) }
+            RemixStudioController.setMixOverlapSeconds(plan.overlapSeconds)
+            if (RemixStudioController.autoBeatmatch.value) {
+                RemixStudioController.setDeckBSpeed((plan.tempoRatio * deckASpeed).coerceIn(0.72f, 1.38f))
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -357,7 +371,7 @@ internal fun SpotifyMixTimelinePanel(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = "SPOTIFY MIX CURVE",
+                    text = "MIX CURVE",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp),
                     color = Color.White,
                 )
@@ -366,6 +380,7 @@ internal fun SpotifyMixTimelinePanel(
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color.White.copy(alpha = 0.10f))
                         .clickable {
+                            RemixStudioController.setMixCustomMode(true)
                             val next = when {
                                 mixOverlapSeconds < 6f -> 8f
                                 mixOverlapSeconds < 10f -> 12f
@@ -378,7 +393,7 @@ internal fun SpotifyMixTimelinePanel(
                 ) {
                     val secondaryAccent = MaterialTheme.colorScheme.secondary
                     Text(
-                        text = "${mixOverlapSeconds.toInt()}s Overlap",
+                        text = "${mixOverlapSeconds.toInt()}s",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                         color = secondaryAccent,
                     )
@@ -393,7 +408,7 @@ internal fun SpotifyMixTimelinePanel(
                     .padding(2.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                listOf("Auto" to false, "Custom" to true).forEach { (label, custom) ->
+                listOf("Auto" to false, "Manual" to true).forEach { (label, custom) ->
                     val selected = mixCustomMode == custom
                     Box(
                         modifier = Modifier
@@ -477,7 +492,10 @@ internal fun SpotifyMixTimelinePanel(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (selected) primary else Color.White.copy(alpha = 0.08f))
-                        .clickable { RemixStudioController.setMixStyle(style) }
+                        .clickable {
+                            RemixStudioController.setMixCustomMode(true)
+                            RemixStudioController.setMixStyle(style)
+                        }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     Text(
@@ -495,6 +513,7 @@ internal fun SpotifyMixTimelinePanel(
             crossfader = crossfader,
             mixStyle = mixStyle,
             curveMode = mixCurveMode,
+            overlapSeconds = mixOverlapSeconds,
             playFrac = if (primaryDurMs > 0L) (primaryPosMs.toFloat() / primaryDurMs.toFloat()).coerceIn(0f, 1f) else 0.35f,
             primary = primary,
             secondary = secondaryAccent,
@@ -514,7 +533,10 @@ internal fun SpotifyMixTimelinePanel(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (selected) secondaryAccent.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.07f))
-                            .clickable { RemixStudioController.setMixCurveMode(mode) }
+                            .clickable {
+                                RemixStudioController.setMixCustomMode(true)
+                                RemixStudioController.setMixCurveMode(mode)
+                            }
                             .padding(horizontal = 9.dp, vertical = 5.dp),
                     ) {
                         Text(
@@ -535,7 +557,7 @@ internal fun SpotifyMixTimelinePanel(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = onPrimaryAccent, modifier = Modifier.size(14.dp))
                     Text(
-                        text = if (mixCustomMode) "Run ${mixStyle.label}" else "Auto-Mix",
+                        text = if (mixCustomMode) "Manual Mix" else "AutoMix",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = onPrimaryAccent,
                     )
@@ -552,14 +574,29 @@ private fun SpotifyMixWaveformCanvas(
     crossfader: Float,
     mixStyle: SpotifyMixStyle,
     curveMode: MixCurveMode,
+    overlapSeconds: Float,
     playFrac: Float,
     primary: Color,
     secondary: Color,
     tertiary: Color,
     onCrossfaderDrag: (Float) -> Unit,
 ) {
-    val barsA = remember(seedA) { waveformBars(seedA, 48) }
-    val barsB = remember(seedB) { waveformBars(seedB ?: "emptyB", 48) }
+    val analysisA = remember(seedA) { HushMusicIntelligence.analysisFor(seedA) }
+    val analysisB = remember(seedB) { HushMusicIntelligence.analysisFor(seedB) }
+    val barsA = remember(seedA, analysisA) {
+        energyCurveBars(analysisA?.energyCurve) ?: waveformBars(seedA, 48)
+    }
+    val barsB = remember(seedB, analysisB) {
+        energyCurveBars(analysisB?.energyCurve) ?: waveformBars(seedB ?: "emptyB", 48)
+    }
+    val lowBarsA = remember(seedA, analysisA) { energyCurveBars(analysisA?.lowEnergyCurve) }
+    val overlapFrac = (overlapSeconds / 24f).coerceIn(0.24f, 0.72f)
+    val zoneWidthFrac = overlapFrac
+    val zoneLeftFrac = if (analysisA != null && analysisA.duration > 0.0 && analysisA.mixOutTime > 0.0) {
+        ((analysisA.mixOutTime / analysisA.duration).toFloat() - zoneWidthFrac * 0.45f).coerceIn(0.14f, 1f - zoneWidthFrac - 0.06f)
+    } else {
+        (0.5f - zoneWidthFrac * 0.5f).coerceIn(0.14f, 0.42f)
+    }
 
     Box(
         modifier = Modifier
@@ -590,17 +627,17 @@ private fun SpotifyMixWaveformCanvas(
                 drawLine(Color.White.copy(alpha = 0.08f), Offset(gx, 0f), Offset(gx, h), strokeWidth = 1f)
             }
 
-            // Transition overlap zone
-            val zoneLeft = w * 0.20f
-            val zoneWidth = w * 0.60f
+            // Transition overlap zone aligned with real track analysis mix-out window
+            val zoneLeft = w * zoneLeftFrac
+            val zoneWidth = w * zoneWidthFrac
             drawRoundRect(
-                color = primary.copy(alpha = 0.09f),
+                color = primary.copy(alpha = 0.10f),
                 topLeft = Offset(zoneLeft, 0f),
                 size = Size(zoneWidth, h),
                 cornerRadius = CornerRadius(10f, 10f),
             )
 
-            // Deck A waveform bars (top half)
+            // Deck A waveform bars (top half) + low-band energy core when analyzed
             for (i in 0 until count) {
                 val amp = barsA[i] * halfH * 0.9f
                 val x = i * slot
@@ -611,6 +648,15 @@ private fun SpotifyMixWaveformCanvas(
                     size = Size(barW, amp),
                     cornerRadius = CornerRadius(3f, 3f),
                 )
+                val lowAmp = lowBarsA?.getOrNull(i)?.times(halfH * 0.52f)
+                if (lowAmp != null && lowAmp > 1f) {
+                    drawRoundRect(
+                        color = tertiary.copy(alpha = 0.48f),
+                        topLeft = Offset(x, halfH - lowAmp),
+                        size = Size(barW, lowAmp),
+                        cornerRadius = CornerRadius(2f, 2f),
+                    )
+                }
             }
 
             // Deck B waveform bars (bottom half)
@@ -680,6 +726,17 @@ private fun spotifyCurveSample(t: Float, style: SpotifyMixStyle, mode: MixCurveM
             SpotifyMixStyle.RISE -> (0.5f + 0.4f * t) to (0.25f + 0.65f * t)
             else -> (0.6f - 0.35f * t) to (0.3f + 0.5f * t)
         }
+    }
+}
+
+private fun energyCurveBars(samples: List<EnergySample>?, count: Int = 48): FloatArray? {
+    if (samples == null || samples.size < 4) return null
+    val maxE = samples.maxOfOrNull { it.energy }?.coerceAtLeast(0.05) ?: 1.0
+    return FloatArray(count) { i ->
+        val srcIdx = ((i.toFloat() / (count - 1).coerceAtLeast(1)) * (samples.size - 1))
+            .toInt()
+            .coerceIn(0, samples.lastIndex)
+        (samples[srcIdx].energy / maxE).toFloat().coerceIn(0.18f, 1.0f)
     }
 }
 

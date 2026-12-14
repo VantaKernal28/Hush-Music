@@ -340,6 +340,7 @@ fun SettingsScreen(
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val amoledBlack by AppSettings.amoledBlack.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -539,13 +540,15 @@ fun SettingsScreen(
     }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val solidBg = if (materialUiMode) {
+    val solidBg = if (materialUiMode || amoledBlack) {
         MaterialTheme.colorScheme.surface
     } else if (isDark) {
-        Color(0xFF0F0F12)
+        MaterialTheme.colorScheme.background
     } else {
         MaterialTheme.colorScheme.background
     }
+
+    val subSheetPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding())
 
     AnimatedContent(
         targetState = activeSubSheet,
@@ -569,35 +572,35 @@ fun SettingsScreen(
                 AboutSheet(
                     onBack = { showAboutSheet = false },
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding,
+                    contentPadding = subSheetPadding,
                 )
             }
             "PLAYER" -> {
                 PlayerCustomizationSheet(
                     onBack = { showPlayerSheet = false },
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding,
+                    contentPadding = subSheetPadding,
                 )
             }
             "MINI_PLAYER" -> {
                 MiniPlayerCustomizationSheet(
                     onBack = { showMiniPlayerSheet = false },
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding,
+                    contentPadding = subSheetPadding,
                 )
             }
             "LIQUID_GLASS" -> {
                 LiquidGlassSettingsSheet(
                     onBack = { showLiquidGlassSheet = false },
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding,
+                    contentPadding = subSheetPadding,
                 )
             }
             "MATERIAL_MENU_BAR" -> {
                 MaterialMenuBarSettingsSheet(
                     onBack = { showMaterialMenuBarSheet = false },
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding,
+                    contentPadding = subSheetPadding,
                 )
             }
             else -> {
@@ -1536,10 +1539,10 @@ fun SettingsScreen(
                                     .background(
                                         when (mode) {
                                             ThemeMode.SYSTEM -> Brush.linearGradient(
-                                                listOf(Color(0xFFF2F2F7), Color(0xFF1C1C1E)),
+                                                listOf(Color(0xFFF2F2F7), if (amoledBlack) Color.Black else Color(0xFF1C1C1E)),
                                             )
                                             ThemeMode.LIGHT -> SolidColor(Color(0xFFF5F5F8))
-                                            ThemeMode.DARK -> SolidColor(Color(0xFF18181B))
+                                            ThemeMode.DARK -> SolidColor(if (amoledBlack) Color.Black else Color(0xFF18181B))
                                         }
                                     )
                                     .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
@@ -1566,10 +1569,36 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isSelected) primary else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
+            }
+            val amoledTitle = "AMOLED Pitch Black"
+            row(amoledTitle, "amoled", "pitch black", "true black", "oled", "dark") {
+                SettingsRow(
+                    icon = SfIcons.SleepTimer,
+                    title = amoledTitle,
+                    subtitle = if (theme == ThemeMode.LIGHT) {
+                        "Available when Dark or System dark mode is active"
+                    } else {
+                        "Pure #000000 black surfaces across theme, player & cards"
+                    },
+                    trailing = {
+                        IosSwitch(
+                            checked = amoledBlack,
+                            enabled = theme != ThemeMode.LIGHT,
+                            onCheckedChange = AppSettings::setAmoledBlack,
+                        )
+                    },
+                    onClick = {
+                        if (theme != ThemeMode.LIGHT) {
+                            AppSettings.setAmoledBlack(!amoledBlack)
+                        }
+                    },
+                )
             }
             val accentColorTitle = "Accent Color"
             row(accentColorTitle, "theme", "accent", "color", "swatch", "tint", "monet") {

@@ -187,11 +187,7 @@ fun SongMixerSheet(
         }
     }
 
-    var initializingDeck by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        delay(1350L)
-        initializingDeck = false
-    }
+    var initializingDeck by remember { mutableStateOf(false) }
 
     val currentSpeed by AppSettings.playbackSpeed.collectAsStateWithLifecycle()
     val currentPitch by AppSettings.playbackPitch.collectAsStateWithLifecycle()
@@ -269,7 +265,7 @@ fun SongMixerSheet(
                 "Surprise Mix" -> listOf("Club Energy", "Late Night R&B", "Chill Flow", "Slowed Dream").firstOrNull { !it.equals(aiDjVibe, ignoreCase = true) } ?: "Club Energy"
                 else -> cleanVibe
             }
-            RemixStudioController.updateAiDjBanner(queryVibe, "Running offline MERT & Camelot match for \"$queryVibe\"…")
+            RemixStudioController.updateAiDjBanner(queryVibe, "Matching \"$queryVibe\"...")
             val localMatches = song?.let { current ->
                 com.music.bitchord.playback.smart.HushMusicIntelligence.rankCompatibleTracks(
                     seed = current,
@@ -337,7 +333,7 @@ fun SongMixerSheet(
                 }
                 RemixStudioController.updateAiDjBanner(
                     vibe = queryVibe,
-                    cueText = "Mixing \"${pick.title}\" · $badgeInfo (${meta.sourceLabel})",
+                    cueText = "${pick.title} · $badgeInfo",
                 )
                 RemixStudioController.setCrossfader(0.15f)
                 launchSpotifyTransition(styleForVibe, plannedOverlap, 0.15f)
@@ -368,11 +364,12 @@ fun SongMixerSheet(
 
     BackHandler(onBack = onDismiss)
 
+    val isAmoled = MaterialTheme.colorScheme.background == Color.Black
     val primary = MaterialTheme.colorScheme.primary
-    val surfaceBox = primary.copy(alpha = 0.06f)
+    val surfaceBox = if (isAmoled) Color.White.copy(alpha = 0.05f) else primary.copy(alpha = 0.06f)
     val borderColor = Color.White.copy(alpha = 0.11f)
-    val consoleTop = lerp(Color(0xFF14151B), primary, 0.09f)
-    val consoleBottom = lerp(Color(0xFF0B0B0F), primary, 0.03f)
+    val consoleTop = if (isAmoled) Color.Black else lerp(Color(0xFF14151B), primary, 0.09f)
+    val consoleBottom = if (isAmoled) Color.Black else lerp(Color(0xFF0B0B0F), primary, 0.03f)
 
     Box(
         modifier = modifier
@@ -715,7 +712,7 @@ private fun RemixerStudioTabs(
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        listOf("Vinyl Deck & FX" to 0, "Spotify Mix & DJ" to 1).forEach { (label, idx) ->
+        listOf("Decks" to 0, "AutoMix" to 1).forEach { (label, idx) ->
             val selected = studioTab == idx
             Box(
                 modifier = Modifier
@@ -906,7 +903,7 @@ private fun RemixerDspKnobsCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         DjSliderRow(
-            label = "DJ Filter (LPF <-> HPF)",
+            label = "Filter",
             valueLabel = when {
                 djFilter < -0.05f -> "LPF ${(-djFilter * 100).roundToInt()}%"
                 djFilter > 0.05f -> "HPF ${(djFilter * 100).roundToInt()}%"
@@ -918,7 +915,7 @@ private fun RemixerDspKnobsCard(
         ) { RemixStudioController.setDjFilter(it) }
 
         DjSliderRow(
-            label = "Echo / Dub Space",
+            label = "Echo",
             valueLabel = "${(djEchoSend * 100).roundToInt()}%",
             value = djEchoSend,
             range = 0f..1f,
@@ -926,7 +923,7 @@ private fun RemixerDspKnobsCard(
         ) { RemixStudioController.setDjEchoSend(it) }
 
         DjSliderRow(
-            label = "Deck A Tempo / Speed",
+            label = "Tempo",
             valueLabel = "${(currentSpeed * 100).roundToInt()}%",
             value = currentSpeed,
             range = 0.5f..1.5f,
@@ -937,7 +934,7 @@ private fun RemixerDspKnobsCard(
         }
 
         DjSliderRow(
-            label = "Deck A Pitch Shift",
+            label = "Pitch",
             valueLabel = "${(currentPitch * 100).roundToInt()}%",
             value = currentPitch,
             range = 0.5f..1.5f,
@@ -998,7 +995,7 @@ private fun RemixerExportCard(
                 Icon(Icons.Rounded.Download, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (hasSecondTrack) "Render & Save 2-Deck Remix" else "Render & Save DJ Remix",
+                    text = if (hasSecondTrack) "Export 2-Deck Mix" else "Export Mix",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onPrimary,
                 )
@@ -1322,7 +1319,7 @@ private fun DjPerformancePads(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "HOT CUES & BEAT LOOPS",
+            text = "CUES & LOOPS",
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
             color = Color.White.copy(alpha = 0.65f),
         )
@@ -1408,7 +1405,7 @@ private fun DjCrossfaderPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "DJ CROSSFADER (A <-> B)",
+                text = "CROSSFADER",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                 color = Color.White.copy(alpha = 0.72f),
             )

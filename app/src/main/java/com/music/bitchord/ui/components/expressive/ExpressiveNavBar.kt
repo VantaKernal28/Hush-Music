@@ -267,6 +267,7 @@ fun ExpressiveNavBar(
                         label = "searchTabScale",
                     )
 
+                    val searchShape = if (navBarCornerRadius >= 26) circleShape else currentShape
                     Box(
                         modifier = Modifier
                             .size(navBarHeight.dp)
@@ -274,7 +275,7 @@ fun ExpressiveNavBar(
                                 scaleX = searchScale
                                 scaleY = searchScale
                             }
-                            .clip(circleShape)
+                            .clip(searchShape)
                             .then(
                                 if (isSearchSelected) {
                                     Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
@@ -294,7 +295,7 @@ fun ExpressiveNavBar(
                             .border(
                                 width = 1.dp,
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                shape = circleShape,
+                                shape = searchShape,
                             )
                             .combinedClickable(
                                 interactionSource = searchInteraction,

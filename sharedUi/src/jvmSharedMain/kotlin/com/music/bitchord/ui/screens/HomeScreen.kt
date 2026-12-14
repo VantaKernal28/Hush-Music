@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -642,26 +643,27 @@ private fun HomeTitle(
 
     when (uiMode) {
         UiStyleMode.MATERIAL_EXPRESSIVE -> {
-            val bentoShape = remember { SquircleShape(28.dp) }
+            val bentoShape = remember { SquircleShape(30.dp) }
             val playPillShape = remember { CircleShape }
             val shuffleShape = remember { RoundedCornerShape(16.dp) }
-            val heroArtShape = remember { SquircleShape(22.dp) }
+            val heroArtShape = remember { SquircleShape(24.dp) }
             val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
             val heroBackdrop = Brush.linearGradient(
                 listOf(
                     MaterialTheme.colorScheme.surfaceContainerHigh,
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.36f else 0.48f),
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.42f else 0.52f),
                 ),
             )
             Column(
-                modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
             ) {
                 Spacer(Modifier.height(4.dp))
 
-                // Rhythm-inspired Material 3 Expressive Bento Mix Card
+                // Upper-half Material 3 Expressive Bento Mix Showcase (greeting = center of attraction)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 216.dp)
                         .clip(bentoShape)
                         .background(heroBackdrop)
                         .border(
@@ -669,133 +671,156 @@ private fun HomeTitle(
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
                             bentoShape,
                         )
-                        .padding(18.dp),
+                        .padding(20.dp),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.Center,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top,
                         ) {
-                            Text(
-                                text = fullGreeting,
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = (-0.4).sp,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(14.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .height(42.dp)
-                                        .clip(playPillShape)
-                                        .background(MaterialTheme.colorScheme.primary)
-                                        .expressiveClickable { (onHeroMixClick ?: onShuffleMix)?.invoke() }
-                                        .padding(horizontal = 16.dp),
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        text = "TODAY'S MIX",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.9.sp,
+                                        ),
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                Text(
+                                    text = fullGreeting,
+                                    style = MaterialTheme.typography.displaySmall.copy(
+                                        fontSize = 31.sp,
+                                        lineHeight = 35.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = (-0.8).sp,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
+                            Spacer(Modifier.width(14.dp))
+
+                            Box(
+                                modifier = Modifier
+                                    .size(114.dp)
+                                    .clip(heroArtShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), heroArtShape)
+                                    .expressiveClickable { (onHeroMixClick ?: onShuffleMix)?.invoke() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (!heroArtworkUri.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = heroArtworkUri,
+                                        contentDescription = "Mix Artwork",
+                                        contentScale = ContentScale.Crop,
+                                        alignment = Alignment.Center,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.LibraryMusic,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(46.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .height(44.dp)
+                                    .clip(playPillShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .expressiveClickable { (onHeroMixClick ?: onShuffleMix)?.invoke() }
+                                    .padding(horizontal = 18.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = "Play Mix",
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Text(
+                                        text = "Play Mix",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(shuffleShape)
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), shuffleShape)
+                                    .expressiveClickable { (onShuffleMix ?: onHeroMixClick)?.invoke() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Shuffle,
+                                    contentDescription = "Shuffle",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            if (onOpenWrap != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(44.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
+                                        .expressiveClickable(onClick = onOpenWrap)
+                                        .padding(horizontal = 14.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.PlayArrow,
-                                            contentDescription = "Play Mix",
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(19.dp),
+                                        androidx.compose.foundation.Image(
+                                            painter = org.jetbrains.compose.resources.painterResource(
+                                                com.music.bitchord.sharedui.resources.Res.drawable.ic_hush_transparent_logo,
+                                            ),
+                                            contentDescription = "Hush Wrap",
+                                            modifier = Modifier.size(16.dp),
                                         )
                                         Text(
-                                            text = "Play Mix",
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            text = "Wrap",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .size(42.dp)
-                                        .clip(shuffleShape)
-                                        .background(MaterialTheme.colorScheme.surface)
-                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), shuffleShape)
-                                        .expressiveClickable { (onShuffleMix ?: onHeroMixClick)?.invoke() },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Shuffle,
-                                        contentDescription = "Shuffle",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(19.dp),
-                                    )
-                                }
-                                if (onOpenWrap != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .height(42.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surface)
-                                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
-                                            .expressiveClickable(onClick = onOpenWrap)
-                                            .padding(horizontal = 13.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                        ) {
-                                            androidx.compose.foundation.Image(
-                                                painter = org.jetbrains.compose.resources.painterResource(
-                                                    com.music.bitchord.sharedui.resources.Res.drawable.ic_hush_transparent_logo,
-                                                ),
-                                                contentDescription = "Hush Wrap",
-                                                modifier = Modifier.size(15.dp),
-                                            )
-                                            Text(
-                                                text = "Wrap",
-                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.width(14.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .size(104.dp)
-                                .clip(heroArtShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), heroArtShape)
-                                .expressiveClickable { onHeroMixClick?.invoke() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (!heroArtworkUri.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = heroArtworkUri,
-                                    contentDescription = "Mix Artwork",
-                                    contentScale = ContentScale.Crop,
-                                    alignment = Alignment.Center,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.LibraryMusic,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(42.dp),
-                                )
                             }
                         }
                     }
@@ -857,91 +882,186 @@ private fun HomeTitle(
         UiStyleMode.LIQUID_GLASS -> {
             val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
             val glassFill = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFEEEFF6)
+            val heroSurface = if (isDark) {
+                Brush.linearGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                    ),
+                )
+            } else {
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFFF6F7FB),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    ),
+                )
+            }
             val glassRim = Brush.verticalGradient(
                 listOf(
                     if (isDark) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.12f),
                     if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.05f),
                 ),
             )
-            Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp)) {
-                Row(
+            val heroShape = remember { RoundedCornerShape(28.dp) }
+            val heroArtShape = remember { RoundedCornerShape(20.dp) }
+            Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = if (categories.size > 1) 12.dp else 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .heightIn(min = 212.dp)
+                        .clip(heroShape)
+                        .background(heroSurface)
+                        .border(0.9.dp, glassRim, heroShape)
+                        .padding(20.dp),
                 ) {
-                    Text(
-                        text = fullGreeting,
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.5).sp,
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (onOpenWrap != null) {
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(glassFill, CircleShape)
-                                .border(0.75.dp, glassRim, CircleShape)
-                                .clickable(onClick = onOpenWrap)
-                                .padding(horizontal = 11.dp, vertical = 8.dp),
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                androidx.compose.foundation.Image(
-                                    painter = org.jetbrains.compose.resources.painterResource(
-                                        com.music.bitchord.sharedui.resources.Res.drawable.ic_hush_transparent_logo,
+                                Text(
+                                    text = "FOR YOU • DAILY MIX",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.0.sp,
                                     ),
-                                    contentDescription = "Hush Wrap",
-                                    modifier = Modifier.size(14.dp),
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                                 Text(
-                                    text = "Wrap",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    text = fullGreeting,
+                                    style = MaterialTheme.typography.displaySmall.copy(
+                                        fontSize = 31.sp,
+                                        lineHeight = 35.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = (-0.75).sp,
+                                    ),
                                     color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
+                            if (!heroArtworkUri.isNullOrBlank()) {
+                                Spacer(Modifier.width(14.dp))
+                                AsyncImage(
+                                    model = heroArtworkUri,
+                                    contentDescription = "Mix Artwork",
+                                    contentScale = ContentScale.Crop,
+                                    alignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(96.dp)
+                                        .clip(heroArtShape)
+                                        .border(0.9.dp, glassRim, heroArtShape)
+                                        .clickable { (onHeroMixClick ?: onShuffleMix)?.invoke() },
                                 )
                             }
                         }
-                    }
-                    if (onShuffleMix != null || onHeroMixClick != null) {
-                        Spacer(Modifier.width(10.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(glassFill, CircleShape)
-                                .border(0.75.dp, glassRim, CircleShape)
-                                .clickable { (onShuffleMix ?: onHeroMixClick)?.invoke() }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Shuffle,
-                                    contentDescription = "Quick Shuffle",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                                Text(
-                                    text = "Shuffle",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                )
+                            if (onHeroMixClick != null || onShuffleMix != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(42.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary)
+                                        .clickable { (onHeroMixClick ?: onShuffleMix)?.invoke() }
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PlayArrow,
+                                            contentDescription = "Play Mix",
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = "Play Mix",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .height(42.dp)
+                                        .clip(CircleShape)
+                                        .background(glassFill, CircleShape)
+                                        .border(0.75.dp, glassRim, CircleShape)
+                                        .clickable { (onShuffleMix ?: onHeroMixClick)?.invoke() }
+                                        .padding(horizontal = 13.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Shuffle,
+                                            contentDescription = "Quick Shuffle",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = "Shuffle",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                        )
+                                    }
+                                }
+                            }
+                            if (onOpenWrap != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(42.dp)
+                                        .clip(CircleShape)
+                                        .background(glassFill, CircleShape)
+                                        .border(0.75.dp, glassRim, CircleShape)
+                                        .clickable(onClick = onOpenWrap)
+                                        .padding(horizontal = 13.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        androidx.compose.foundation.Image(
+                                            painter = org.jetbrains.compose.resources.painterResource(
+                                                com.music.bitchord.sharedui.resources.Res.drawable.ic_hush_transparent_logo,
+                                            ),
+                                            contentDescription = "Hush Wrap",
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Text(
+                                            text = "Wrap",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
                 if (categories.size > 1) {
+                    Spacer(Modifier.height(12.dp))
                     LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()

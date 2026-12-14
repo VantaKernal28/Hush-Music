@@ -74,6 +74,7 @@ func main() {
 	// Standalone mobile / web YouTube & audio stream proxy
 	mux.HandleFunc("/api/proxy/yt", handleProxyYT)
 	mux.HandleFunc("/api/proxy/stream", handleProxyStream)
+	mux.HandleFunc("POST /api/ai/chat", handleAiChat)
 
 	// WebSocket endpoint
 	mux.HandleFunc("GET /ws/parties/{code}", handleWebSocket)

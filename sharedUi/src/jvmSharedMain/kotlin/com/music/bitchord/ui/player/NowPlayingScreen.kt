@@ -2381,7 +2381,13 @@ fun NowPlayingScreen(
                             clip = false
                         }
                     }
-                    .background(if (!isDarkTheme) Color(0xFFF8F7FA) else Color(0xFF0F0F12)),
+                    .background(
+                        when {
+                            !isDarkTheme -> Color(0xFFF8F7FA)
+                            MaterialTheme.colorScheme.background == Color.Black -> Color.Black
+                            else -> Color(0xFF0F0F12)
+                        },
+                    ),
             ) {
                 RhythmPlayerContent(
                     song = song,

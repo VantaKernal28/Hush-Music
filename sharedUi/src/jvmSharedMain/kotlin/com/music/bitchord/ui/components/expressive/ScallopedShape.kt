@@ -53,6 +53,7 @@ import kotlin.math.tan
 class ScallopedFlowerShape(
     val lobes: Int = 12,
     val innerRadiusRatio: Float = 0.84f,
+    val rotationDegrees: Float = 0f,
 ) : Shape {
 
     override fun createOutline(
@@ -76,14 +77,15 @@ class ScallopedFlowerShape(
         // form plush, symmetrical Material 3 Expressive petals without sharp cusps.
         val path = Path()
         val halfStep = (PI / lobes).toFloat()
+        val rotRad = (rotationDegrees * (PI / 180.0)).toFloat()
         val baseKappa = (4f / 3f) * tan(halfStep / 2f)
         val peakHandle = outerRadius * baseKappa * 1.18f
         val valleyHandle = innerRadius * baseKappa * 0.82f
 
         for (k in 0 until lobes) {
-            val peakAngle = (2 * k) * halfStep - (PI / 2.0).toFloat()
-            val valleyAngle = (2 * k + 1) * halfStep - (PI / 2.0).toFloat()
-            val nextPeakAngle = (2 * k + 2) * halfStep - (PI / 2.0).toFloat()
+            val peakAngle = (2 * k) * halfStep - (PI / 2.0).toFloat() + rotRad
+            val valleyAngle = (2 * k + 1) * halfStep - (PI / 2.0).toFloat() + rotRad
+            val nextPeakAngle = (2 * k + 2) * halfStep - (PI / 2.0).toFloat() + rotRad
 
             val pCos = cos(peakAngle)
             val pSin = sin(peakAngle)
