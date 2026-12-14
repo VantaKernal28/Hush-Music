@@ -99,6 +99,7 @@ import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.theme.PixelRoundFontFamily
 import com.music.bitchord.download.RemixExporter
 import com.music.bitchord.playback.EqualizerPreset
 import com.music.bitchord.playback.MixCurveMode
@@ -268,27 +269,58 @@ fun SongMixerSheet(
                 "Surprise Mix" -> listOf("Club Energy", "Late Night R&B", "Chill Flow", "Slowed Dream").firstOrNull { !it.equals(aiDjVibe, ignoreCase = true) } ?: "Club Energy"
                 else -> cleanVibe
             }
-            RemixStudioController.updateAiDjBanner(queryVibe, "Scanning harmonic matches for \"$queryVibe\"…")
-            val found = YtMusicRepository.search(queryVibe, SearchFilter.SONGS)
-                .getOrDefault(emptyList())
-                .filterIsInstance<SearchResult.Track>()
-                .map { it.song }
-                .filter { it.videoId != song?.videoId && it.videoId != secondTrack?.videoId }
-            val pick = found.firstOrNull()
-                ?: candidateSongs.firstOrNull { it.videoId != song?.videoId && it.videoId != secondTrack?.videoId }
+            RemixStudioController.updateAiDjBanner(queryVibe, "Running offline MERT & Camelot match for \"$queryVibe\"…")
+            val localMatches = song?.let { current ->
+                com.music.bitchord.playback.smart.HushMusicIntelligence.rankCompatibleTracks(
+                    seed = current,
+                    pool = candidateSongs.filter { it.videoId != secondTrack?.videoId },
+                    vibeHint = queryVibe,
+                    limit = 1,
+                )
+            }.orEmpty()
+            val pick = localMatches.firstOrNull()?.takeIf { it.compatibility >= 76 }?.song ?: run {
+                val found = YtMusicRepository.search(queryVibe, SearchFilter.SONGS)
+                    .getOrDefault(emptyList())
+                    .filterIsInstance<SearchResult.Track>()
+                    .map { it.song }
+                    .filter { it.videoId != song?.videoId && it.videoId != secondTrack?.videoId }
+                val combinedPool = (found + candidateSongs).filter { it.videoId != song?.videoId && it.videoId != secondTrack?.videoId }
+                song?.let { current ->
+                    com.music.bitchord.playback.smart.HushMusicIntelligence.rankCompatibleTracks(
+                        seed = current,
+                        pool = combinedPool,
+                        vibeHint = queryVibe,
+                        limit = 1,
+                    ).firstOrNull()?.song
+                } ?: combinedPool.firstOrNull()
+            }
             if (pick != null) {
                 RemixStudioController.selectSecondTrack(pick)
                 RemixStudioController.setSecondTrackPlaying(true)
+                val plan = song?.let { RemixStudioController.planSmartAutoMix(it, pick) }
                 if (autoBeatmatch) {
-                    RemixStudioController.syncDeckBToDeckABpm(song, pick, currentSpeed)
+                    if (plan != null) {
+                        RemixStudioController.setDeckBSpeed((plan.tempoRatio * currentSpeed).coerceIn(0.72f, 1.38f))
+                    } else {
+                        RemixStudioController.syncDeckBToDeckABpm(song, pick, currentSpeed)
+                    }
                 }
                 val styleForVibe = when {
                     queryVibe.contains("club", true) || queryVibe.contains("workout", true) -> SpotifyMixStyle.BASS_SWAP
                     queryVibe.contains("slow", true) || queryVibe.contains("chill", true) -> SpotifyMixStyle.FILTER_SWEEP
                     queryVibe.contains("rise", true) -> SpotifyMixStyle.RISE
+                    plan != null -> SpotifyMixStyle.entries.firstOrNull { it.id == plan.recommendedStyleId } ?: SpotifyMixStyle.BLEND
                     else -> SpotifyMixStyle.BLEND
                 }
+                val plannedOverlap = plan?.overlapSeconds ?: mixOverlapSeconds
                 RemixStudioController.setMixStyle(styleForVibe)
+                RemixStudioController.setMixOverlapSeconds(plannedOverlap)
+                plan?.let { p ->
+                    RemixStudioController.setMixCurveMode(
+                        com.music.bitchord.playback.MixCurveMode.entries.firstOrNull { it.name == p.recommendedCurveName }
+                            ?: com.music.bitchord.playback.MixCurveMode.EQ,
+                    )
+                }
                 val presetForVibe = when {
                     queryVibe.contains("club", true) -> REMIX_PRESETS.firstOrNull { it.id == "automix_club" }
                     queryVibe.contains("slow", true) -> REMIX_PRESETS.firstOrNull { it.id == "slow_rev" }
@@ -298,12 +330,17 @@ fun SongMixerSheet(
                 presetForVibe?.let { applyRemixPreset(it, pitchLock) }
                 studioTab = 1
                 val meta = RemixStudioController.harmonicMetaFor(pick)
+                val badgeInfo = if (plan != null) {
+                    "${meta.bpm} BPM · ${meta.camelot} · ${plan.compatibility}% match"
+                } else {
+                    "${meta.bpm} BPM · ${meta.camelot} · ${meta.mood}"
+                }
                 RemixStudioController.updateAiDjBanner(
                     vibe = queryVibe,
-                    cueText = "Mixing in \"${pick.title}\" · ${meta.bpm} BPM (${meta.camelot})",
+                    cueText = "Mixing \"${pick.title}\" · $badgeInfo (${meta.sourceLabel})",
                 )
                 RemixStudioController.setCrossfader(0.15f)
-                launchSpotifyTransition(styleForVibe, mixOverlapSeconds, 0.15f)
+                launchSpotifyTransition(styleForVibe, plannedOverlap, 0.15f)
             } else {
                 RemixStudioController.updateAiDjBanner(queryVibe, "Vibe locked on \"$queryVibe\" — pick Deck B below")
             }
@@ -1409,13 +1446,23 @@ private fun DjCrossfaderPanel(
                 Icon(Icons.Rounded.Search, contentDescription = null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     if (searchQuery.isEmpty()) {
-                        Text("Search Deck B track...", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.45f))
+                        Text(
+                            "Search Deck B track...",
+                            fontFamily = PixelRoundFontFamily,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium, fontSize = 14.sp),
+                            color = Color.White.copy(alpha = 0.55f),
+                        )
                     }
                     BasicTextField(
                         value = searchQuery,
                         onValueChange = onSearchQueryChange,
                         singleLine = true,
-                        textStyle = MaterialTheme.typography.bodySmall.copy(color = Color.White),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = PixelRoundFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.5.sp,
+                            color = Color.White,
+                        ),
                         cursorBrush = SolidColor(primary),
                         modifier = Modifier.fillMaxWidth(),
                     )

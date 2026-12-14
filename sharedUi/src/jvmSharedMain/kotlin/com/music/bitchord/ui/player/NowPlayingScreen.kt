@@ -2363,17 +2363,25 @@ fun NowPlayingScreen(
             } else {
                 Modifier
             }
-            val dragCorner = if (dock != null) {
-                (28f * (1f - dock.openFraction()).coerceIn(0f, 1f)).dp
-            } else 0.dp
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .onSizeChanged { playerBounds = it }
                     .then(m3eDockHost)
-                    .clip(RoundedCornerShape(topStart = dragCorner, topEnd = dragCorner))
-                    .background(if (!isDarkTheme) Color(0xFFF8F7FA) else Color(0xFF0F0F12))
-                    .graphicsLayer { alpha = 1f },
+                    .graphicsLayer {
+                        val cornerPx = if (dock != null) {
+                            28.dp.toPx() * (1f - dock.openFraction()).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        if (cornerPx > 0.5f) {
+                            shape = RoundedCornerShape(topStart = cornerPx, topEnd = cornerPx)
+                            clip = true
+                        } else {
+                            clip = false
+                        }
+                    }
+                    .background(if (!isDarkTheme) Color(0xFFF8F7FA) else Color(0xFF0F0F12)),
             ) {
                 RhythmPlayerContent(
                     song = song,

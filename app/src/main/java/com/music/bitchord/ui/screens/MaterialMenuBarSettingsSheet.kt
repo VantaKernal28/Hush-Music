@@ -61,6 +61,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.IosSwitch
 import com.music.bitchord.ui.components.expressive.ExpressiveMotion
 import com.music.bitchord.ui.components.expressive.M3EShapes
+import com.music.bitchord.ui.components.resolveNavBarShape
 import com.music.bitchord.ui.icons.SfIcons
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
@@ -96,6 +97,7 @@ fun MaterialMenuBarSettingsSheet(
     val navBarWidth by AppSettings.m3eNavBarWidth.collectAsStateWithLifecycle()
     val navBarHeight by AppSettings.m3eNavBarHeight.collectAsStateWithLifecycle()
     val navBarPadding by AppSettings.m3eNavBarPadding.collectAsStateWithLifecycle()
+    val navBarIconSize by AppSettings.m3eNavBarIconSize.collectAsStateWithLifecycle()
     val navBarTransparency by AppSettings.m3eNavBarTransparency.collectAsStateWithLifecycle()
     val navBarFrostedBlur by AppSettings.m3eNavBarFrostedBlur.collectAsStateWithLifecycle()
     val tabOrderRaw by AppSettings.m3eNavBarTabOrder.collectAsStateWithLifecycle()
@@ -184,6 +186,7 @@ fun MaterialMenuBarSettingsSheet(
                 barWidth = navBarWidth,
                 barHeight = navBarHeight,
                 bottomPadding = navBarPadding,
+                iconSize = navBarIconSize,
                 transparency = navBarTransparency,
                 frostedBlur = navBarFrostedBlur,
                 visibleTabIds = visibleTabIds,
@@ -467,6 +470,15 @@ fun MaterialMenuBarSettingsSheet(
                         valueRange = 0f..24f,
                         steps = 23,
                     )
+                    SliderRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = "Tab Icon Size",
+                        value = "$navBarIconSize dp",
+                        sliderValue = navBarIconSize.toFloat(),
+                        onSliderValue = { AppSettings.setM3eNavBarIconSize(it.roundToInt()) },
+                        valueRange = 18f..32f,
+                        steps = 13,
+                    )
                 }
             }
 
@@ -530,6 +542,7 @@ private fun MaterialMenuBarLivePreview(
     barWidth: Float,
     barHeight: Int,
     bottomPadding: Int,
+    iconSize: Int,
     transparency: Float,
     frostedBlur: Float,
     visibleTabIds: List<String>,
@@ -541,12 +554,7 @@ private fun MaterialMenuBarLivePreview(
     val previewHaze = remember { HazeState() }
     val previewShape = RoundedCornerShape(24.dp)
     val barShape = remember(shapeName, cornerRadius) {
-        when (shapeName) {
-            "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
-            "Squircle Dock" -> RoundedCornerShape(cornerRadius.dp)
-            "Elevated Capsule" -> RoundedCornerShape(28.dp)
-            else -> RoundedCornerShape(cornerRadius.dp)
-        }
+        resolveNavBarShape(shapeName, cornerRadius)
     }
     val surfaceAlpha = (0.15f + transparency * 0.85f).coerceIn(0.15f, 1.0f)
     val containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = surfaceAlpha)
@@ -644,7 +652,7 @@ private fun MaterialMenuBarLivePreview(
                             imageVector = meta.second,
                             contentDescription = meta.first,
                             tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size((iconSize * 0.78f).roundToInt().coerceIn(14, 26).dp),
                         )
                         if (selected && showLabels) {
                             Spacer(Modifier.width(5.dp))
@@ -697,7 +705,7 @@ private fun MaterialMenuBarLivePreview(
                             imageVector = searchMeta.second,
                             contentDescription = searchMeta.first,
                             tint = if (searchSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size((iconSize * 0.78f).roundToInt().coerceIn(14, 26).dp),
                         )
                     }
                 }

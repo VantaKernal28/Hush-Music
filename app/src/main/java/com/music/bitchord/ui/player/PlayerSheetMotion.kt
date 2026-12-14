@@ -285,7 +285,7 @@ class PlayerSheetMotion(
             setShown(true)
         }
         settle?.cancel()
-        held = (held + delta).coerceIn(0f, travel())
+        held = (held + delta).coerceIn(0f, travel().coerceAtLeast(0f))
     }
 
     override fun release(velocity: Float) {
@@ -347,7 +347,7 @@ class PlayerSheetMotion(
             // Critically damped never bounces from rest, but thrown hard
             // enough at its target it can pass it once: never past open or
             // past the bar.
-            held = value.coerceIn(0f, travel)
+            held = value.coerceIn(0f, travel.coerceAtLeast(0f))
         }
     }
 

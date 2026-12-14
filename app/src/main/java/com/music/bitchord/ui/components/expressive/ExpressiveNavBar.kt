@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
@@ -58,6 +59,7 @@ import com.music.bitchord.ui.components.NAV_BAR_GUTTER
 import com.music.bitchord.ui.components.NAV_BAR_LIFT
 import com.music.bitchord.ui.components.PILL_INSET
 import com.music.bitchord.ui.components.floatingBarInsets
+import com.music.bitchord.ui.components.resolveNavBarShape
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -91,18 +93,14 @@ fun ExpressiveNavBar(
     val navBarWidth by AppSettings.m3eNavBarWidth.collectAsStateWithLifecycle()
     val navBarHeight by AppSettings.m3eNavBarHeight.collectAsStateWithLifecycle()
     val navBarPadding by AppSettings.m3eNavBarPadding.collectAsStateWithLifecycle()
+    val navBarIconSize by AppSettings.m3eNavBarIconSize.collectAsStateWithLifecycle()
     val navBarTransparency by AppSettings.m3eNavBarTransparency.collectAsStateWithLifecycle()
     val navBarFrostedBlur by AppSettings.m3eNavBarFrostedBlur.collectAsStateWithLifecycle()
     val showLabels by AppSettings.m3eNavBarShowLabels.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
 
     val currentShape = remember(navBarShapeName, navBarCornerRadius) {
-        when (navBarShapeName) {
-            "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
-            "Squircle Dock" -> RoundedCornerShape(navBarCornerRadius.dp)
-            "Elevated Capsule", "Expressive Clover-Edge" -> RoundedCornerShape(28.dp)
-            else -> RoundedCornerShape(navBarCornerRadius.dp)
-        }
+        resolveNavBarShape(navBarShapeName, navBarCornerRadius)
     }
     val pillShape = remember { RoundedCornerShape(percent = 50) }
 
@@ -224,7 +222,7 @@ fun ExpressiveNavBar(
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         },
-                                        modifier = Modifier.size(24.dp),
+                                        modifier = Modifier.size(navBarIconSize.dp),
                                     )
                                     AnimatedVisibility(
                                         visible = isSelected && showLabels,
@@ -324,7 +322,7 @@ fun ExpressiveNavBar(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(navBarIconSize.dp),
                         )
                     }
                 }
@@ -465,7 +463,7 @@ fun ExpressiveNavBar(
                             imageVector = tab.icon,
                             contentDescription = tab.label,
                             tint = contentColor,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(navBarIconSize.dp),
                         )
                         if (showLabels) {
                             Spacer(Modifier.height(3.dp))

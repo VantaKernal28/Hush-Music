@@ -382,10 +382,12 @@ fun AnimatedEqualizerIndicator(
     Canvas(modifier = modifier.size(sizeDp)) {
         val totalWidth = size.width
         val totalHeight = size.height
+        if (totalWidth <= 0f || totalHeight <= 0f) return@Canvas
         val barCount = 3
-        val barWidth = 3.dp.toPx()
-        val spacing = (totalWidth - (barCount * barWidth)) / (barCount - 1).coerceAtLeast(1)
+        val barWidth = 3.dp.toPx().coerceAtMost(totalWidth / barCount)
+        val spacing = ((totalWidth - (barCount * barWidth)) / (barCount - 1).coerceAtLeast(1)).coerceAtLeast(0f)
         val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
+        val minBarHeight = minOf(barWidth, totalHeight)
 
         for (i in 0 until barCount) {
             val fraction = barStates?.get(i)?.value ?: when (i) {
@@ -393,7 +395,7 @@ fun AnimatedEqualizerIndicator(
                 1 -> 0.72f
                 else -> 0.52f
             }
-            val h = (totalHeight * fraction).coerceIn(barWidth, totalHeight)
+            val h = (totalHeight * fraction).coerceIn(minBarHeight, totalHeight)
             val left = i * (barWidth + spacing)
             val top = totalHeight - h
             drawRoundRect(

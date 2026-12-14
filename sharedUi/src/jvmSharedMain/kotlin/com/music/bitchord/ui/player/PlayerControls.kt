@@ -853,18 +853,31 @@ internal fun PlayerActionRow(
     }
 
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
-    val inParty = rememberPartyBadge().inParty
-    // Just the output glyph in the middle.
-    val compact = !queueOpen && !showPartyButton && !inParty
+    val badge = rememberPartyBadge()
+    val inParty = badge.inParty
+    val showParty = showPartyButton || inParty
+    val showMixer = onOpenMixer != null
+    val output = rememberOutputGlyph()
+    // Center segment count when queue drawer is closed (Output + optional Party + Repeat + optional Remix).
+    val centerSegments = 2 + (if (showParty) 1 else 0) + (if (showMixer) 1 else 0)
+    val compact = !queueOpen && centerSegments <= 2
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Sized for the wider of the two capsules — the three-up one — whether
-        // that or the output/party one is up, so the lyrics and queue glyphs
-        // hold still as they swap. A lone output glyph is spaced as though the
-        // two-up capsule held it — closer in, without crowding — and they part
-        // again as the queue opens to make room.
-        val edgeInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(3)) / 4).coerceAtLeast(0.dp)
-        val compactInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(2)) / 4).coerceAtLeast(0.dp)
-        val closeIn = compactInset - edgeInset
+        // Compute symmetric clearances against the actual center capsule width so
+        // 4-action rows (Output + Party + Repeat + Remix) stay balanced without
+        // crowding Lyrics or Queue at any phone width.
+        val availableCenter = (maxWidth - BOTTOM_ACTION_SIZE * 2 - 24.dp).coerceAtLeast(132.dp)
+        val segWidth = when {
+            queueOpen || centerSegments <= 3 -> PILL_SEGMENT_WIDTH
+            else -> minOf(52.dp, ((availableCenter - (centerSegments - 1).dp) / centerSegments)).coerceAtLeast(42.dp)
+        }
+        val activePillWidth = if (queueOpen) {
+            pillWidth(3)
+        } else {
+            segWidth * centerSegments + 1.dp * (centerSegments - 1)
+        }
+        val edgeInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - activePillWidth) / 4).coerceAtLeast(4.dp)
+        val compactInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(2)) / 4).coerceAtLeast(4.dp)
+        val closeIn = (compactInset - edgeInset).coerceAtLeast(0.dp)
         // Held as State and read only in the glyphs' placement, so the slide
         // re-places two glyphs a frame rather than recomposing and remeasuring
         // the row — the capsule's own animation included — on every one.
@@ -952,41 +965,58 @@ internal fun PlayerActionRow(
                         )
                     }
                 } else {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutputPartyPill(
-                            onOutput = onOpenOutput,
-                            onParty = onListenTogether,
-                            onOpenMembers = onOpenListenTogetherMembers,
+                    Pill {
+                        PillSegment(
+                            icon = output.icon,
+                            iconSize = if (segWidth < PILL_SEGMENT_WIDTH) (output.size * 0.88f) else output.size,
+                            contentDescription = stringResource(Res.string.audio_output),
+                            onClick = onOpenOutput,
+                            width = segWidth,
+                            vibrant = true,
                         )
-                        Pill {
+                        if (showParty) {
+                            PillDivider()
                             PillSegment(
-                                icon = if (repeatMode == RepeatModes.ONE) null else BitChordIcons.Repeat,
-                                label = if (repeatMode == RepeatModes.ONE) "1" else null,
-                                contentDescription = when (repeatMode) {
-                                    RepeatModes.ONE -> stringResource(Res.string.repeat_one)
-                                    RepeatModes.ALL -> stringResource(Res.string.repeat_all)
-                                    else -> stringResource(Res.string.repeat_off)
+                                icon = Icons.Rounded.Person,
+                                iconSize = if (segWidth < PILL_SEGMENT_WIDTH) (PILL_PARTY_SIZE * 0.90f) else PILL_PARTY_SIZE,
+                                contentDescription = if (badge.inParty) {
+                                    stringResource(Res.string.listen_together_open_count, badge.members)
+                                } else {
+                                    stringResource(Res.string.listen_together_open)
                                 },
-                                onClick = onCycleRepeat,
-                                highlighted = repeatMode != RepeatModes.OFF,
-                                haptic = when (repeatMode) {
-                                    RepeatModes.OFF -> Haptic.ToggleOn
-                                    RepeatModes.ONE -> Haptic.ToggleOff
-                                    else -> Haptic.Select
-                                },
+                                onClick = if (badge.inParty) onOpenListenTogetherMembers else onListenTogether,
+                                highlighted = badge.inParty,
+                                trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
+                                width = segWidth,
                             )
-                            if (onOpenMixer != null) {
-                                PillDivider()
-                                PillSegment(
-                                    icon = Icons.Rounded.Tune,
-                                    contentDescription = "Remix Studio",
-                                    onClick = onOpenMixer,
-                                    haptic = Haptic.Select,
-                                )
-                            }
+                        }
+                        PillDivider()
+                        PillSegment(
+                            icon = if (repeatMode == RepeatModes.ONE) null else BitChordIcons.Repeat,
+                            label = if (repeatMode == RepeatModes.ONE) "1" else null,
+                            contentDescription = when (repeatMode) {
+                                RepeatModes.ONE -> stringResource(Res.string.repeat_one)
+                                RepeatModes.ALL -> stringResource(Res.string.repeat_all)
+                                else -> stringResource(Res.string.repeat_off)
+                            },
+                            onClick = onCycleRepeat,
+                            highlighted = repeatMode != RepeatModes.OFF,
+                            haptic = when (repeatMode) {
+                                RepeatModes.OFF -> Haptic.ToggleOn
+                                RepeatModes.ONE -> Haptic.ToggleOff
+                                else -> Haptic.Select
+                            },
+                            width = segWidth,
+                        )
+                        if (showMixer) {
+                            PillDivider()
+                            PillSegment(
+                                icon = Icons.Rounded.Tune,
+                                contentDescription = "Remix Studio",
+                                onClick = onOpenMixer!!,
+                                haptic = Haptic.Select,
+                                width = segWidth,
+                            )
                         }
                     }
                 }
@@ -1253,73 +1283,7 @@ private fun PillDivider() {
     )
 }
 
-/**
- * The two ends of "where is this playing": the output capsule.
- *
- * Both halves answer the same question and so belong to one control rather than
- * two glyphs that happen to sit side by side — the device the sound leaves by
- * (see [rememberOutputGlyph]), the party for which *people* it reaches.
- *
- * Video vs audio-only used to live here as a third segment; it now lives in
- * the player's own three-dot menu, beside Revert to original and Upgrade
- * quality — the same kind of choice, offered the same way. This capsule is
- * back to the two icons it always otherwise had, at their original spacing.
- */
-@Composable
-private fun OutputPartyPill(
-    onOutput: () -> Unit,
-    onParty: () -> Unit,
-    /** Who's in it, before the settings page — see [ListenTogetherMembersSheet]. */
-    onOpenMembers: () -> Unit,
-) {
-    val badge = rememberPartyBadge()
-    val shown by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
-    val output = rememberOutputGlyph()
-    // Party half hidden only outside a party: once in one, this is the way to
-    // who's in it. Without it the output glyph stands alone, drawn like the
-    // lyrics and queue glyphs either side rather than as half a capsule.
-    if (!shown && !badge.inParty) {
-        BottomGlyph(
-            icon = output.icon,
-            iconSize = output.size * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
-            contentDescription = stringResource(Res.string.audio_output),
-            onClick = onOutput,
-            vibrant = true,
-        )
-        return
-    }
-    Pill {
-        PillSegment(
-            icon = output.icon,
-            iconSize = output.size,
-            contentDescription = stringResource(Res.string.audio_output),
-            onClick = onOutput,
-            vibrant = true,
-        )
-        PillDivider()
-        PillSegment(
-            // Person rather than Groups: the three-person glyph is drawn half
-            // the height of Headphones and wider than the segment holding it,
-            // so the two halves of the capsule never looked like a pair.
-            icon = Icons.Rounded.Person,
-            iconSize = PILL_PARTY_SIZE,
-            // The count is here and nowhere else: spoken, it is the whole
-            // point of the control; drawn, it would cost the capsule its
-            // symmetry for something the caption below already implies.
-            contentDescription = if (badge.inParty) {
-                stringResource(Res.string.listen_together_open_count, badge.members)
-            } else {
-                stringResource(Res.string.listen_together_open)
-            },
-            // Already in a party, this opens who's in it rather than the
-            // settings page directly; there is nothing to create or join once
-            // there is a party, so [onParty] only ever fires beforehand.
-            onClick = if (badge.inParty) onOpenMembers else onParty,
-            highlighted = badge.inParty,
-            trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
-        )
-    }
-}
+/** What the output segment shows: the thing the music is coming out of. */
 
 /**
  * What the output segment shows: the thing the music is coming out of, the way

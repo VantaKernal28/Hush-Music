@@ -5,7 +5,7 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.Image
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -351,7 +351,7 @@ fun RhythmPlayerContent(
 
     val lyricHaptics = rememberHaptics()
     val lyricsLoadingLines = stringArrayResource(Res.array.lyrics_loading_lines)
-    val lyricsLoadingText = remember(song.videoId) { lyricsLoadingLines.random() }
+    val lyricsLoadingText = remember(song.videoId) { lyricsLoadingLines.randomOrNull() ?: "Loading lyrics…" }
     val lyricsTranslation = rememberLyricsTranslation(
         trackId = song.videoId,
         lyrics = lyrics,
@@ -488,7 +488,7 @@ fun RhythmPlayerContent(
                 .fillMaxSize()
                 .hazeSource(state = playerHaze),
         ) {
-        val pulseAlpha = if (isPlaying && beatImpulseEnabled) (beatAnim.value - 1.0f) * 2.5f else 0f
+        val pulseAlpha = if (isPlaying && beatImpulseEnabled) ((beatAnim.value - 1.0f) * 2.5f).coerceIn(0f, 1f) else 0f
         val gradientRadius = 900f * effectiveArtScale
         Box(
             modifier = Modifier
@@ -1104,11 +1104,21 @@ fun RhythmPlayerContent(
                                         scaleY = s
                                         translationX = animatedArtDragX
                                     }
+                                    .drawBehind {
+                                        drawCircle(
+                                            brush = Brush.radialGradient(
+                                                colors = listOf(
+                                                    primaryAccent.copy(alpha = if (isDark) 0.28f else 0.18f),
+                                                    Color.Transparent,
+                                                ),
+                                            ),
+                                            radius = size.minDimension * 0.62f,
+                                        )
+                                    }
                                     .m3eRotating(
                                         enabled = isPlaying && albumRotational && !reduceAnimation,
                                         durationMs = 36000,
                                     )
-                                    .shadow(18.dp, albumShape, ambientColor = primaryAccent.copy(alpha = 0.28f), spotColor = primaryAccent.copy(alpha = 0.35f))
                                     .clip(albumShape)
                                     .background(if (isDark) Color(0xFF242428) else Color(0xFFE2E0E6))
                                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), albumShape)

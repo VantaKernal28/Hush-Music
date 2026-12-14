@@ -15,9 +15,12 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
@@ -28,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -49,11 +54,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.expressive.SquircleShape
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
@@ -178,6 +185,22 @@ internal const val STRETCH = 0.16f
  */
 internal const val SQUASH = 0.5f
 
+/** Shared Menu Bar & Tabs shape resolver honored by both M3 and Liquid Glass bars. */
+internal fun resolveNavBarShape(shapeName: String, cornerRadiusDp: Int): Shape = when (shapeName) {
+    "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
+    "Squircle Dock" -> SquircleShape(cornerRadiusDp.dp)
+    "Elevated Capsule", "Expressive Clover-Edge" -> RoundedCornerShape(cornerRadiusDp.coerceAtLeast(16).dp)
+    else -> RoundedCornerShape(cornerRadiusDp.dp)
+}
+
+/** Smooth horizontal outer gutter derived from [AppSettings.m3eNavBarWidth] around baseline 19dp. */
+internal fun resolveNavBarHorizontalGutter(barWidth: Float): Dp =
+    ((1f - barWidth.coerceIn(0.70f, 1.0f)) * 140f + 8f).dp.coerceAtLeast(6.dp)
+
+/** Bottom lift derived from [AppSettings.m3eNavBarPadding] around baseline 6dp at default 8dp. */
+internal fun resolveNavBarBottomLift(navBarPadding: Int): Dp =
+    (navBarPadding - 2).coerceIn(0, 24).dp
+
 @OptIn(ExperimentalHazeMaterialsApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun FloatingBottomBar(
@@ -188,8 +211,24 @@ fun FloatingBottomBar(
     modifier: Modifier = Modifier,
     onTabLongClick: ((Int) -> Unit)? = null,
 ) {
-    val pillShape = RoundedCornerShape(percent = 50)
-    val container = MaterialTheme.colorScheme.surface
+    val navBarShapeName by AppSettings.m3eNavBarShape.collectAsStateWithLifecycle()
+    val navBarCornerRadius by AppSettings.m3eNavBarCornerRadius.collectAsStateWithLifecycle()
+    val navBarWidth by AppSettings.m3eNavBarWidth.collectAsStateWithLifecycle()
+    val navBarHeight by AppSettings.m3eNavBarHeight.collectAsStateWithLifecycle()
+    val navBarPadding by AppSettings.m3eNavBarPadding.collectAsStateWithLifecycle()
+    val navBarIconSize by AppSettings.m3eNavBarIconSize.collectAsStateWithLifecycle()
+    val navBarTransparency by AppSettings.m3eNavBarTransparency.collectAsStateWithLifecycle()
+    val navBarFrostedBlur by AppSettings.m3eNavBarFrostedBlur.collectAsStateWithLifecycle()
+    val showLabels by AppSettings.m3eNavBarShowLabels.collectAsStateWithLifecycle()
+
+    val pillShape = remember(navBarShapeName, navBarCornerRadius) {
+        resolveNavBarShape(navBarShapeName, navBarCornerRadius)
+    }
+    val outerGutter = resolveNavBarHorizontalGutter(navBarWidth)
+    val bottomLift = resolveNavBarBottomLift(navBarPadding)
+    val iconSizeDp = navBarIconSize.dp
+    val surfaceAlpha = (0.18f + navBarTransparency * 0.80f).coerceIn(0.18f, 0.98f)
+    val container = MaterialTheme.colorScheme.surface.copy(alpha = surfaceAlpha)
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -255,9 +294,10 @@ fun FloatingBottomBar(
     Box(
         modifier = modifier
             .windowInsetsPadding(floatingBarInsets)
-            .padding(horizontal = NAV_BAR_GUTTER)
-            .padding(bottom = NAV_BAR_LIFT)
+            .padding(horizontal = outerGutter)
+            .padding(bottom = bottomLift)
             .fillMaxWidth()
+            .heightIn(min = navBarHeight.dp)
             .clip(pillShape)
             .then(
                 if (reduceDynamicBlur) {
@@ -267,7 +307,9 @@ fun FloatingBottomBar(
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,
-                        style = HazeMaterials.regular(container),
+                        style = HazeMaterials.regular(container).copy(
+                            blurRadius = (navBarFrostedBlur * 32f).coerceIn(6f, 32f).dp,
+                        ),
                     )
                 },
             )
@@ -356,6 +398,8 @@ fun FloatingBottomBar(
                     glassSpec = glassSpec,
                     selectedTint = adaptiveTint,
                     unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
+                    iconSize = iconSizeDp,
+                    showLabel = showLabels,
                     onClick = { onTabSelected(index) },
                     onLongClick = { onTabLongClick?.invoke(index) },
                     modifier = Modifier.weight(1f),
@@ -377,6 +421,8 @@ internal fun BottomBarItem(
     /** Overrides the theme's primary/onSurfaceVariant tint — see the glass branch above. */
     selectedTint: Color? = null,
     unselectedTint: Color? = null,
+    iconSize: Dp = 26.dp,
+    showLabel: Boolean = false,
 ) {
     // Tactile bounce spring when selected
     val scale by animateFloatAsState(
@@ -414,18 +460,33 @@ internal fun BottomBarItem(
                     onLongClick?.invoke()
                 },
             )
-            .padding(vertical = 12.dp),
+            .padding(vertical = if (showLabel) 8.dp else 12.dp),
     ) {
-        Icon(
-            imageVector = tab.icon,
-            contentDescription = tab.label,
-            tint = tint,
-            modifier = Modifier
-                .size(26.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = tab.icon,
+                contentDescription = tab.label,
+                tint = tint,
+                modifier = Modifier
+                    .size(iconSize)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    },
+            )
+            if (showLabel) {
+                Spacer(Modifier.size(TAB_ICON_LABEL_GAP))
+                Text(
+                    text = tab.label,
+                    style = tabLabelStyle(),
+                    color = tint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }

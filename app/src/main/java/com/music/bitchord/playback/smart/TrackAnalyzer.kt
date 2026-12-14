@@ -271,6 +271,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
             val stored = store.load(trackId) ?: return@execute
             Log.d(TAG, "Restored analysis for $trackId: bpm=${stored.bpm} conf=${stored.beatConfidence}")
             results.putIfAbsent(trackId, stored)
+            HushMusicIntelligence.publish(stored)
         }
     }
 
@@ -443,6 +444,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                     val whole = outcome.analysis
                     if (whole != null) {
                         results[trackId] = whole
+                        HushMusicIntelligence.publish(whole)
                         provisional.remove(trackId)
                         shortDecodes.remove(trackId)
                         // Only the whole-track pass is persisted. A head result
@@ -475,6 +477,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                     analyzeHead(trackId, analysisUri, durationSeconds, headRendition!!)?.let { head ->
                         provisional.add(trackId)
                         results[trackId] = head
+                        HushMusicIntelligence.publish(head)
                     }
                 }
             } catch (error: Throwable) {
@@ -1170,6 +1173,11 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                 tailBeats = tailSide,
                 vocalWindows = regions.mapNotNull { it.vocalWindow },
                 levelWindows = regions.mapNotNull { it.levelWindow },
+                chroma = features.chroma,
+                loudnessLufs = features.loudnessLufs,
+                dynamicRangeDb = features.dynamicRangeDb,
+                midEnergyRatio = HushMusicIntelligence.meanRatio(features.midEnergyCurve, features.energyCurve, 0.34),
+                highEnergyRatio = HushMusicIntelligence.meanRatio(features.highEnergyCurve, features.energyCurve, 0.28),
             ),
         )
     }

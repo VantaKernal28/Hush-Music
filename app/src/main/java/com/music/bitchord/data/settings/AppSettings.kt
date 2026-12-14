@@ -499,6 +499,9 @@ object AppSettings {
     /** M3E Navigation Bar content padding / thickness in dp (0 to 24 dp). */
     val m3eNavBarPadding = MutableStateFlow(8)
 
+    /** Shared Navigation Bar icon size in dp (18 to 32 dp). */
+    val m3eNavBarIconSize = MutableStateFlow(24)
+
     /** M3E Navigation Bar frosted glass intensity (0.0f to 1.0f). */
     val m3eFrostedGlassIntensity = MutableStateFlow(0.70f)
 
@@ -1214,6 +1217,7 @@ object AppSettings {
         m3eNavBarWidth.value = prefs.getFloat(KEY_M3E_NAV_BAR_WIDTH, 0.92f).coerceIn(0.70f, 1.0f)
         m3eNavBarHeight.value = prefs.getInt(KEY_M3E_NAV_BAR_HEIGHT, 64).coerceIn(56, 84)
         m3eNavBarPadding.value = prefs.getInt(KEY_M3E_NAV_BAR_PADDING, 8).coerceIn(0, 24)
+        m3eNavBarIconSize.value = prefs.getInt(KEY_M3E_NAV_BAR_ICON_SIZE, 24).coerceIn(18, 32)
         m3eFrostedGlassIntensity.value = prefs.getFloat(KEY_M3E_FROSTED_GLASS_INTENSITY, 0.70f).coerceIn(0f, 1f)
         liveSongColorGradient.value = prefs.getBoolean(KEY_LIVE_SONG_COLOR_GRADIENT, true)
         wavyScrubber.value = prefs.getBoolean(KEY_WAVY_SCRUBBER, true)
@@ -1772,6 +1776,12 @@ object AppSettings {
         val clamped = value.coerceIn(0, 24)
         m3eNavBarPadding.value = clamped
         prefs.edit().putInt(KEY_M3E_NAV_BAR_PADDING, clamped).apply()
+    }
+
+    fun setM3eNavBarIconSize(value: Int) {
+        val clamped = value.coerceIn(18, 32)
+        m3eNavBarIconSize.value = clamped
+        prefs.edit().putInt(KEY_M3E_NAV_BAR_ICON_SIZE, clamped).apply()
     }
 
     fun setM3eFrostedGlassIntensity(value: Float) {
@@ -2860,6 +2870,7 @@ object AppSettings {
     private const val KEY_M3E_NAV_BAR_WIDTH = "m3e_nav_bar_width"
     private const val KEY_M3E_NAV_BAR_HEIGHT = "m3e_nav_bar_height"
     private const val KEY_M3E_NAV_BAR_PADDING = "m3e_nav_bar_padding"
+    private const val KEY_M3E_NAV_BAR_ICON_SIZE = "m3e_nav_bar_icon_size"
     private const val KEY_M3E_FROSTED_GLASS_INTENSITY = "m3e_frosted_glass_intensity"
     private const val KEY_LIVE_SONG_COLOR_GRADIENT = "hush_live_song_color_gradient"
     private const val KEY_WAVY_SCRUBBER = "hush_wavy_scrubber"

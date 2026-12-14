@@ -100,11 +100,16 @@ object TrackFeatures {
         val mixInTime: Double,
         val mixOutTime: Double,
         val vocalProbability: Double,
+        val loudnessLufs: Double = -14.0,
+        val dynamicRangeDb: Double = 6.0,
+        val chroma: List<Double> = emptyList(),
         val downbeats: List<Double>,
         val phraseBoundaries: List<Double>,
         val vocalActivityMask: List<Double>,
         val energyCurve: List<EnergySample>,
         val lowEnergyCurve: List<EnergySample>,
+        val midEnergyCurve: List<EnergySample> = emptyList(),
+        val highEnergyCurve: List<EnergySample> = emptyList(),
         val mixInCandidates: List<MixCandidate>,
         val mixOutCandidates: List<MixCandidate>,
     )
@@ -125,17 +130,25 @@ object TrackFeatures {
         mixInTime = root.number("mixInTime"),
         mixOutTime = root.number("mixOutTime"),
         vocalProbability = root.number("vocalProbability"),
+        loudnessLufs = root.numberOr("loudnessLufs", -14.0),
+        dynamicRangeDb = root.numberOr("dynamicRangeDb", 6.0),
+        chroma = root.doubles("chroma"),
         downbeats = root.doubles("downbeats"),
         phraseBoundaries = root.doubles("phraseBoundaries"),
         vocalActivityMask = root.doubles("vocalActivityMask"),
         energyCurve = root.energyCurve("energyCurve"),
         lowEnergyCurve = root.energyCurve("lowEnergyCurve"),
+        midEnergyCurve = root.energyCurve("midEnergyCurve"),
+        highEnergyCurve = root.energyCurve("highEnergyCurve"),
         mixInCandidates = root.cuePoints("mixInCandidates"),
         mixOutCandidates = root.cuePoints("mixOutCandidates"),
     )
 
     private fun JsonObject.number(name: String): Double =
         (this[name]?.jsonPrimitive?.doubleOrNull ?: 0.0).orZero()
+
+    private fun JsonObject.numberOr(name: String, fallback: Double): Double =
+        this[name]?.jsonPrimitive?.doubleOrNull?.takeIf(Double::isFinite) ?: fallback
 
     private fun JsonObject.text(name: String): String =
         this[name]?.jsonPrimitive?.contentOrNull ?: ""

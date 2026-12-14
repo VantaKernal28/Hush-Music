@@ -65,8 +65,10 @@ class ScallopedFlowerShape(
         val outerRadius = minOf(centerX, centerY)
         val innerRadius = outerRadius * innerRadiusRatio.coerceIn(0.45f, 0.96f)
 
-        if (outerRadius <= 0f || lobes < 3) {
-            return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
+        if (size.width <= 0f || size.height <= 0f || outerRadius < 1f || lobes < 3) {
+            return Outline.Rectangle(
+                Rect(0f, 0f, size.width.coerceAtLeast(0f), size.height.coerceAtLeast(0f)),
+            )
         }
 
         // Exact C1-continuous radial cubic Beziers: every peak and valley has a purely
@@ -135,9 +137,12 @@ class SquircleShape(val cornerRadius: Dp = 26.dp) : Shape {
     ): Outline {
         val w = size.width
         val h = size.height
-        if (w <= 0f || h <= 0f) return Outline.Rectangle(Rect(0f, 0f, w, h))
+        if (w < 2f || h < 2f) {
+            return Outline.Rectangle(Rect(0f, 0f, w.coerceAtLeast(0f), h.coerceAtLeast(0f)))
+        }
 
-        val r = with(density) { cornerRadius.toPx() }.coerceIn(1f, minOf(w, h) / 2f)
+        val maxRadius = (minOf(w, h) / 2f).coerceAtLeast(1f)
+        val r = with(density) { cornerRadius.toPx() }.coerceIn(1f, maxRadius)
         // Superellipse exponent n = 4.4 yields continuous optical curvature (no flat-to-arc seam).
         val exp = 2.0 / 4.4
         val stepsPerCorner = 8

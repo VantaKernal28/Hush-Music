@@ -114,6 +114,14 @@ data class TrackAnalysis(
      * judge one bar's loudness, which the 240-point [energyCurve] is not.
      */
     val levelWindows: List<CurveWindow> = emptyList(),
+    /** 12-D normalized C..B chromatic harmonic profile from native C++ Essentia-style DSP. */
+    val chroma: List<Double> = emptyList(),
+    /** Integrated RMS-adjusted loudness in dBFS/LUFS and dynamic crest range in dB. */
+    val loudnessLufs: Double = -14.0,
+    val dynamicRangeDb: Double = 6.0,
+    /** Mean mid-band & high-band normalized energy ratios for tonal/mood classification. */
+    val midEnergyRatio: Double = 0.34,
+    val highEnergyRatio: Double = 0.28,
 ) {
     /**
      * Whether this analysis actually describes a track, as opposed to standing

@@ -114,10 +114,24 @@ fun GlassNavBar(
     pull: MiniPlayerPull? = null,
     modifier: Modifier = Modifier,
 ) {
-    // Held for the same reason [tabs] is. The glass factory below closes over
-    // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
-    // lambda, which the tab bar sees as a changed argument and recomposes on.
-    val pillShape = remember { RoundedCornerShape(percent = 50) }
+    val navBarShapeName by AppSettings.m3eNavBarShape.collectAsStateWithLifecycle()
+    val navBarCornerRadius by AppSettings.m3eNavBarCornerRadius.collectAsStateWithLifecycle()
+    val navBarWidth by AppSettings.m3eNavBarWidth.collectAsStateWithLifecycle()
+    val navBarHeight by AppSettings.m3eNavBarHeight.collectAsStateWithLifecycle()
+    val navBarPadding by AppSettings.m3eNavBarPadding.collectAsStateWithLifecycle()
+    val navBarIconSize by AppSettings.m3eNavBarIconSize.collectAsStateWithLifecycle()
+    val navBarTransparency by AppSettings.m3eNavBarTransparency.collectAsStateWithLifecycle()
+    val showLabels by AppSettings.m3eNavBarShowLabels.collectAsStateWithLifecycle()
+
+    // Cached shape & layout tokens so liquidGlass shader lambdas are never reallocated on scroll frames.
+    val pillShape = remember(navBarShapeName, navBarCornerRadius) {
+        resolveNavBarShape(navBarShapeName, navBarCornerRadius)
+    }
+    val outerGutter = resolveNavBarHorizontalGutter(navBarWidth)
+    val bottomLift = resolveNavBarBottomLift(navBarPadding)
+    val iconSizeDp = navBarIconSize.dp
+    val tabVerticalPadding = ((navBarHeight - 50) / 2f).coerceIn(4f, 16f).dp
+
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val contentColor = glassContentColor()
     val primaryAccent = MaterialTheme.colorScheme.primary
@@ -133,35 +147,61 @@ fun GlassNavBar(
     val glassNavBarEnabled by AppSettings.glassNavBarEnabled.collectAsStateWithLifecycle()
     val glassMiniPlayerEnabled by AppSettings.glassMiniPlayerEnabled.collectAsStateWithLifecycle()
 
-    val fallbackBg = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+    val fallbackBg = MaterialTheme.colorScheme.surface.copy(
+        alpha = (0.24f + navBarTransparency * 0.72f).coerceIn(0.24f, 0.96f),
+    )
     val fallbackEdge = if (isDark) GLASS_EDGE_COLOR else Color.Black.copy(alpha = 0.08f)
 
     // Dynamic surfaces responding cleanly to Liquid Glass & Light/Dark contrast
-    val navBarSurface: @Composable () -> Modifier = {
-        if (liquidGlassActive && glassNavBarEnabled) {
-            Modifier.liquidGlass(
-                shape = pillShape,
-                surfaceTint = if (isDark) primaryAccent.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.12f),
-            )
-        } else {
-            Modifier
-                .clip(pillShape)
-                .background(fallbackBg)
-                .border(GLASS_EDGE_WIDTH, fallbackEdge, pillShape)
+    val navBarSurface: @Composable () -> Modifier = remember(
+        liquidGlassActive,
+        glassNavBarEnabled,
+        pillShape,
+        isDark,
+        primaryAccent,
+        fallbackBg,
+        fallbackEdge,
+        navBarTransparency,
+    ) {
+        {
+            if (liquidGlassActive && glassNavBarEnabled) {
+                val tintAlpha = (if (isDark) 0.04f else 0.12f) * (0.4f + navBarTransparency * 0.8f)
+                Modifier.liquidGlass(
+                    shape = pillShape,
+                    surfaceTint = (if (isDark) primaryAccent else Color.White).copy(alpha = tintAlpha.coerceIn(0.02f, 0.25f)),
+                )
+            } else {
+                Modifier
+                    .clip(pillShape)
+                    .background(fallbackBg)
+                    .border(GLASS_EDGE_WIDTH, fallbackEdge, pillShape)
+            }
         }
     }
 
-    val miniPlayerSurface: @Composable () -> Modifier = {
-        if (liquidGlassActive && glassMiniPlayerEnabled) {
-            Modifier.liquidGlass(
-                shape = pillShape,
-                surfaceTint = if (isDark) primaryAccent.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.12f),
-            )
-        } else {
-            Modifier
-                .clip(pillShape)
-                .background(fallbackBg)
-                .border(GLASS_EDGE_WIDTH, fallbackEdge, pillShape)
+    val miniPlayerSurface: @Composable () -> Modifier = remember(
+        liquidGlassActive,
+        glassMiniPlayerEnabled,
+        pillShape,
+        isDark,
+        primaryAccent,
+        fallbackBg,
+        fallbackEdge,
+        navBarTransparency,
+    ) {
+        {
+            if (liquidGlassActive && glassMiniPlayerEnabled) {
+                val tintAlpha = (if (isDark) 0.04f else 0.12f) * (0.4f + navBarTransparency * 0.8f)
+                Modifier.liquidGlass(
+                    shape = pillShape,
+                    surfaceTint = (if (isDark) primaryAccent else Color.White).copy(alpha = tintAlpha.coerceIn(0.02f, 0.25f)),
+                )
+            } else {
+                Modifier
+                    .clip(pillShape)
+                    .background(fallbackBg)
+                    .border(GLASS_EDGE_WIDTH, fallbackEdge, pillShape)
+            }
         }
     }
 
@@ -170,8 +210,8 @@ fun GlassNavBar(
         scrollConnection = scrollConnection,
         modifier = modifier
             .windowInsetsPadding(floatingBarInsets)
-            .padding(horizontal = NAV_BAR_GUTTER)
-            .padding(bottom = NAV_BAR_LIFT)
+            .padding(horizontal = outerGutter)
+            .padding(bottom = bottomLift)
             .fillMaxWidth(),
         tabBarContentModifier = navBarSurface,
         inlineAccessory = song?.let { current ->
@@ -239,14 +279,14 @@ fun GlassNavBar(
         // inset the ripple.
         sizes = FloatingTabBarDefaults.sizes(
             tabBarContentPadding = PaddingValues(PILL_INSET),
-            tabExpandedContentPadding = PaddingValues(vertical = TAB_VERTICAL_PADDING),
+            tabExpandedContentPadding = PaddingValues(vertical = tabVerticalPadding),
             // Collapsed, Apple's row is narrower and more spaced: 48pt circles
             // 28pt in from the screen's sides, 14pt apart, centred on the line
             // the expanded bar's middle runs along.
             inlineComponentSpacing = INLINE_SPACING,
             inlineBarPadding = PaddingValues(
-                start = INLINE_GUTTER - NAV_BAR_GUTTER,
-                end = INLINE_GUTTER - NAV_BAR_GUTTER,
+                start = (INLINE_GUTTER - outerGutter).coerceAtLeast(0.dp),
+                end = (INLINE_GUTTER - outerGutter).coerceAtLeast(0.dp),
                 bottom = INLINE_LIFT,
             ),
         ),
@@ -273,7 +313,7 @@ fun GlassNavBar(
                             imageVector = tab.icon,
                             contentDescription = tab.label,
                             tint = tint,
-                            modifier = Modifier.size(TAB_ICON_SIZE),
+                            modifier = Modifier.size(iconSizeDp),
                         )
                     },
                     onClick = onClick,
@@ -286,21 +326,20 @@ fun GlassNavBar(
                             imageVector = tab.icon,
                             contentDescription = tab.label,
                             tint = tint,
-                            modifier = Modifier.size(TAB_ICON_SIZE),
+                            modifier = Modifier.size(iconSizeDp),
                         )
                     },
                     title = {
-                        Text(
-                            text = tab.label,
-                            style = tabLabelStyle(),
-                            color = tint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            // The library's Tab stacks the glyph and the label
-                            // with nothing between them; the plain bar spaces
-                            // them, and this is where that gap goes.
-                            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
-                        )
+                        if (showLabels) {
+                            Text(
+                                text = tab.label,
+                                style = tabLabelStyle(),
+                                color = tint,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
+                            )
+                        }
                     },
                     onClick = onClick,
                 )

@@ -154,9 +154,13 @@ Java_com_music_bitchord_playback_smart_TrackFeatures_nativeAnalyze(
   AppendField(json, "mixInTime", result.mix_in_time);
   AppendField(json, "mixOutTime", result.mix_out_time);
   AppendField(json, "vocalProbability", result.vocal_probability);
+  AppendField(json, "loudnessLufs", result.loudness_lufs);
+  AppendField(json, "dynamicRangeDb", result.dynamic_range_db);
 
   json += ",\"key\":";
   AppendString(json, result.key);
+  json += ",\"chroma\":";
+  AppendDoubles(json, result.chroma);
   json += ",\"downbeats\":";
   AppendDoubles(json, result.downbeats);
   json += ",\"phraseBoundaries\":";
@@ -167,6 +171,10 @@ Java_com_music_bitchord_playback_smart_TrackFeatures_nativeAnalyze(
   AppendEnergyCurve(json, result.energy_curve);
   json += ",\"lowEnergyCurve\":";
   AppendEnergyCurve(json, result.low_energy_curve);
+  json += ",\"midEnergyCurve\":";
+  AppendEnergyCurve(json, result.mid_energy_curve);
+  json += ",\"highEnergyCurve\":";
+  AppendEnergyCurve(json, result.high_energy_curve);
   json += ",\"mixInCandidates\":";
   AppendCuePoints(json, result.mix_in_candidates);
   json += ",\"mixOutCandidates\":";

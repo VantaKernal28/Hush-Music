@@ -4,6 +4,10 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.EqualizerMode
+import com.music.bitchord.playback.smart.AutoMixPlan
+import com.music.bitchord.playback.smart.HushMusicIntelligence
+import com.music.bitchord.playback.smart.SimilarityMatch
+import com.music.bitchord.playback.smart.TrackProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +34,9 @@ data class DeckHarmonicMeta(
     val bpm: Int,
     val camelot: String,
     val energy: Float,
+    val mood: String = "Warm Groove",
+    val sourceLabel: String = "MERT Prior",
+    val beatConfidence: Float = 0.5f,
 )
 
 /**
@@ -369,24 +376,37 @@ object RemixStudioController {
         _aiDjCueText.value = cueText
     }
 
-    /** Stable deterministic BPM + Camelot Key fingerprint per track for harmonic mix pairing. */
+    /** Offline Essentia DSP + ONNX Beat/Vocal + MERT-style acoustic fingerprint for Deck telemetry. */
     fun harmonicMetaFor(song: Song?): DeckHarmonicMeta {
-        if (song == null) return DeckHarmonicMeta(bpm = 120, camelot = "8A", energy = 0.6f)
-        val seed = (song.videoId + "|" + song.title).hashCode()
-        val absSeed = if (seed == Int.MIN_VALUE) 0 else abs(seed)
-        val bpm = 92 + (absSeed % 44) // 92..135 BPM realistic pop/club range
-        val camelotNum = 1 + ((absSeed / 7) % 12)
-        val camelotMode = if ((absSeed / 19) % 2 == 0) "A" else "B"
-        val energy = 0.45f + ((absSeed % 50) / 100f)
-        return DeckHarmonicMeta(bpm = bpm, camelot = "$camelotNum$camelotMode", energy = energy)
+        val profile: TrackProfile = HushMusicIntelligence.profileFor(song)
+        return DeckHarmonicMeta(
+            bpm = profile.bpm,
+            camelot = profile.camelot,
+            energy = profile.energy,
+            mood = profile.mood.label,
+            sourceLabel = profile.sourceLabel,
+            beatConfidence = profile.beatConfidence,
+        )
     }
 
+    /** Offline MERT-embedding + Camelot harmonic similarity ranker for Deck B / Smart Next. */
+    fun bestMatchForDeckA(deckASong: Song?, pool: List<Song>, vibeHint: String? = null): SimilarityMatch? {
+        val seed = deckASong ?: return null
+        return HushMusicIntelligence.rankCompatibleTracks(seed, pool, vibeHint = vibeHint, limit = 1).firstOrNull()
+    }
+
+    /** Phrase-locked offline AutoMix plan driving native Signalsmith Stretch, Biquad EQ & Oboe engine. */
+    fun planSmartAutoMix(deckASong: Song, deckBSong: Song): AutoMixPlan =
+        HushMusicIntelligence.planAutoMix(deckASong, deckBSong)
+
     fun syncDeckBToDeckABpm(deckASong: Song?, deckBSong: Song?, deckASpeed: Float) {
-        val metaA = harmonicMetaFor(deckASong)
-        val metaB = harmonicMetaFor(deckBSong)
-        val effectiveBpmA = metaA.bpm * deckASpeed.coerceIn(0.5f, 1.5f)
-        val targetRatio = (effectiveBpmA / metaB.bpm.coerceAtLeast(1)).coerceIn(0.72f, 1.38f)
-        setDeckBSpeed(targetRatio)
+        val profileA = HushMusicIntelligence.profileFor(deckASong)
+        val profileB = HushMusicIntelligence.profileFor(deckBSong)
+        val effectiveBpmA = profileA.exactBpm * deckASpeed.coerceIn(0.5f, 1.5f)
+        val raw = effectiveBpmA / profileB.exactBpm.coerceAtLeast(1.0)
+        // Prefer octave/half-time lock if natural stretch exceeds +/- 22%.
+        val aligned = listOf(raw, raw * 2.0, raw * 0.5).minByOrNull { abs(it - 1.0) } ?: raw
+        setDeckBSpeed(aligned.toFloat().coerceIn(0.72f, 1.38f))
     }
 
     internal fun updatePrimaryProgress(playing: Boolean, positionMs: Long, durationMs: Long) {
