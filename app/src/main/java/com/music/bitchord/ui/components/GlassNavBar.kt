@@ -123,9 +123,9 @@ fun GlassNavBar(
     val navBarTransparency by AppSettings.m3eNavBarTransparency.collectAsStateWithLifecycle()
     val showLabels by AppSettings.m3eNavBarShowLabels.collectAsStateWithLifecycle()
 
-    // Cached shape & layout tokens so liquidGlass shader lambdas are never reallocated on scroll frames.
+    // Cached CornerBasedShape & layout tokens so liquidGlass shader lambdas are never reallocated on scroll frames.
     val pillShape = remember(navBarShapeName, navBarCornerRadius) {
-        resolveNavBarShape(navBarShapeName, navBarCornerRadius)
+        resolveLiquidGlassNavBarShape(navBarShapeName, navBarCornerRadius)
     }
     val outerGutter = resolveNavBarHorizontalGutter(navBarWidth)
     val bottomLift = resolveNavBarBottomLift(navBarPadding)

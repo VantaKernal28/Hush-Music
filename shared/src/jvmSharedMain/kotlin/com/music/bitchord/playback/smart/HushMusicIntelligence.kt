@@ -283,7 +283,7 @@ object HushMusicIntelligence {
         }
     }
 
-    internal fun meanRatio(
+    fun meanRatio(
         band: List<EnergySample>,
         total: List<EnergySample>,
         fallback: Double,

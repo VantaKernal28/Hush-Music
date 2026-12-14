@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -185,10 +186,18 @@ internal const val STRETCH = 0.16f
  */
 internal const val SQUASH = 0.5f
 
-/** Shared Menu Bar & Tabs shape resolver honored by both M3 and Liquid Glass bars. */
+/** Shared Menu Bar & Tabs shape resolver honored by M3 bars and non-glass containers. */
 internal fun resolveNavBarShape(shapeName: String, cornerRadiusDp: Int): Shape = when (shapeName) {
     "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
     "Squircle Dock" -> SquircleShape(cornerRadiusDp.dp)
+    "Elevated Capsule", "Expressive Clover-Edge" -> RoundedCornerShape(cornerRadiusDp.coerceAtLeast(16).dp)
+    else -> RoundedCornerShape(cornerRadiusDp.dp)
+}
+
+/** [CornerBasedShape] variant required by Liquid Glass lens shaders (`ContinuousCornerShape` squircle). */
+internal fun resolveLiquidGlassNavBarShape(shapeName: String, cornerRadiusDp: Int): CornerBasedShape = when (shapeName) {
+    "Pill", "Rounded Stadium" -> RoundedCornerShape(percent = 50)
+    "Squircle Dock" -> ContinuousCornerShape(cornerRadiusDp.dp)
     "Elevated Capsule", "Expressive Clover-Edge" -> RoundedCornerShape(cornerRadiusDp.coerceAtLeast(16).dp)
     else -> RoundedCornerShape(cornerRadiusDp.dp)
 }
@@ -222,7 +231,7 @@ fun FloatingBottomBar(
     val showLabels by AppSettings.m3eNavBarShowLabels.collectAsStateWithLifecycle()
 
     val pillShape = remember(navBarShapeName, navBarCornerRadius) {
-        resolveNavBarShape(navBarShapeName, navBarCornerRadius)
+        resolveLiquidGlassNavBarShape(navBarShapeName, navBarCornerRadius)
     }
     val outerGutter = resolveNavBarHorizontalGutter(navBarWidth)
     val bottomLift = resolveNavBarBottomLift(navBarPadding)
