@@ -85,10 +85,6 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        ndk {
-            abiFilters.clear()
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-        }
         resourceConfigurations += listOf(
             "en", "de", "es", "fr", "he", "iw", "hi", "id", "in",
             "it", "ja", "ko", "pl", "pt", "ru", "th", "tr", "vi",
