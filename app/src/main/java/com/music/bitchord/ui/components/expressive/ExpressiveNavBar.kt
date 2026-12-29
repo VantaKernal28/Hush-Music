@@ -167,19 +167,14 @@ fun ExpressiveNavBar(
                             val tabIdx = tab.resolvedIndex(index)
                             val isSelected = tabIdx == selectedIndex
                             val interactionSource = remember { MutableInteractionSource() }
-                            val isPressed by interactionSource.collectIsPressedAsState()
-                            val tabScale by animateFloatAsState(
-                                targetValue = if (!reduceAnimation && isPressed) 0.90f else 1.0f,
-                                animationSpec = scaleSpec,
-                                label = "coreTabScale_$tabIdx",
-                            )
 
                             Box(
                                 modifier = Modifier
-                                    .graphicsLayer {
-                                        scaleX = tabScale
-                                        scaleY = tabScale
-                                    }
+                                    .expressiveSquish(
+                                        interactionSource = interactionSource,
+                                        pressScale = 0.92f,
+                                        overshootScale = 1.05f,
+                                    )
                                     .clip(pillShape)
                                     .then(
                                         if (isSelected) {
@@ -260,21 +255,16 @@ fun ExpressiveNavBar(
                     val searchIdx = searchTab.resolvedIndex(3)
                     val isSearchSelected = selectedIndex == searchIdx
                     val searchInteraction = remember { MutableInteractionSource() }
-                    val isSearchPressed by searchInteraction.collectIsPressedAsState()
-                    val searchScale by animateFloatAsState(
-                        targetValue = if (!reduceAnimation && isSearchPressed) 0.90f else 1.0f,
-                        animationSpec = scaleSpec,
-                        label = "searchTabScale",
-                    )
 
                     val searchShape = if (navBarCornerRadius >= 26) circleShape else currentShape
                     Box(
                         modifier = Modifier
                             .size(navBarHeight.dp)
-                            .graphicsLayer {
-                                scaleX = searchScale
-                                scaleY = searchScale
-                            }
+                            .expressiveSquish(
+                                interactionSource = searchInteraction,
+                                pressScale = 0.92f,
+                                overshootScale = 1.05f,
+                            )
                             .clip(searchShape)
                             .then(
                                 if (isSearchSelected) {

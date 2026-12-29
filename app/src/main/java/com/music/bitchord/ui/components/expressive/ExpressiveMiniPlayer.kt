@@ -71,6 +71,9 @@ import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.player.AndroidMusicVideo
 import com.music.bitchord.ui.player.PlayerDock
+import com.music.bitchord.ui.player.PlayerSharedKeys
+import com.music.bitchord.ui.player.hushSharedBounds
+import com.music.bitchord.ui.player.hushSharedElement
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -175,6 +178,7 @@ fun ExpressiveMiniPlayer(
                 onBlocked = onBlockedControl,
             )
             .clip(shape)
+            .hushSharedBounds(PlayerSharedKeys.CONTAINER)
             .then(
                 if (materialUi) {
                     if (frostedGlass) {
@@ -256,6 +260,7 @@ fun ExpressiveMiniPlayer(
             Box(
                 modifier = Modifier
                     .size(width = artWidth, height = 46.dp)
+                    .hushSharedElement(PlayerSharedKeys.ARTWORK)
                     .graphicsLayer {
                         scaleX = artworkScale
                         scaleY = artworkScale
@@ -286,7 +291,9 @@ fun ExpressiveMiniPlayer(
 
             // Metadata: Bold Title and Artist
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .hushSharedElement(PlayerSharedKeys.TITLE),
             ) {
                 ExplicitSongTitle(
                     song = song,
@@ -334,6 +341,7 @@ fun ExpressiveMiniPlayer(
                 Box(
                     modifier = Modifier
                         .size(46.dp)
+                        .hushSharedElement(PlayerSharedKeys.PLAY_BUTTON)
                         .graphicsLayer {
                             scaleX = playButtonScale
                             scaleY = playButtonScale

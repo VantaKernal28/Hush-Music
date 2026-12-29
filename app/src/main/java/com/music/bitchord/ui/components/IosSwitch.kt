@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -84,12 +85,12 @@ fun IosSwitch(
     val pressed by interaction.collectIsPressedAsState()
     val position by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 700f),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "iosSwitchThumb",
     )
     val stretch by animateFloatAsState(
-        targetValue = if (pressed) 1.18f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
+        targetValue = if (pressed) 1.22f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "iosSwitchStretch",
     )
     val track by animateColorAsState(

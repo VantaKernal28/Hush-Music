@@ -244,8 +244,8 @@ private fun MoodGenreCard(
         modifier = modifier
             .aspectRatio(MOOD_CARD_ASPECT)
             .clip(MOOD_CARD_SHAPE)
-            .border(0.75.dp, chrome.rimBrush, MOOD_CARD_SHAPE)
-            .clickable(onClick = onClick),
+            .border(0.85.dp, chrome.rimBrush, MOOD_CARD_SHAPE)
+            .expressiveClickable(onClick = onClick),
     ) {
         MoodGenreSleeve(
             item = item,

@@ -102,9 +102,12 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.vectorResource
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.music.bitchord.ui.components.expressive.expressiveSquish
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -498,14 +501,21 @@ internal fun TransportRow(
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
     if (materialUi) {
+        val haptic = LocalHapticFeedback.current
         val qsCorner by animateDpAsState(
-            targetValue = if (isPlaying) 26.dp else 36.dp,
-            animationSpec = if (reduceAnimation) snap() else spring<Dp>(dampingRatio = 0.60f, stiffness = 420f),
+            targetValue = if (isPlaying) 36.dp else 18.dp,
+            animationSpec = if (reduceAnimation) snap() else spring<Dp>(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
             label = "qsCorner",
         )
         val qsScale by animateFloatAsState(
-            targetValue = if (reduceAnimation || isPlaying) 1.0f else 0.94f,
-            animationSpec = if (reduceAnimation) snap() else spring(dampingRatio = 0.50f, stiffness = 450f),
+            targetValue = if (reduceAnimation || isPlaying) 1.0f else 0.96f,
+            animationSpec = if (reduceAnimation) snap() else spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
             label = "qsScale",
         )
         val qsShape = RoundedCornerShape(qsCorner)
@@ -519,6 +529,10 @@ internal fun TransportRow(
         val sideInk = if (useLightInk) Color.White else MaterialTheme.colorScheme.onSurface
         val primaryPlayColor = MaterialTheme.colorScheme.primary
 
+        val prevInteraction = remember { MutableInteractionSource() }
+        val playInteraction = remember { MutableInteractionSource() }
+        val nextInteraction = remember { MutableInteractionSource() }
+
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -528,9 +542,18 @@ internal fun TransportRow(
             Box(
                 modifier = Modifier
                     .size(width = 76.dp, height = 66.dp)
+                    .expressiveSquish(prevInteraction, pressScale = 0.92f, overshootScale = 1.05f)
                     .clip(qsPillShape)
                     .background(sideContainerColor)
-                    .clickable(enabled = previousEnabled, onClick = onPrevious),
+                    .clickable(
+                        interactionSource = prevInteraction,
+                        indication = null,
+                        enabled = previousEnabled,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onPrevious()
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -541,17 +564,26 @@ internal fun TransportRow(
                 )
             }
 
-            // Center Pixel QS Animated Play/Pause button
+            // Center Expressive Morphing Squircle <-> Pill Play/Pause button
             Box(
                 modifier = Modifier
                     .size(width = 104.dp, height = 70.dp)
+                    .hushSharedElement(PlayerSharedKeys.PLAY_BUTTON)
+                    .expressiveSquish(playInteraction, pressScale = 0.92f, overshootScale = 1.05f)
                     .graphicsLayer {
                         scaleX = qsScale
                         scaleY = qsScale
                     }
                     .clip(qsShape)
                     .background(primaryPlayColor)
-                    .clickable(onClick = onPlayPause),
+                    .clickable(
+                        interactionSource = playInteraction,
+                        indication = null,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onPlayPause()
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (isLoading) {
@@ -574,9 +606,18 @@ internal fun TransportRow(
             Box(
                 modifier = Modifier
                     .size(width = 76.dp, height = 66.dp)
+                    .expressiveSquish(nextInteraction, pressScale = 0.92f, overshootScale = 1.05f)
                     .clip(qsPillShape)
                     .background(sideContainerColor)
-                    .clickable(enabled = nextEnabled, onClick = onNext),
+                    .clickable(
+                        interactionSource = nextInteraction,
+                        indication = null,
+                        enabled = nextEnabled,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onNext()
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -627,6 +668,14 @@ internal fun TransportRow(
                 )
             }
         } else {
+            val glassPlayCorner by animateDpAsState(
+                targetValue = if (isPlaying) playTouchHeight / 2f else 22.dp,
+                animationSpec = if (reduceAnimation) snap() else spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                label = "glassPlayCorner",
+            )
             TransportGlyph(
                 icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
                 contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
@@ -635,6 +684,9 @@ internal fun TransportRow(
                 touchHeight = playTouchHeight,
                 onClick = onPlayPause,
                 haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
+                buttonShape = RoundedCornerShape(glassPlayCorner),
+                buttonBackground = Color.White.copy(alpha = if (isPlaying) 0.14f else 0.22f),
+                modifier = Modifier.hushSharedElement(PlayerSharedKeys.PLAY_BUTTON),
             )
         }
         TransportGlyph(
@@ -1129,24 +1181,20 @@ private fun TransportGlyph(
     buttonShape: androidx.compose.ui.graphics.Shape? = null,
     buttonBackground: Color? = null,
     iconTint: Color? = null,
+    modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
-    val expressiveUi by PlayerSettings.expressiveUiEnabled.collectAsStateWithLifecycle()
+    val hapticFeedback = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (expressiveUi && isPressed) 0.88f else 1f,
-        animationSpec = com.music.bitchord.ui.components.expressive.ExpressiveMotion.TactilePressSpring,
-        label = "transportPressScale",
-    )
     // Faded rather than hidden: the row keeps its shape at the ends of a queue.
     val alpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.3f,
         label = "transportAlpha",
     )
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(width = touchWidth, height = touchHeight)
+            .expressiveSquish(interactionSource, pressScale = 0.92f, overshootScale = 1.05f)
             .then(
                 if (buttonShape != null && buttonBackground != null) {
                     Modifier
@@ -1159,6 +1207,7 @@ private fun TransportGlyph(
                 indication = null,
                 enabled = enabled,
             ) {
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 haptics.play(haptic)
                 onClick()
             },
@@ -1171,8 +1220,7 @@ private fun TransportGlyph(
             modifier = Modifier
                 .size(size)
                 .graphicsLayer {
-                    scaleX = pressScale
-                    scaleY = pressScale * heightScale
+                    scaleY = heightScale
                 },
         )
     }

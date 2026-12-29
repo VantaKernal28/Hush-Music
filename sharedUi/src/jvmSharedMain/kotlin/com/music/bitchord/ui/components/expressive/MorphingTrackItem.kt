@@ -128,13 +128,13 @@ fun MorphingTrackItem(
             isPressed -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
             else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.12f)
         },
-        animationSpec = tween(durationMillis = 280),
+        animationSpec = ExpressiveMotion.defaultEffects(),
         label = "containerColor",
     )
 
     val borderColor by animateColorAsState(
         targetValue = if (isCurrent) activeTint.copy(alpha = 0.38f) else Color.Transparent,
-        animationSpec = tween(durationMillis = 280),
+        animationSpec = ExpressiveMotion.defaultEffects(),
         label = "borderColor",
     )
 

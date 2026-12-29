@@ -404,7 +404,7 @@ private fun LiquidGlassLivePreview(
                         .clip(RoundedCornerShape(14.dp))
                         .background(
                             Brush.radialGradient(
-                                listOf(Color(0xFFFF5E5B), Color(0xFF8B5CF6)),
+                                listOf(Color(0xFFFF6E40), Color(0xFFFFAB91), Color(0xFFE53935)),
                             ),
                         ),
                 )

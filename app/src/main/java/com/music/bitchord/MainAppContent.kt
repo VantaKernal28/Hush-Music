@@ -3,6 +3,7 @@ package com.music.bitchord
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -63,6 +64,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.music.bitchord.ui.player.LocalHushAnimatedVisibilityScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -1712,29 +1714,46 @@ private fun BoxScope.MainBottomChrome(
     }
 
     val resolvedMode = UiStyleMode.resolve(chrome.materialUiMode)
-    AnimatedContent(
-        targetState = resolvedMode,
-        transitionSpec = {
-            (fadeIn(tween(340)) + scaleIn(
-                initialScale = 0.94f,
-                animationSpec = spring(dampingRatio = 0.80f, stiffness = 340f),
-            )) togetherWith
-                (fadeOut(tween(240)) + scaleOut(targetScale = 1.03f))
-        },
+    val playerExpanded = overlays.showNowPlaying && player.song != null
+    AnimatedVisibility(
+        visible = !playerExpanded,
+        enter = fadeIn(spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)),
+        exit = fadeOut(spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMedium)),
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .widthIn(max = FLOATING_BAR_MAX_WIDTH)
             .fillMaxWidth()
             .spotlightAnchor(SpotlightAnchorIds.BOTTOM_BAR),
-        label = "bottomBarModeTransition",
-    ) { mode ->
-        val controller = playback.controller
-        val onExpand: () -> Unit = if (playerDock.reducePlayerMotion) {
-            { overlays.showNowPlaying = true }
-        } else {
-            playerDock.playerSheetMotion::open
-        }
-        val pull = playerDock.playerSheetMotion.takeIf { !playerDock.reducePlayerMotion }
+    ) {
+        CompositionLocalProvider(LocalHushAnimatedVisibilityScope provides this@AnimatedVisibility) {
+            AnimatedContent(
+                targetState = resolvedMode,
+                transitionSpec = {
+                    (fadeIn(spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)) + scaleIn(
+                        initialScale = 0.94f,
+                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 340f),
+                    )) togetherWith
+                        (fadeOut(spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMedium)) + scaleOut(targetScale = 1.03f))
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = "bottomBarModeTransition",
+            ) { mode ->
+                val controller = playback.controller
+                val onExpand: () -> Unit = { overlays.showNowPlaying = true }
+                val pull: com.music.bitchord.ui.components.MiniPlayerPull? = remember(overlays) {
+                    object : com.music.bitchord.ui.components.MiniPlayerPull {
+                        private var dragged = 0f
+                        override fun drag(delta: Float) {
+                            dragged += delta
+                        }
+                        override fun release(velocity: Float) {
+                            if (dragged < -80f || velocity < -600f) {
+                                overlays.showNowPlaying = true
+                            }
+                            dragged = 0f
+                        }
+                    }
+                }
         when (mode) {
             UiStyleMode.MATERIAL_EXPRESSIVE -> Column(
                 modifier = Modifier
@@ -1837,4 +1856,6 @@ private fun BoxScope.MainBottomChrome(
             }
         }
     }
+}
+}
 }

@@ -1,8 +1,10 @@
 package com.music.bitchord.ui.components.expressive
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,8 +42,8 @@ import com.music.bitchord.ui.player.PlayerSettings
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.expressiveClickable(
     enabled: Boolean = true,
-    pressScale: Float = 0.93f,
-    overshootScale: Float = 1.03f,
+    pressScale: Float = 0.92f,
+    overshootScale: Float = 1.05f,
     unpressedCorner: Dp? = null,
     pressedCorner: Dp? = null,
     interactionSource: MutableInteractionSource? = null,
@@ -109,30 +111,54 @@ fun Modifier.expressiveClickable(
 }
 
 /**
- * Lightweight tactile squish modifier for icons, FABs, and playback transport buttons.
+ * Lightweight tactile squish + 1.05x spring overshoot + haptic feedback for playback buttons,
+ * source switcher pills, and nav tabs.
  */
 fun Modifier.expressiveSquish(
     isPressed: Boolean,
-    pressScale: Float = 0.91f,
+    pressScale: Float = 0.92f,
+    overshootScale: Float = 1.05f,
 ): Modifier = composed {
+    val haptic = LocalHapticFeedback.current
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && !reduceAnimation) pressScale else 1f,
-        animationSpec = if (isPressed) ExpressiveMotion.TactilePressSpring else ExpressiveMotion.BouncyOvershootSpring,
-        label = "expressiveSquish",
-    )
+    val scaleAnim = remember { Animatable(1f) }
+    LaunchedEffect(isPressed, reduceAnimation) {
+        if (reduceAnimation) {
+            scaleAnim.snapTo(1f)
+            return@LaunchedEffect
+        }
+        if (isPressed) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            scaleAnim.animateTo(
+                targetValue = pressScale,
+                animationSpec = ExpressiveMotion.TactilePressSpring,
+            )
+        } else if (scaleAnim.value < 0.99f) {
+            scaleAnim.animateTo(
+                targetValue = overshootScale,
+                animationSpec = ExpressiveMotion.BouncyOvershootSpring,
+            )
+            scaleAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = ExpressiveMotion.SpatialSpring,
+            )
+        } else {
+            scaleAnim.snapTo(1f)
+        }
+    }
     this.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        scaleX = scaleAnim.value
+        scaleY = scaleAnim.value
     }
 }
 
 fun Modifier.expressiveSquish(
     interactionSource: MutableInteractionSource,
-    pressScale: Float = 0.91f,
+    pressScale: Float = 0.92f,
+    overshootScale: Float = 1.05f,
 ): Modifier = composed {
     val isPressed by interactionSource.collectIsPressedAsState()
-    expressiveSquish(isPressed = isPressed, pressScale = pressScale)
+    expressiveSquish(isPressed = isPressed, pressScale = pressScale, overshootScale = overshootScale)
 }
 
 /**
@@ -159,3 +185,39 @@ fun Modifier.expressiveTonalCard(
     .clip(RoundedCornerShape(cornerRadius))
     .background(containerColor)
     .border(1.dp, borderColor, RoundedCornerShape(cornerRadius))
+
+/**
+ * Staggered spring list-item entrance animation for Library rows, shelves, and search hits.
+ */
+fun Modifier.staggeredEntrance(index: Int): Modifier = composed {
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val alphaAnim = remember { Animatable(if (reduceAnimation) 1f else 0f) }
+    val slideAnim = remember { Animatable(if (reduceAnimation) 0f else 20f) }
+
+    LaunchedEffect(index, reduceAnimation) {
+        if (reduceAnimation) {
+            alphaAnim.snapTo(1f)
+            slideAnim.snapTo(0f)
+            return@LaunchedEffect
+        }
+        if (alphaAnim.value >= 0.99f) return@LaunchedEffect
+        kotlinx.coroutines.delay((index.coerceIn(0, 8) * 22).toLong())
+        alphaAnim.animateTo(1f, ExpressiveMotion.DefaultEffectsFloat)
+    }
+    LaunchedEffect(index, reduceAnimation) {
+        if (reduceAnimation || slideAnim.value <= 0.5f) return@LaunchedEffect
+        kotlinx.coroutines.delay((index.coerceIn(0, 8) * 22).toLong())
+        slideAnim.animateTo(
+            0f,
+            spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        )
+    }
+
+    this.graphicsLayer {
+        alpha = alphaAnim.value
+        translationY = slideAnim.value
+    }
+}

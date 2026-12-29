@@ -21,9 +21,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
+import com.music.bitchord.ui.theme.LiquidGlassRimBottomDark
+import com.music.bitchord.ui.theme.LiquidGlassRimBottomLight
+import com.music.bitchord.ui.theme.LiquidGlassSpecularMidDark
+import com.music.bitchord.ui.theme.LiquidGlassSpecularMidLight
+import com.music.bitchord.ui.theme.LiquidGlassSpecularTopDark
+import com.music.bitchord.ui.theme.LiquidGlassSpecularTopLight
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -264,20 +272,19 @@ fun Modifier.liquidGlassSurface(
     )
 
     val sheen = Brush.linearGradient(
-        0f to Color.White.copy(alpha = if (dark) 0.12f else 0.45f),
-        0.45f to Color.Transparent,
+        0f to Color.White.copy(alpha = if (dark) 0.14f else 0.50f),
+        0.42f to Color.Transparent,
         1f to Color.Transparent,
     )
 
     val rim = Brush.verticalGradient(
-        colors = if (dark) {
-            listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))
-        } else {
-            listOf(Color.White.copy(alpha = 0.88f), Color.Black.copy(alpha = 0.07f))
-        },
+        0f to if (dark) LiquidGlassSpecularTopDark else LiquidGlassSpecularTopLight,
+        0.22f to if (dark) LiquidGlassSpecularMidDark else LiquidGlassSpecularMidLight,
+        1f to if (dark) LiquidGlassRimBottomDark else LiquidGlassRimBottomLight,
     )
 
     return this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .clip(shape)
         .then(if (base.isSpecified) Modifier.background(base) else Modifier)
         .background(fill)
@@ -286,8 +293,8 @@ fun Modifier.liquidGlassSurface(
                 Modifier.background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            tint.copy(alpha = if (dark) 0.14f else 0.12f),
-                            tint.copy(alpha = 0.02f),
+                            tint.copy(alpha = if (dark) 0.16f else 0.14f),
+                            tint.copy(alpha = 0.03f),
                         ),
                     ),
                 )
@@ -296,7 +303,7 @@ fun Modifier.liquidGlassSurface(
             },
         )
         .background(sheen)
-        .border(width = 0.85.dp, brush = rim, shape = shape)
+        .border(width = 1.dp, brush = rim, shape = shape)
 }
 
 /**

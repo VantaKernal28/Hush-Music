@@ -7,6 +7,11 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.music.bitchord.ui.components.ArtworkAmbientBackdrop
+import com.music.bitchord.ui.components.expressive.expressiveSquish
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -495,6 +500,14 @@ fun RhythmPlayerContent(
                     ),
             )
         } else if (liveSongGradientEnabled && !song.thumbnailUrl.isNullOrBlank()) {
+            ArtworkAmbientBackdrop(
+                primaryColor = paletteVibrant,
+                secondaryColor = paletteDominant,
+                washColor = gradientBottom,
+                isDark = isDark,
+                isPlaying = isPlaying && !reduceAnimation,
+                modifier = Modifier.fillMaxSize(),
+            )
             // Use the 128px CPU-preblurred cached bitmap so frame animations never pay for a live 72dp RenderEffect blur.
             val blurredBg = rememberFullArtworkBlurImage(imageUrl = song.thumbnailUrl)
             if (blurredBg != null) {
@@ -1132,16 +1145,50 @@ fun RhythmPlayerContent(
                                     .clickable { showInlineLyrics = true },
                             )
                         } else {
-                            // M3 Expressive Flower / Sculpted poster stage with track transition & gentle kinetic spin
+                            // M3 Expressive Flower / Sculpted poster stage with 3D pointer tilt & shared-element transition
                             val displayArtSize = (this@BoxWithConstraints.maxWidth * 0.84f).coerceIn(248.dp, if (isCompactHeight) 270.dp else 320.dp)
+                            var artTiltX by remember { mutableFloatStateOf(0f) }
+                            var artTiltY by remember { mutableFloatStateOf(0f) }
+                            val animTiltX by animateFloatAsState(
+                                targetValue = artTiltX,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+                                label = "rhythmTiltX",
+                            )
+                            val animTiltY by animateFloatAsState(
+                                targetValue = artTiltY,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+                                label = "rhythmTiltY",
+                            )
                             Box(
                                 modifier = Modifier
                                     .size(displayArtSize)
+                                    .hushSharedElement(PlayerSharedKeys.ARTWORK)
+                                    .pointerInput(song.videoId, reduceAnimation) {
+                                        if (reduceAnimation) return@pointerInput
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                val active = event.changes.firstOrNull { it.pressed }
+                                                if (active != null && size.width > 0 && size.height > 0) {
+                                                    val nx = ((active.position.x / size.width) - 0.5f) * 2f
+                                                    val ny = ((active.position.y / size.height) - 0.5f) * 2f
+                                                    artTiltY = (nx * 6.5f).coerceIn(-7f, 7f)
+                                                    artTiltX = (-ny * 6.5f).coerceIn(-7f, 7f)
+                                                } else if (artTiltX != 0f || artTiltY != 0f) {
+                                                    artTiltX = 0f
+                                                    artTiltY = 0f
+                                                }
+                                            }
+                                        }
+                                    }
                                     .graphicsLayer {
                                         val s = effectiveArtScale * pauseShrinkScale
                                         scaleX = s
                                         scaleY = s
                                         translationX = animatedArtDragX
+                                        rotationX = animTiltX
+                                        rotationY = animTiltY
+                                        cameraDistance = 14f * density
                                     }
                                     .drawBehind {
                                         drawCircle(
@@ -1211,6 +1258,7 @@ fun RhythmPlayerContent(
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .padding(horizontal = 16.dp)
+                                .hushSharedElement(PlayerSharedKeys.TITLE)
                                 .basicMarquee(iterations = Int.MAX_VALUE),
                         )
                         Spacer(Modifier.height(3.dp))
@@ -1477,13 +1525,14 @@ fun RhythmPlayerContent(
                     val nextWeight by animateFloatAsState(if (nextPressed) 1.45f else 1.0f, pressSpring, label = "nextWeight")
 
                     val playCorner by animateDpAsState(
-                        targetValue = if (isPlaying) 20.dp else 36.dp,
+                        targetValue = if (isPlaying) 36.dp else 18.dp,
                         animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
                         label = "rhythmPlayCorner",
                     )
                     val transportHeight = if (isCompactHeight) 56.dp else 64.dp
                     val tonalBtnBg = MaterialTheme.colorScheme.surfaceContainerHigh
                     val tonalBtnFg = MaterialTheme.colorScheme.onSurface
+                    val rhythmHaptic = LocalHapticFeedback.current
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1494,9 +1543,13 @@ fun RhythmPlayerContent(
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
+                                .expressiveSquish(remember { MutableInteractionSource() }, pressScale = 0.92f, overshootScale = 1.05f)
                                 .clip(CircleShape)
                                 .background(if (shuffleEnabled) MaterialTheme.colorScheme.primaryContainer else tonalBtnBg)
-                                .clickable(onClick = onToggleShuffle),
+                                .clickable {
+                                    rhythmHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onToggleShuffle()
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -1512,9 +1565,13 @@ fun RhythmPlayerContent(
                             modifier = Modifier
                                 .weight(prevWeight)
                                 .height(transportHeight)
+                                .expressiveSquish(prevSource, pressScale = 0.92f, overshootScale = 1.05f)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(tonalBtnBg)
-                                .clickable(interactionSource = prevSource, indication = null, onClick = onPrevious),
+                                .clickable(interactionSource = prevSource, indication = null) {
+                                    rhythmHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onPrevious()
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -1525,14 +1582,19 @@ fun RhythmPlayerContent(
                             )
                         }
 
-                        // Expressive Shape-Morphing Play / Pause
+                        // Expressive Shape-Morphing Play / Pause (Squircle paused <-> Pill playing)
                         Box(
                             modifier = Modifier
                                 .weight(playWeight)
                                 .height(transportHeight)
+                                .hushSharedElement(PlayerSharedKeys.PLAY_BUTTON)
+                                .expressiveSquish(playSource, pressScale = 0.92f, overshootScale = 1.05f)
                                 .clip(RoundedCornerShape(playCorner))
                                 .background(primaryAccent)
-                                .clickable(interactionSource = playSource, indication = null, onClick = onPlayPause),
+                                .clickable(interactionSource = playSource, indication = null) {
+                                    rhythmHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onPlayPause()
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -1548,9 +1610,13 @@ fun RhythmPlayerContent(
                             modifier = Modifier
                                 .weight(nextWeight)
                                 .height(transportHeight)
+                                .expressiveSquish(nextSource, pressScale = 0.92f, overshootScale = 1.05f)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(tonalBtnBg)
-                                .clickable(interactionSource = nextSource, indication = null, onClick = onNext),
+                                .clickable(interactionSource = nextSource, indication = null) {
+                                    rhythmHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onNext()
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(

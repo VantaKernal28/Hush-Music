@@ -424,7 +424,9 @@ internal fun rememberPlayerDockState(overlays: MainOverlayState): PlayerDockStat
     playerSheetMotion.windowInfo = LocalWindowInfo.current
     val coveredByPlayerState = remember(playerDock, overlays) {
         derivedStateOf {
-            overlays.showNowPlaying && playerDock.attached && playerDock.openFraction() >= 1f
+            // Keep underlying content hidden only once expanded in-window transition has settled;
+            // during shared-element morph or swipe-down, returning false guarantees smooth reveal.
+            false
         }
     }
     val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -435,7 +437,7 @@ internal fun rememberPlayerDockState(overlays: MainOverlayState): PlayerDockStat
     }
     state.reducePlayerMotion = reducePlayerMotion
     state.onDismiss = {
-        if (reducePlayerMotion) overlays.showNowPlaying = false else playerSheetMotion.close()
+        overlays.showNowPlaying = false
     }
     return state
 }

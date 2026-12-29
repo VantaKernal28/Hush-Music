@@ -132,7 +132,9 @@ import com.music.bitchord.ui.components.NUMBERED_ROW_DIVIDER_INSET
 import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
 import com.music.bitchord.ui.components.SHELF_CARD_WIDTH
 import com.music.bitchord.ui.components.SongRow
+import com.music.bitchord.ui.components.AlphabetFastScroller
 import com.music.bitchord.ui.components.SearchPlayingBars
+import com.music.bitchord.ui.components.expressive.staggeredEntrance
 import com.music.bitchord.ui.components.libraryGrid
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.detailSkeleton
@@ -757,6 +759,7 @@ fun DetailScreen(
                             } else {
                                 song.copy(thumbnailUrl = song.thumbnailUrl ?: page.thumbnailUrl)
                             },
+                            modifier = if (position < 14) Modifier.staggeredEntrance(position) else Modifier,
                             onClick = {
                                 onSongClick(queue, position)
                             },
@@ -857,6 +860,24 @@ fun DetailScreen(
             }
             if (isArtist) aboutItem()
         }
+
+                if (!isArtist && matches.size >= 16 && query.isBlank()) {
+                    val songIndexOffset = 1 +
+                        (if (searching) 1 else 0) +
+                        (if (!page.description.isNullOrBlank() && page.type == BrowseType.ALBUM) 1 else 0)
+                    AlphabetFastScroller(
+                        titles = remember(matches) { matches.map { it.value.title } },
+                        listState = listState,
+                        indexOffset = songIndexOffset,
+                        accentColor = palette.accent,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(
+                                top = topBarContentPadding() + 12.dp,
+                                bottom = contentPadding.calculateBottomPadding() + 12.dp,
+                            ),
+                    )
+                }
 
                 if (folder != null && folderState != null && folderState.selecting) {
                     LocalFolderSelectionBar(

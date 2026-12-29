@@ -27,7 +27,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import com.music.bitchord.ui.components.expressive.expressiveSquish
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -108,7 +112,10 @@ fun PillSegmentedControl(
             measuredBounds[idx]?.second ?: fallbackWidth
         } ?: 0f
 
-        val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else spring(PILL_DAMPING, Spring.StiffnessMediumLow)
+        val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        )
         val pillStart by animateFloatAsState(targetStart, motion, label = "segmentStart")
         val pillWidth by animateFloatAsState(targetWidth, motion, label = "segmentWidth")
 
@@ -168,13 +175,15 @@ fun PillSegmentedControl(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     options.forEachIndexed { index, label ->
+                        val chipSource = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
                                 .then(if (scrolls) Modifier else Modifier.weight(1f))
+                                .expressiveSquish(chipSource, pressScale = 0.92f, overshootScale = 1.05f)
                                 .onGloballyPositioned { coords ->
                                     measuredBounds[index] = coords.positionInParent().x + inset to coords.size.width.toFloat()
                                 }
-                                .clickable(enabled = enabled, interactionSource = null, indication = null) {
+                                .clickable(enabled = enabled, interactionSource = chipSource, indication = null) {
                                     if (index != selected) {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onSelect(index)

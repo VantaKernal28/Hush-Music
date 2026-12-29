@@ -1517,17 +1517,25 @@ fun SettingsScreen(
                     ThemeMode.entries.forEach { mode ->
                         val isSelected = theme == mode
                         val primary = MaterialTheme.colorScheme.primary
+                        val cardBg by animateColorAsState(
+                            targetValue = if (isSelected) primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                            label = "themeModeBg",
+                        )
+                        val cardBorder by animateColorAsState(
+                            targetValue = if (isSelected) primary else Color.White.copy(alpha = 0.10f),
+                            label = "themeModeBorder",
+                        )
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (isSelected) primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                                .background(cardBg)
                                 .border(
                                     width = if (isSelected) 2.dp else 1.dp,
-                                    color = if (isSelected) primary else Color.White.copy(alpha = 0.08f),
+                                    color = cardBorder,
                                     shape = RoundedCornerShape(16.dp),
                                 )
-                                .clickable { AppSettings.setThemeMode(mode) }
+                                .expressiveClickable { AppSettings.setThemeMode(mode) }
                                 .padding(8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -1619,7 +1627,7 @@ fun SettingsScreen(
                     HushAccents.forEach { swatch ->
                         val selected = swatch.id == currentAccent
                         val swatchColor = if (swatch.isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            dynamicDarkColorScheme(context).primary
+                            com.music.bitchord.ui.theme.LocalDynamicSeedColor.current
                         } else swatch.primary
                         val ringColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
                             Color.White

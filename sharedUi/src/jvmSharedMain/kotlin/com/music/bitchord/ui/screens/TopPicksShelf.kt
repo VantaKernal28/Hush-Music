@@ -923,8 +923,8 @@ private fun TopPickMood.style(): MoodStyle = when (this) {
         gradientColors = listOf(Color(0xFFFFD8E4), Color(0xFFFFC2D6), Color(0xFFFFACC7))
     )
     TopPickMood.AFTER_HOURS -> MoodStyle(
-        Color(0xFF3A1F78), Color(0xFFC9B6FF), 4_500,
-        gradientColors = listOf(Color(0xFF450A0A), Color(0xFF78350F), Color(0xFFB45309), Color(0xFFD97706))
+        Color(0xFF7C2D12), Color(0xFFFFD3A8), 4_500,
+        gradientColors = listOf(Color(0xFF2B120C), Color(0xFF5C2410), Color(0xFFB45309), Color(0xFFD97706))
     )
     TopPickMood.ALONE_TIME -> MoodStyle(
         Color(0xFF2C6E8C), Color(0xFFA9E2F5), 4_000,
@@ -932,7 +932,7 @@ private fun TopPickMood.style(): MoodStyle = when (this) {
     )
     TopPickMood.CHILL -> MoodStyle(
         Color(0xFF138A86), Color(0xFFA6F0E6), 5_000,
-        gradientColors = listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF4C1D95))
+        gradientColors = listOf(Color(0xFF0B1F22), Color(0xFF115E59), Color(0xFF0F766E), Color(0xFF14B8A6))
     )
     TopPickMood.COMMUTING -> MoodStyle(
         Color(0xFF17855F), Color(0xFFA8EFD0), 2_400,
@@ -943,16 +943,16 @@ private fun TopPickMood.style(): MoodStyle = when (this) {
         gradientColors = listOf(Color(0xFF7C2D12), Color(0xFF9A3412), Color(0xFFC2410C), Color(0xFFEA580C))
     )
     TopPickMood.EVENING -> MoodStyle(
-        Color(0xFF2A3A8C), Color(0xFFB8C6FF), 6_000,
-        gradientColors = listOf(Color(0xFF450A0A), Color(0xFF78350F), Color(0xFFB45309), Color(0xFFD97706))
+        Color(0xFF9A3412), Color(0xFFFFD7BA), 6_000,
+        gradientColors = listOf(Color(0xFF26120B), Color(0xFF78350F), Color(0xFFB45309), Color(0xFFD97706))
     )
     TopPickMood.FITNESS -> MoodStyle(
         Color(0xFF8DB014), Color(0xFFEFFFA8), 2_000,
         gradientColors = listOf(Color(0xFF14532D), Color(0xFF166534), Color(0xFF15803D), Color(0xFF65A30D))
     )
     TopPickMood.GAMING -> MoodStyle(
-        Color(0xFF239A2A), Color(0xFFB8FFB0), 6_000,
-        gradientColors = listOf(Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF1E3A8A), Color(0xFF0D9488))
+        Color(0xFF0F766E), Color(0xFFA7F3D0), 6_000,
+        gradientColors = listOf(Color(0xFF0C181C), Color(0xFF134E4A), Color(0xFF0F766E), Color(0xFF0D9488))
     )
     TopPickMood.HOME -> MoodStyle(
         Color(0xFF0E8A6C), Color(0xFFA8F2DB), 4_000,
@@ -975,8 +975,8 @@ private fun TopPickMood.style(): MoodStyle = when (this) {
         gradientColors = listOf(Color(0xFF831843), Color(0xFFBE185D), Color(0xFFE11D48), Color(0xFFFF5722))
     )
     TopPickMood.SLEEP -> MoodStyle(
-        Color(0xFF26266E), Color(0xFFC2C6FF), 4_500,
-        gradientColors = listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF4C1D95))
+        Color(0xFF1E3A5F), Color(0xFFBFDBFE), 4_500,
+        gradientColors = listOf(Color(0xFF0A0F14), Color(0xFF13222F), Color(0xFF1E3A5F), Color(0xFF155E75))
     )
     TopPickMood.SOCIAL -> MoodStyle(
         Color(0xFFE0507A), Color(0xFFFFD0DE), 3_000,

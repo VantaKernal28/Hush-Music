@@ -68,40 +68,43 @@ object ExpressiveMotion {
         stiffness = 380f,
     )
 
-    /** Tactile Press & Micro-Bounces: snappy tactile spring for button down states */
+    /** Tactile Press & Micro-Bounces: snappy calibrated spring (LowBouncy + MediumLow) */
     val TactilePressSpring: SpringSpec<Float> = spring(
         dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMedium,
+        stiffness = Spring.StiffnessMediumLow,
     )
 
     val TactilePressDpSpring: SpringSpec<Dp> = spring(
         dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMedium,
+        stiffness = Spring.StiffnessMediumLow,
     )
 
-    /** Overshoot Spring: used on click release for tactile overshoot bounce (1.03 -> 1.0) */
+    /** Overshoot Spring: used on release bounce (0.92 -> 1.05 -> 1.0) */
     val BouncyOvershootSpring: SpringSpec<Float> = spring(
-        dampingRatio = 0.55f,
-        stiffness = 650f,
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = Spring.StiffnessMediumLow,
     )
 
-    /** Corner Morphing Spring: smooth bouncy transition for corner radius changes */
+    /** Corner Morphing Spring: squircle <-> pill shape transition on playback state */
     val CornerMorphSpring: SpringSpec<Dp> = spring(
-        dampingRatio = Spring.DampingRatioMediumBouncy,
-        stiffness = 500f,
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = Spring.StiffnessMediumLow,
     )
 
     /** Seekbar Wave flattening and expanding spring */
     val WavyAmplitudeSpring: SpringSpec<Float> = spring(
-        dampingRatio = 0.78f,
-        stiffness = 380f,
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = Spring.StiffnessMediumLow,
     )
 
     val WavyAmplitudeDpSpring: SpringSpec<Dp> = spring(
-        dampingRatio = 0.78f,
-        stiffness = 380f,
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = Spring.StiffnessMediumLow,
     )
 
-    /** Fast spring for color transitions */
-    val FastTween = tween<Float>(durationMillis = 240, easing = EmphasizedDecelerateEasing)
+    /** Calibrated Spring for color & container crossfades (never linear tween) */
+    val FastTween = spring<Float>(
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = Spring.StiffnessMediumLow,
+    )
 }

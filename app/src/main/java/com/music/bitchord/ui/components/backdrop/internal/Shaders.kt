@@ -211,3 +211,22 @@ half4 main(float2 coord) {
     float t = step(0.0, d);
     return half4(t, t, t, 1.0) * intensity;
 }"""
+
+@Language("AGSL")
+internal const val AmbientSilkShaderString = """
+uniform float2 resolution;
+uniform float time;
+layout(color) uniform half4 colorPrimary;
+layout(color) uniform half4 colorSecondary;
+layout(color) uniform half4 colorWash;
+
+half4 main(float2 fragCoord) {
+    float2 uv = fragCoord / max(resolution, float2(1.0));
+    float drift = time * 0.22;
+    float2 focalA = float2(0.28 + 0.16 * sin(drift * 1.1), 0.26 + 0.14 * cos(drift * 0.8));
+    float2 focalB = float2(0.74 + 0.15 * cos(drift * 0.9), 0.72 + 0.16 * sin(drift * 1.2));
+    float wA = exp(-dot(uv - focalA, uv - focalA) * 3.1);
+    float wB = exp(-dot(uv - focalB, uv - focalB) * 2.6);
+    half4 mixA = mix(colorWash, colorPrimary, clamp(half(wA * 0.74), 0.0h, 0.85h));
+    return mix(mixA, colorSecondary, clamp(half(wB * 0.56), 0.0h, 0.68h));
+}"""

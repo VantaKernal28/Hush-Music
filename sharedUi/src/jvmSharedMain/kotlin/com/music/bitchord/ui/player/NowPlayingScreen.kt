@@ -152,6 +152,10 @@ import coil3.compose.AsyncImage
 import com.music.bitchord.ui.components.ExplicitBadge
 import com.music.bitchord.ui.components.VideoThumbnails
 import com.music.bitchord.ui.components.menuAnchor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import com.music.bitchord.ui.components.ArtworkAmbientBackdrop
+import com.music.bitchord.ui.theme.rememberTrackAmbientSeed
 import com.music.bitchord.ui.theme.HideStatusBar
 import com.music.bitchord.ui.theme.rememberScreenOrientation
 import com.music.bitchord.ui.theme.StatusBarIcons
@@ -2486,6 +2490,20 @@ fun NowPlayingScreen(
                     )
                 }
                 if (artworkMeshBackdrop) {
+                    rememberTrackAmbientSeed()?.let { ambientSeed ->
+                        if (!spotifyCanvasPresentation && fullArtworkBackdropAlpha < 1f) {
+                            ArtworkAmbientBackdrop(
+                                primaryColor = ambientSeed.accentColor,
+                                secondaryColor = ambientSeed.seedColor,
+                                washColor = ambientSeed.washColor,
+                                isDark = true,
+                                isPlaying = isPlaying,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { alpha = (1f - fullArtworkBackdropAlpha) * 0.65f },
+                            )
+                        }
+                    }
                     // Hung from where the picture stops, so the screen carries on in
                     // the colours the artwork ended in: the banner's bottom edge, or
                     // a portrait clip's or its still's. Left there as the player
@@ -3336,8 +3354,38 @@ fun NowPlayingScreen(
                         // [sleeveRect]. Separate from the slot below, which keeps the
                         // card's place for the stats line and the gestures: a banner
                         // is not where the stats sit, nor where a drag should start.
+                        var sleeveTiltX by remember { mutableFloatStateOf(0f) }
+                        var sleeveTiltY by remember { mutableFloatStateOf(0f) }
+                        val animSleeveTiltX by animateFloatAsState(
+                            targetValue = sleeveTiltX,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+                            label = "sleeveTiltX",
+                        )
+                        val animSleeveTiltY by animateFloatAsState(
+                            targetValue = sleeveTiltY,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+                            label = "sleeveTiltY",
+                        )
                         Box(
                             modifier = Modifier
+                                .hushSharedElement(PlayerSharedKeys.ARTWORK)
+                                .pointerInput(song.videoId) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val active = event.changes.firstOrNull { it.pressed }
+                                            if (active != null && size.width > 0 && size.height > 0 && !heroMode && !lyricsOpen && !queueOpen) {
+                                                val nx = ((active.position.x / size.width) - 0.5f) * 2f
+                                                val ny = ((active.position.y / size.height) - 0.5f) * 2f
+                                                sleeveTiltY = (nx * 6f).coerceIn(-6f, 6f)
+                                                sleeveTiltX = (-ny * 6f).coerceIn(-6f, 6f)
+                                            } else if (sleeveTiltX != 0f || sleeveTiltY != 0f) {
+                                                sleeveTiltX = 0f
+                                                sleeveTiltY = 0f
+                                            }
+                                        }
+                                    }
+                                }
                                 // Measured and placed at layout time rather than in
                                 // composition, so the collapse costs a layout pass and
                                 // not a recomposition per frame. Reports no height and
@@ -3393,6 +3441,11 @@ fun NowPlayingScreen(
                                     scaleX = scale
                                     scaleY = scale
                                     translationX = swipeSettle.value * (1f - p()) * (1f - share) * t
+                                    if (!heroMode && !lyricsOpen && !queueOpen) {
+                                        rotationX = animSleeveTiltX
+                                        rotationY = animSleeveTiltY
+                                        cameraDistance = 14f * this.density
+                                    }
                                 }
                                 // Haze must observe the drawable layer itself, the
                                 // banner included — a source on the surrounding layout
@@ -3867,6 +3920,7 @@ fun NowPlayingScreen(
                             Column(
                                 Modifier
                                     .weight(1f)
+                                    .hushSharedElement(PlayerSharedKeys.TITLE)
                                     // Scaling the already measured type is a draw-only
                                     // operation. Animating fontSize forced both marquee
                                     // texts through shaping and measurement every frame.

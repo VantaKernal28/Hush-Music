@@ -1,0 +1,7 @@
+[versions]
+materialKolor = "2.1.1"
+profileinstaller = "1.4.1"
+
+[libraries]
+material-kolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
+androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }

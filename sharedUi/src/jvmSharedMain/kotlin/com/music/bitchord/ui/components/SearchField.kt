@@ -3,7 +3,11 @@ package com.music.bitchord.ui.components
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -78,10 +82,24 @@ fun SearchField(
                 if (LocalSearchFieldOnSurface.current) {
                     Modifier.fillMaxHeight()
                 } else {
-                    // Fixed height prevents the row from growing when text is entered
+                    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                    val fieldShape = RoundedCornerShape(18.dp)
+                    val rim = Brush.verticalGradient(
+                        if (isDark) {
+                            listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.06f))
+                        } else {
+                            listOf(Color.White.copy(alpha = 0.85f), Color.Black.copy(alpha = 0.08f))
+                        },
+                    )
+                    // Frosted glass pill search bar with subtle specular rim highlight
                     Modifier
-                        .height(46.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp))
+                        .height(48.dp)
+                        .clip(fieldShape)
+                        .background(
+                            if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.76f)
+                            else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                        )
+                        .border(0.85.dp, rim, fieldShape)
                 },
             )
             // Asymmetric: the magnifier is a button now and wants a real touch

@@ -28,8 +28,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -65,6 +67,7 @@ fun WavyProgressSlider(
     thumbWidth: Dp = 14.dp,
     thumbHeight: Dp = 14.dp,
 ) {
+    val haptic = LocalHapticFeedback.current
     var isDragging by remember { mutableStateOf(false) }
 
     // Wave phase animation: runs only when actively playing & not dragging.
@@ -112,6 +115,7 @@ fun WavyProgressSlider(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     isDragging = true
                     onValueChange((down.position.x / size.width).coerceIn(0f, 1f))
 

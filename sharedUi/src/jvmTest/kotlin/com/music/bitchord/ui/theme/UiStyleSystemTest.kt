@@ -38,7 +38,7 @@ class UiStyleSystemTest {
         val songItem = ShelfItem(title = "Track", subtitle = "Artist", browseId = null, videoId = "vid1", thumbnailUrl = null)
         val mixItem = ShelfItem(title = "Mix", subtitle = "Playlist", browseId = "VL123", videoId = null, thumbnailUrl = null)
         val songsShelf = HomeShelf(title = "Quick picks", items = listOf(songItem), layout = ShelfLayout.LIST)
-        val mixesShelf = HomeShelf(title = "Mixed for you", items = listOf(mixItem), layout = ShelfLayout.CAROUSEL)
+        val mixesShelf = HomeShelf(title = "Mixed for you", items = listOf(mixItem), layout = ShelfLayout.CARDS)
 
         val feed = listOf(songsShelf, mixesShelf)
         val categories = feed.availableCategories()

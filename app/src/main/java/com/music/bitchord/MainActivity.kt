@@ -9,6 +9,8 @@ import android.view.View
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalOverscrollFactory
@@ -98,7 +100,10 @@ import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
 import com.music.bitchord.ui.screens.localizedLabel
 import com.music.bitchord.ui.theme.BitChordTheme
+import com.music.bitchord.ui.theme.DynamicThemeSeedStore
 import com.music.bitchord.ui.theme.SystemBarIcons
+import com.music.bitchord.ui.theme.rememberArtworkPalette
+import com.music.bitchord.ui.player.LocalHushSharedTransitionScope
 import com.music.bitchord.ui.utils.rememberIosOverscrollFactory
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -331,52 +336,64 @@ private fun BitChordApp(
     )
 
     val playerSong = rememberResolvedPlayerSong(player.song, overlays)
+    val trackSeedPalette = rememberArtworkPalette(
+        imageUrl = playerSong?.thumbnailUrl,
+        dark = darkTheme,
+        artPx = 128,
+    )
+    LaunchedEffect(playerSong?.videoId, trackSeedPalette) {
+        if (playerSong != null) {
+            DynamicThemeSeedStore.updateTrackSeed(playerSong.thumbnailUrl, trackSeedPalette)
+        } else {
+            DynamicThemeSeedStore.clear()
+        }
+    }
 
-    Box(
-        Modifier
+    @OptIn(ExperimentalSharedTransitionApi::class)
+    SharedTransitionLayout(
+        modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            // Nothing of the page under a portrait player that is fully up:
-            // that player is its own window, opaque from edge to edge, and
-            // this one drawing on behind it — the page, the glass bar and the
-            // blurs that sample it, a now-playing row's bars — is GPU time
-            // taken from the player on every frame for nothing anyone can see.
-            // The same test the player's own dim skips itself on. Composition
-            // and layout carry on, so the page is current the moment the
-            // player starts to come down and this draws again.
-            .drawWithContent {
-                if (!playerDock.coveredByPlayer) drawContent()
-            },
+            .background(MaterialTheme.colorScheme.background),
     ) {
-        MainBackHandlers(nav = nav, feeds = feeds, overlays = overlays, viewModel = viewModel)
-        MainContentShell(
-            windowWidth = windowWidth,
-            artworkMotion = artworkMotion,
-            chrome = chrome,
-            overlays = overlays,
-            nav = nav,
-            feeds = feeds,
-            scroll = scroll,
-            playerDock = playerDock,
-            playback = playback,
-            downloads = downloads,
-            viewModel = viewModel,
-        )
-        PageBackdropEffect(overlays = overlays, chrome = chrome, playerSong = playerSong)
-        NowPlayingSheetHost(
-            playerSong = playerSong,
-            windowWidth = windowWidth,
-            windowHeight = windowHeight,
-            overlays = overlays,
-            chrome = chrome,
-            nav = nav,
-            feeds = feeds,
-            scroll = scroll,
-            playerDock = playerDock,
-            playback = playback,
-            downloads = downloads,
-            viewModel = viewModel,
-        )
+        CompositionLocalProvider(LocalHushSharedTransitionScope provides this) {
+            Box(Modifier.fillMaxSize()) {
+                MainBackHandlers(nav = nav, feeds = feeds, overlays = overlays, viewModel = viewModel)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .drawWithContent {
+                            if (!playerDock.coveredByPlayer) drawContent()
+                        },
+                ) {
+                    MainContentShell(
+                        windowWidth = windowWidth,
+                        artworkMotion = artworkMotion,
+                        chrome = chrome,
+                        overlays = overlays,
+                        nav = nav,
+                        feeds = feeds,
+                        scroll = scroll,
+                        playerDock = playerDock,
+                        playback = playback,
+                        downloads = downloads,
+                        viewModel = viewModel,
+                    )
+                }
+                PageBackdropEffect(overlays = overlays, chrome = chrome, playerSong = playerSong)
+                NowPlayingSheetHost(
+                    playerSong = playerSong,
+                    windowWidth = windowWidth,
+                    windowHeight = windowHeight,
+                    overlays = overlays,
+                    chrome = chrome,
+                    nav = nav,
+                    feeds = feeds,
+                    scroll = scroll,
+                    playerDock = playerDock,
+                    playback = playback,
+                    downloads = downloads,
+                    viewModel = viewModel,
+                )
         ReplayOverlaysHost(overlays = overlays, feeds = feeds)
         TrackContextMenuHost(
             playerSong = playerSong,
@@ -433,6 +450,8 @@ private fun BitChordApp(
             playback = playback,
             viewModel = viewModel,
         )
+            }
+        }
     }
 }
 

@@ -6,6 +6,8 @@ import com.music.bitchord.ui.theme.hushSurfaceCard
 import com.music.bitchord.ui.theme.rememberHushModeChrome
 import com.music.bitchord.ui.theme.rememberHushModeTokens
 import com.music.bitchord.ui.components.expressive.SquircleShape
+import com.music.bitchord.ui.components.expressive.expressiveClickable
+import com.music.bitchord.ui.components.expressive.staggeredEntrance
 
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.DrawableResource
@@ -300,18 +302,19 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
         links.forEachIndexed { index, link ->
             val iconShape = if (uiMode.isMaterial) SquircleShape(14.dp) else RoundedCornerShape(12.dp)
             val badgeColors = when (link.item.browseId) {
-                "local:downloads" -> if (isDark) listOf(Color(0xFF1E3A8A), Color(0xFF3B82F6)) else listOf(Color(0xFFDBEAFE), Color(0xFFBFDBFE))
+                "local:downloads" -> if (isDark) listOf(Color(0xFF0F766E), Color(0xFF2DD4BF)) else listOf(Color(0xFFCCFBF1), Color(0xFF99F6E4))
                 "local:all" -> if (isDark) listOf(Color(0xFF065F46), Color(0xFF10B981)) else listOf(Color(0xFFD1FAE5), Color(0xFFA7F3D0))
-                "local:cache" -> if (isDark) listOf(Color(0xFF581C87), Color(0xFFA855F7)) else listOf(Color(0xFFF3E8FF), Color(0xFFE9D5FF))
-                else -> if (isDark) listOf(Color(0xFF312E81), Color(0xFF6366F1)) else listOf(Color(0xFFE0E7FF), Color(0xFFC7D2FE))
+                "local:cache" -> if (isDark) listOf(Color(0xFFB45309), Color(0xFFF59E0B)) else listOf(Color(0xFFFEF3C7), Color(0xFFFDE68A))
+                else -> if (isDark) listOf(Color(0xFFC2410C), Color(0xFFFF6E40)) else listOf(Color(0xFFFFEDD5), Color(0xFFFED7AA))
             }
             val iconTint = if (isDark) Color.White else Color(0xFF141824)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .staggeredEntrance(index)
                     .heightIn(min = 62.dp)
-                    .clickable { onClick(link.item) }
+                    .expressiveClickable { onClick(link.item) }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
                 Box(

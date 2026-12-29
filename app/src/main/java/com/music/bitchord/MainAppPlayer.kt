@@ -5,33 +5,45 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.offset
-import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
-import androidx.compose.material3.SheetState
-import androidx.compose.material3.SheetValue
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.unit.dp
+import com.music.bitchord.ui.player.LocalHushAnimatedVisibilityScope
+import com.music.bitchord.ui.player.PlayerSharedKeys
+import com.music.bitchord.ui.player.hushSharedBounds
+import kotlinx.coroutines.CancellationException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.music.bitchord.data.LocalGroups
@@ -64,7 +76,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Hosts the full-screen modal player sheet and its backdrop-blur popover menu. */
+/** Hosts the full-screen in-window player overlay with shared-element morph & swipe-to-dismiss. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NowPlayingSheetHost(
@@ -81,55 +93,48 @@ internal fun NowPlayingSheetHost(
     downloads: MainDownloadActions,
     viewModel: MainViewModel,
 ) {
-    if (!overlays.showNowPlaying || playerSong == null) return
+    if (playerSong == null) return
 
-    val sheetDensity = LocalDensity.current
-    val dock = playerDock.playerDock
-    val motion = playerDock.playerSheetMotion
-    val confirmSheetValue: (SheetValue) -> Boolean = { value ->
-        if (value == SheetValue.Hidden && !playerDock.reducePlayerMotion) {
-            motion.close()
-            false
-        } else {
-            true
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val dismissDragThresholdPx = with(density) { 150.dp.toPx() }
+    val dragOffsetY = remember { Animatable(0f) }
+    var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(overlays.showNowPlaying) {
+        if (!overlays.showNowPlaying) {
+            predictiveBackProgress = 0f
+            dragOffsetY.snapTo(0f)
         }
     }
-    val nowPlayingSheetState = rememberSaveable(
-        saver = SheetState.Saver(
-            skipPartiallyExpanded = true,
-            confirmValueChange = confirmSheetValue,
-            density = sheetDensity,
-            skipHiddenState = false,
-        ),
+
+    AnimatedVisibility(
+        visible = overlays.showNowPlaying,
+        enter = fadeIn(spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)) +
+            scaleIn(
+                initialScale = 0.96f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+            ),
+        exit = fadeOut(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)) +
+            scaleOut(targetScale = 0.95f),
+        modifier = Modifier.fillMaxSize(),
     ) {
-        SheetState(
-            skipPartiallyExpanded = true,
-            density = sheetDensity,
-            initialValue = if (motion.holding) SheetValue.Expanded else SheetValue.Hidden,
-            confirmValueChange = confirmSheetValue,
-        )
-    }
-    DisposableEffect(nowPlayingSheetState) {
-        motion.sheet = nowPlayingSheetState
-        dock.sheetOffset = motion::position
-        onDispose {
-            dock.sheetOffset = null
-            motion.onSheetGone()
+        PredictiveBackHandler(enabled = overlays.showNowPlaying && !playerDock.reducePlayerMotion) { progress ->
+            try {
+                progress.collect { backEvent ->
+                    predictiveBackProgress = backEvent.progress.coerceIn(0f, 1f)
+                }
+                overlays.showNowPlaying = false
+            } catch (_: CancellationException) {
+                predictiveBackProgress = 0f
+            }
         }
-    }
-    ModalBottomSheet(
-        onDismissRequest = { overlays.showNowPlaying = false },
-        sheetState = nowPlayingSheetState,
-        scrimColor = if (playerDock.reducePlayerMotion) BottomSheetDefaults.ScrimColor else Color.Transparent,
-        shape = PlayerSheetShape,
-        containerColor = Color.Transparent,
-        dragHandle = null,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        sheetMaxWidth = Dp.Unspecified,
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = playerDock.reducePlayerMotion),
-    ) {
-        BackHandler(enabled = !playerDock.reducePlayerMotion) { motion.close() }
-        val sheetWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        if (playerDock.reducePlayerMotion) {
+            BackHandler(enabled = overlays.showNowPlaying) {
+                overlays.showNowPlaying = false
+            }
+        }
+
         DacVolumeKeys()
         val openDisplayModeFromPlayer: () -> Unit = {
             overlays.songActions = null
@@ -154,28 +159,68 @@ internal fun NowPlayingSheetHost(
             )
             onDispose { AndroidPlayerHost.uiCallbacks = null }
         }
-        DisposableEffect(sheetWindow, playerDock.reducePlayerMotion) {
-            if (!playerDock.reducePlayerMotion) motion.attachWindow(sheetWindow)
-            onDispose { }
-        }
+
+        val backFraction = predictiveBackProgress.coerceIn(0f, 1f)
+        val dragFraction = (dragOffsetY.value / (dismissDragThresholdPx * 2f)).coerceIn(0f, 1f)
+        val combinedDismissFraction = maxOf(backFraction, dragFraction)
+        val overlayScale = 1f - (combinedDismissFraction * 0.08f)
+        val cornerDp = (28f * combinedDismissFraction).dp
+        val predictiveShiftPx = backFraction * with(density) { 64.dp.toPx() }
+        val scrimAlpha = if (combinedDismissFraction > 0.001f) (1f - combinedDismissFraction) * 0.56f else 0f
+
         Box(
-            Modifier
-                .offset { IntOffset(0, motion.contentOffsetPx()) }
-                .drawBehind {
-                    val open = dock.openFraction()
-                    if (!playerDock.reducePlayerMotion && open > 0f && !(open >= 1f && dock.attached)) {
-                        val top = motion.position().takeUnless { it.isNaN() } ?: 0f
-                        drawRect(
-                            color = Color.Black.copy(alpha = PLAYER_SCRIM_ALPHA * open),
-                            topLeft = Offset(0f, -top.toInt().toFloat()),
-                            size = Size(size.width, size.height),
-                        )
-                    }
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = scrimAlpha)),
+        ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationY = dragOffsetY.value + predictiveShiftPx
+                    scaleX = overlayScale
+                    scaleY = overlayScale
                 }
-                .guardSheetFromContentTouches(nowPlayingSheetState)
-                .onSizeChanged {
-                    dock.sheetTravel = it.height.toFloat()
-                    motion.laidOut = true
+                .clip(RoundedCornerShape(cornerDp))
+                .hushSharedBounds(PlayerSharedKeys.CONTAINER)
+                .background(MaterialTheme.colorScheme.background)
+                .pointerInput(Unit) {
+                    val velocityTracker = VelocityTracker()
+                    detectVerticalDragGestures(
+                        onDragStart = { velocityTracker.resetTracking() },
+                        onVerticalDrag = { change, dragAmount ->
+                            // Only intercept clear downward pulls when starting near top header or already dragging
+                            if (dragOffsetY.value > 0f || (dragAmount > 0f && change.position.y < with(density) { 140.dp.toPx() })) {
+                                change.consume()
+                                velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                scope.launch {
+                                    val next = (dragOffsetY.value + dragAmount).coerceAtLeast(0f)
+                                    dragOffsetY.snapTo(next)
+                                }
+                            }
+                        },
+                        onDragEnd = {
+                            val vy = velocityTracker.calculateVelocity().y
+                            if (dragOffsetY.value > dismissDragThresholdPx || vy > 950f) {
+                                overlays.showNowPlaying = false
+                            } else {
+                                scope.launch {
+                                    dragOffsetY.animateTo(
+                                        0f,
+                                        spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+                                    )
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch {
+                                dragOffsetY.animateTo(
+                                    0f,
+                                    spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+                                )
+                            }
+                        },
+                    )
                 },
         ) {
             val playerMenuUp = overlays.songActions != null &&
@@ -194,7 +239,10 @@ internal fun NowPlayingSheetHost(
                     else -> Modifier.snapshotBackdropSource(chrome.playerBackdrop)
                 },
             ) {
-                CompositionLocalProvider(LocalPlayerDock provides playerDock.activeDock) {
+                CompositionLocalProvider(
+                    LocalPlayerDock provides null,
+                    LocalHushAnimatedVisibilityScope provides this@AnimatedVisibility,
+                ) {
                     MainNowPlayingScreen(
                         song = playerSong,
                         windowWidth = windowWidth,
@@ -228,6 +276,7 @@ internal fun NowPlayingSheetHost(
                     )
                 }
             }
+        }
         }
     }
 }

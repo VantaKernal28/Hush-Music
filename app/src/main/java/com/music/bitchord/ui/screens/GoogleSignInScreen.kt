@@ -91,8 +91,8 @@ fun GoogleSignInScreen(
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFFFF6E40).copy(alpha = 0.12f),
-                            Color(0xFF7E57C2).copy(alpha = 0.08f),
+                            Color(0xFFFF6E40).copy(alpha = 0.14f),
+                            Color(0xFFFFAB91).copy(alpha = 0.08f),
                             Color.Transparent,
                         ),
                     ),

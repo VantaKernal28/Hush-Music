@@ -6,6 +6,9 @@ import com.music.bitchord.ui.AppUi
 import com.music.bitchord.ui.components.expressive.SquircleShape
 import com.music.bitchord.ui.components.expressive.expressiveClickable
 import com.music.bitchord.ui.components.expressive.AnimatedEqualizerIndicator
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import com.music.bitchord.ui.theme.UiStyleMode
 import com.music.bitchord.ui.theme.currentUiStyleMode
 import com.music.bitchord.ui.theme.hushSurfaceCard
@@ -105,6 +108,7 @@ import java.util.Locale
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.PAGE_GUTTER
+import com.music.bitchord.ui.components.PillSegmentedControl
 import com.music.bitchord.ui.components.RowMoreButton
 import com.music.bitchord.ui.components.PullToRefresh
 import com.music.bitchord.ui.components.SHELF_CARD_WIDTH
@@ -828,54 +832,16 @@ private fun HomeTitle(
 
                 if (categories.size > 1) {
                     Spacer(Modifier.height(14.dp))
-                    LazyRow(
+                    PillSegmentedControl(
+                        options = categories.map { it.label },
+                        selectedIndex = categories.indexOf(selectedCategory).coerceAtLeast(0),
+                        onSelect = { idx ->
+                            categories.getOrNull(idx)?.let(onCategorySelected)
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        items(categories) { category ->
-                            val active = selectedCategory == category
-                            val pillBg = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
-                            val pillFg = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            val icon = when (category) {
-                                HomeFeedCategory.ALL -> Icons.Rounded.Folder
-                                HomeFeedCategory.SONGS -> Icons.Rounded.LibraryMusic
-                                HomeFeedCategory.MIXES -> Icons.Rounded.GraphicEq
-                                HomeFeedCategory.VIDEOS -> Icons.Rounded.PlayArrow
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .wrapContentWidth()
-                                    .clip(CircleShape)
-                                    .background(pillBg)
-                                    .expressiveClickable { onCategorySelected(category) }
-                                    .padding(horizontal = 16.dp, vertical = 9.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Row(
-                                    modifier = Modifier.wrapContentWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        tint = pillFg,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Text(
-                                        text = category.label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        color = pillFg,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    )
                 }
             }
         }
@@ -961,7 +927,7 @@ private fun HomeTitle(
                                         .size(96.dp)
                                         .clip(heroArtShape)
                                         .border(0.9.dp, glassRim, heroArtShape)
-                                        .clickable { (onHeroMixClick ?: onShuffleMix)?.invoke() },
+                                        .expressiveClickable { (onHeroMixClick ?: onShuffleMix)?.invoke() },
                                 )
                             }
                         }
@@ -977,7 +943,7 @@ private fun HomeTitle(
                                         .height(42.dp)
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.primary)
-                                        .clickable { (onHeroMixClick ?: onShuffleMix)?.invoke() }
+                                        .expressiveClickable { (onHeroMixClick ?: onShuffleMix)?.invoke() }
                                         .padding(horizontal = 16.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -1004,7 +970,7 @@ private fun HomeTitle(
                                         .clip(CircleShape)
                                         .background(glassFill, CircleShape)
                                         .border(0.75.dp, glassRim, CircleShape)
-                                        .clickable { (onShuffleMix ?: onHeroMixClick)?.invoke() }
+                                        .expressiveClickable { (onShuffleMix ?: onHeroMixClick)?.invoke() }
                                         .padding(horizontal = 13.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -1033,7 +999,7 @@ private fun HomeTitle(
                                         .clip(CircleShape)
                                         .background(glassFill, CircleShape)
                                         .border(0.75.dp, glassRim, CircleShape)
-                                        .clickable(onClick = onOpenWrap)
+                                        .expressiveClickable(onClick = onOpenWrap)
                                         .padding(horizontal = 13.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -1062,38 +1028,16 @@ private fun HomeTitle(
 
                 if (categories.size > 1) {
                     Spacer(Modifier.height(12.dp))
-                    LazyRow(
+                    PillSegmentedControl(
+                        options = categories.map { it.label },
+                        selectedIndex = categories.indexOf(selectedCategory).coerceAtLeast(0),
+                        onSelect = { idx ->
+                            categories.getOrNull(idx)?.let(onCategorySelected)
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(categories) { category ->
-                            val active = selectedCategory == category
-                            val pillBg = if (active) MaterialTheme.colorScheme.onBackground else glassFill
-                            val pillFg = if (active) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f)
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(pillBg, CircleShape)
-                                    .then(
-                                        if (!active) Modifier.border(0.75.dp, glassRim, CircleShape)
-                                        else Modifier,
-                                    )
-                                    .clickable { onCategorySelected(category) }
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                            ) {
-                                Text(
-                                    text = category.label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = pillFg,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                        }
-                    }
+                    )
                 }
             }
         }
